@@ -59,12 +59,14 @@ class BuildContracts(unittest.TestCase):
         guide = self.build.render_guide('USER_GUIDE.txt', (self.build.ROOT/'USER_GUIDE.txt').read_bytes(), version, '2.5.0.0')
         self.assertIn(('Version ' + version).encode('ascii'), guide)
 
-    def test_native_package_requires_its_offline_map_catalog_and_loader(self):
+    def test_native_package_requires_its_offline_maps_and_exit_dialog(self):
         import json
         import zipfile
         package = self.directory/'map-resource.wotmod'
-        module = 'res/scripts/client/gui/mods/grz_session_stats/map_names.pyc'
+        modules = 'res/scripts/client/gui/mods/grz_session_stats/'
+        module = modules + 'map_names.pyc'
         resource = 'res/grz_session_stats/map_names.json'
+        languages = 'res/grz_session_stats/languages.json'
         entries = {
             'res/scripts/client/gui/mods/mod_grz_session_stats.pyc': self.build.MAGIC27,
             module: self.build.MAGIC27,
@@ -73,18 +75,21 @@ class BuildContracts(unittest.TestCase):
             'res/gui/gameface/mods/grz_session_stats/ExitWait.html': b'exit layout',
             'res/gui/gameface/mods/grz_session_stats/exit_wait.css': b'exit styles',
             'res/gui/gameface/mods/grz_session_stats/exit_wait.js': b'exit actions',
+            'res/gui/gameface/mods/grz_session_stats/session_stats.css': b'shared styles',
             'res/gui/gameface/mods/grz_session_stats/session_stats_camo.png': b'texture',
             'res/grz_session_stats/wn8exp.json': (self.build.ROOT/'data/wn8exp.json').read_bytes(),
-            'res/grz_session_stats/languages.json': (self.build.ROOT/'data/languages.json').read_bytes(),
+            languages: (self.build.ROOT/'data/languages.json').read_bytes(),
             resource: (self.build.ROOT/'data/map_names.json').read_bytes(),
         }
+        entries.update((modules + name + '.pyc', self.build.MAGIC27) for name in self.build.EXIT_WAIT_MODULES)
         def write(values):
             with zipfile.ZipFile(package, 'w', zipfile.ZIP_STORED) as archive:
                 for name, value in values.items():
                     archive.writestr(name, value)
         write(entries)
         self.assertEqual(self.build.check_package(package), len(entries))
-        for missing in (module, resource, 'res/gui/gameface/mods/grz_session_stats/ExitWait.html',
+        for missing in (module, modules + 'exit_wait_view.pyc', resource,
+                        'res/gui/gameface/mods/grz_session_stats/ExitWait.html',
                         'res/gui/gameface/mods/grz_session_stats/exit_wait.css',
                         'res/gui/gameface/mods/grz_session_stats/exit_wait.js'):
             write(dict((key, value) for key, value in entries.items() if key != missing))
@@ -93,6 +98,10 @@ class BuildContracts(unittest.TestCase):
         invalid = json.loads(entries[resource].decode('utf-8'))
         invalid['maps']['59_asia_great_wall'].pop('uk')
         write(dict(entries, **{resource: json.dumps(invalid).encode('utf-8')}))
+        self.assertRaises(AssertionError, self.build.check_package, package)
+        invalid = json.loads(entries[languages])
+        invalid['languages']['uk'].pop('exit_wait.title_prompt')
+        write(dict(entries, **{languages: json.dumps(invalid).encode('utf-8')}))
         self.assertRaises(AssertionError, self.build.check_package, package)
 
     def test_historical_changelog_is_not_rewritten(self):

@@ -45,10 +45,11 @@ def check(directory, python27=None):
         if ET.fromstring(archive.read('meta.xml')).findtext('version') != version:
             raise ValueError('meta.xml does not match BUILD.json')
     if python27:
-        subprocess.check_call([python27, '-c',
-            'import marshal,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); '
-            'c=marshal.loads(z.read("res/scripts/client/gui/mods/grz_session_stats/__init__.pyc")[8:]); '
-            'assert sys.argv[2] in c.co_consts', str(stats[0]), version])
+        command = ('import sys; sys.path.insert(0, sys.argv[1] + "/res/scripts/client/gui/mods"); '
+                   'from grz_session_stats import VERSION; assert VERSION == sys.argv[2]; ')
+        if 'res/gui/gameface/mods/grz_session_stats/ExitWait.html' in known_paths:
+            command += 'from grz_session_stats.exit_wait_runtime import ExitWaitRuntime; '
+        subprocess.check_call([python27, '-E', '-s', '-B', '-c', command, str(stats[0].resolve()), version])
 
 
 def main():

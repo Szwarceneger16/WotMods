@@ -21,6 +21,9 @@ VERSION = (ROOT / 'VERSION').read_text(encoding='ascii').strip()
 ZIP_DATE = (2026, 10, 21, 0, 0, 0)
 MAGIC27 = b'\x03\xf3\r\n'
 INSTALLED_PACKAGE = 'grz_sessions_stats.wotmod'
+EXIT_WAIT_ASSETS = ('ExitWait.html', 'exit_wait.css', 'exit_wait.js')
+EXIT_WAIT_MODULES = ('exit_wait', 'exit_wait_audio', 'exit_wait_garage', 'exit_wait_quiet',
+                     'exit_wait_runtime', 'exit_wait_view', 'exit_wait_window', 'native_battle_reports')
 BUNDLE_DOCS = ('USER_GUIDE.txt', 'CHANGELOG.md', 'LICENSE.txt', 'THIRD_PARTY.txt')
 PREVIEW_HTML = 'PREVIEW.html'
 # Only these release-identifying fields are stamped; historical prose is retained.
@@ -89,14 +92,23 @@ def check_package(path):
         assert layout in names, 'Registered layout missing'
         assert layout.rsplit('/', 1)[0]+'/session_stats_camo.png' in names, 'Panel texture missing'
         dialog, = [item for item in registry if item['id'] == 'R.mods.grz.sessionstats.views.ExitWait']
-        assert dialog['path'].replace('coui://', 'res/') in names, 'Exit dialog layout missing'
-        for asset in ('exit_wait.css', 'exit_wait.js'):
-            assert 'res/gui/gameface/mods/grz_session_stats/'+asset in names, 'Exit dialog asset missing'
+        assert dialog['path'] == 'coui://gui/gameface/mods/grz_session_stats/ExitWait.html', 'Wrong exit dialog layout'
+        assert dialog['parameters'].get('entrance') == 'ExitWait' and dialog['parameters'].get('impl') == 'gameface'
+        for asset in EXIT_WAIT_ASSETS + ('session_stats.css',):
+            assert 'res/gui/gameface/mods/grz_session_stats/' + asset in names, 'Exit dialog asset missing: ' + asset
+        for name in EXIT_WAIT_MODULES:
+            assert 'res/scripts/client/gui/mods/grz_session_stats/' + name + '.pyc' in names, 'Exit dialog module missing: ' + name
         expected = json.loads(package.read('res/grz_session_stats/wn8exp.json'))
         assert len(expected['data']) >= 300
         languages = json.loads(package.read('res/grz_session_stats/languages.json'))
         assert set(languages['languages']) == {'en', 'ru', 'fr', 'pl', 'de', 'es', 'uk'}
         assert isinstance(languages['languages']['en'].get('title'), str)
+        exit_keys = {key for key in languages['languages']['en'] if key.startswith('exit_wait.')}
+        assert 'exit_wait.title_prompt' in exit_keys, 'Exit dialog translations missing'
+        for language, messages in languages['languages'].items():
+            for key in exit_keys:
+                value = messages.get(key)
+                assert isinstance(value, str) and value.strip(), 'Missing exit dialog translation: ' + language + '/' + key
         map_catalog = json.loads(package.read('res/grz_session_stats/map_names.json'))
         assert map_catalog['schema_version'] == 1
         maps = map_catalog['maps']
@@ -125,17 +137,15 @@ def main():
     dist = ROOT / 'dist'
     dist.mkdir(exist_ok=True)
     package = dist / ('grz.sessionstats_'+version_tag+'.wotmod')
-    required = ['SessionStats.html', 'session_stats.css', 'session_stats.js',
-                'session_stats_camo.png', 'footer.js', 'footer.css', 'postbattle.js', 'postbattle.css',
-                'ExitWait.html', 'exit_wait.css', 'exit_wait.js']
+    required = ('SessionStats.html', 'session_stats.css', 'session_stats.js',
+                'session_stats_camo.png', 'footer.js', 'footer.css', 'postbattle.js', 'postbattle.css') + EXIT_WAIT_ASSETS
     for name in required:
         if not (ROOT/'ui'/name).is_file():
             raise RuntimeError('UI file missing: '+name)
     source_paths = sorted((ROOT/'src').rglob('*.py'))
-    expected_modules = ['core', 'storage', 'runtime', 'normalize', 'views', 'footer', 'postbattle', 'visuals',
+    expected_modules = ('core', 'storage', 'runtime', 'normalize', 'views', 'footer', 'postbattle', 'visuals',
                         'health', 'monitor', 'diagnostics', 'appearance', 'config_path', 'config_files',
-                        'localization', 'language_defaults', 'map_names', 'exit_wait_runtime',
-                        'native_battle_reports']
+                        'localization', 'language_defaults', 'map_names') + EXIT_WAIT_MODULES
     for name in expected_modules:
         if not (ROOT/'src'/'grz_session_stats'/(name+'.py')).is_file():
             raise RuntimeError('Python module missing: '+name)
