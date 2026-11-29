@@ -88,6 +88,10 @@ def check_package(path):
         layout = registry[0]['path'].replace('coui://', 'res/')
         assert layout in names, 'Registered layout missing'
         assert layout.rsplit('/', 1)[0]+'/session_stats_camo.png' in names, 'Panel texture missing'
+        dialog, = [item for item in registry if item['id'] == 'R.mods.grz.sessionstats.views.ExitWait']
+        assert dialog['path'].replace('coui://', 'res/') in names, 'Exit dialog layout missing'
+        for asset in ('exit_wait.css', 'exit_wait.js'):
+            assert 'res/gui/gameface/mods/grz_session_stats/'+asset in names, 'Exit dialog asset missing'
         expected = json.loads(package.read('res/grz_session_stats/wn8exp.json'))
         assert len(expected['data']) >= 300
         languages = json.loads(package.read('res/grz_session_stats/languages.json'))
@@ -122,14 +126,16 @@ def main():
     dist.mkdir(exist_ok=True)
     package = dist / ('grz.sessionstats_'+version_tag+'.wotmod')
     required = ['SessionStats.html', 'session_stats.css', 'session_stats.js',
-                'session_stats_camo.png', 'footer.js', 'footer.css', 'postbattle.js', 'postbattle.css']
+                'session_stats_camo.png', 'footer.js', 'footer.css', 'postbattle.js', 'postbattle.css',
+                'ExitWait.html', 'exit_wait.css', 'exit_wait.js']
     for name in required:
         if not (ROOT/'ui'/name).is_file():
             raise RuntimeError('UI file missing: '+name)
     source_paths = sorted((ROOT/'src').rglob('*.py'))
     expected_modules = ['core', 'storage', 'runtime', 'normalize', 'views', 'footer', 'postbattle', 'visuals',
                         'health', 'monitor', 'diagnostics', 'appearance', 'config_path', 'config_files',
-                        'localization', 'language_defaults', 'map_names']
+                        'localization', 'language_defaults', 'map_names', 'exit_wait_runtime',
+                        'native_battle_reports']
     for name in expected_modules:
         if not (ROOT/'src'/'grz_session_stats'/(name+'.py')).is_file():
             raise RuntimeError('Python module missing: '+name)

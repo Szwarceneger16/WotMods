@@ -1,5 +1,5 @@
 SESSION STATS — WORLD OF TANKS PC MOD
-Version 0.9.38 • 2026-11-22 • target: Wargaming EU 2.4.1.1
+Version 0.9.39 • 2026-11-29 • target: Wargaming EU 2.4.1.1
 
 This USER_GUIDE.txt covers setup and day-to-day use. See INSTALL.txt for a
 short installation checklist, CHANGELOG.md for release history, and
@@ -86,6 +86,15 @@ The main grz.sessionstats.json is also optional. It may contain only the fields
 you want to change, including partial nested sections. Missing fields use defaults;
 {} is valid. For example, {"language": "fr", "scroll": {"speed_multiplier": 1.5}}
 changes the language and wheel speed while preserving all other defaults.
+
+WAITING FOR RESULTS ON EXIT
+If the current game session has an outstanding battle result, choosing Exit in
+the garage opens a prompt. "Wait and close" pauses garage drawing and audio
+where available and closes WoT after Session Stats saves the results. "Exit now"
+continues the game's exit, and "Return to garage" cancels the wait.
+When the original notification and report are available, the mod restores them
+on the next login to the same account. Its Details button opens the game's own
+report. The game determines eligibility for any Premium XP bonus.
 
 HOW THE PANEL WORKS
 • The header shows completed battles, win rate and the full WN8 number.

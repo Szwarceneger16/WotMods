@@ -152,6 +152,32 @@ class GameAPI(object):
         except Exception:
             LOG.warning('Post-battle XP bonus event unavailable; use Refresh after a bonus.')
 
+    def exit_wait_menu_class(self):
+        from gui.Scaleform.daapi.view.lobby.LobbyMenu import LobbyMenu
+        return LobbyMenu
+
+    def exit_wait_state(self):
+        player = self.player()
+        if player is None:
+            return 'none', None, False
+        if getattr(player, 'arena', None) is not None:
+            return 'battle', id(player), False
+        account = getattr(sys.modules.get('Account'), 'PlayerAccount', None)
+        cache = getattr(player, 'battleResultsCache', None)
+        if (account is None or type(player) is not account or cache is None or
+                getattr(cache, '_BattleResultsCache__account', None) is not player or
+                getattr(cache, '_BattleResultsCache__ignore', None) is not False):
+            return 'none', id(player), False
+        stable = False
+        try:
+            from helpers import dependency
+            from skeletons.gui.shared.utils import IHangarSpace
+            space = dependency.instance(IHangarSpace)
+            stable = space.spaceInited is True and space.getVehicleEntity() is not None and self.player() is player
+        except (ImportError, AttributeError, RuntimeError):
+            pass
+        return 'account', id(player), bool(stable)
+
     def player(self):
         return self.bw.player()
 
@@ -403,6 +429,7 @@ class Runtime(object):
         self._log_notice_after = 0
         self.monitor = ResultMonitor(self.now)
         self._localizer = Localizer()
+        self._exit_wait = None
 
     def _notify(self, value):
         return self.api.notify(self._localizer.translate(value))
@@ -865,6 +892,13 @@ class Runtime(object):
                 LOG.exception('WN8 table load failed.')
         self.running = True
         self._lifecycle = object()
+        if callable(getattr(getattr(self.api, 'bw', None), 'quit', None)):
+            try:
+                from .exit_wait_runtime import ExitWaitRuntime
+                self._exit_wait = ExitWaitRuntime(self, LAUNCH_ID)
+                self._exit_wait.ensure()
+            except Exception:
+                self._warn_once('exit_wait', 'Could not initialize the battle-result exit dialog.', visible=False)
         self._started_at = self.now()
         self._observed_arenas.clear()
         self._queued_crucible = None
@@ -989,6 +1023,12 @@ class Runtime(object):
         return True
 
     def stop(self):
+        exit_wait, self._exit_wait = self._exit_wait, None
+        if exit_wait is not None:
+            try:
+                exit_wait.close()
+            except Exception:
+                LOG.warning('Could not release the battle-result exit dialog.')
         self.running = False
         self._lifecycle = None
         if self._combat_intake is not None:
@@ -1512,6 +1552,8 @@ class Runtime(object):
             if first_observation:
                 self._queued_crucible = None
             self._observed_arenas.add(key)
+            if self._exit_wait is not None:
+                self._exit_wait.track(account_key, arena_id)
             if self._combat_beginnings.get(key) != record:
                 if self._stage_combat_capture('begin', account_key, record):
                     self._combat_beginnings[key] = record
@@ -1903,6 +1945,11 @@ class Runtime(object):
             if service is not None:
                 self._drain_combat_intake()
                 self._resume_bonus_refresh()
+                if self._exit_wait is not None:
+                    try:
+                        self._exit_wait.poll(service)
+                    except Exception:
+                        self._warn_once('exit_wait:poll', 'Could not update the battle-result exit dialog.', visible=False)
                 self._poll_one(service, self.active_key)
                 self._repair_saved_metadata(service, self.active_key)
                 self._repair_installation_metadata()

@@ -1,5 +1,11 @@
 # Session Stats changelog
 
+## 0.9.39 - 2026-11-29
+
+- Offer to keep World of Tanks open until the current launch's pending battle results are saved. Use the Session Stats window style and the game's warning icon.
+- Pause garage drawing and audio during the wait. Minimize the game window when supported, restore the garage on cancel, and close the client after saving.
+- When the client has cached the original report, preserve its notification and details for the next login on the same account. The game checks eligibility for the Premium XP bonus.
+
 ## 0.9.38 - 2026-11-22
 
 - Preserve confirmed XP, damage and mission progress when replaying older results or migrating installation history.

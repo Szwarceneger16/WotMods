@@ -70,6 +70,9 @@ class BuildContracts(unittest.TestCase):
             module: self.build.MAGIC27,
             'res/gui/gen_resources/grz.sessionstats.json': (self.build.ROOT/'resources/grz.sessionstats.json').read_bytes(),
             'res/gui/gameface/mods/grz_session_stats/SessionStats.html': b'layout',
+            'res/gui/gameface/mods/grz_session_stats/ExitWait.html': b'exit layout',
+            'res/gui/gameface/mods/grz_session_stats/exit_wait.css': b'exit styles',
+            'res/gui/gameface/mods/grz_session_stats/exit_wait.js': b'exit actions',
             'res/gui/gameface/mods/grz_session_stats/session_stats_camo.png': b'texture',
             'res/grz_session_stats/wn8exp.json': (self.build.ROOT/'data/wn8exp.json').read_bytes(),
             'res/grz_session_stats/languages.json': (self.build.ROOT/'data/languages.json').read_bytes(),
@@ -81,7 +84,9 @@ class BuildContracts(unittest.TestCase):
                     archive.writestr(name, value)
         write(entries)
         self.assertEqual(self.build.check_package(package), len(entries))
-        for missing in (module, resource):
+        for missing in (module, resource, 'res/gui/gameface/mods/grz_session_stats/ExitWait.html',
+                        'res/gui/gameface/mods/grz_session_stats/exit_wait.css',
+                        'res/gui/gameface/mods/grz_session_stats/exit_wait.js'):
             write(dict((key, value) for key, value in entries.items() if key != missing))
             with self.assertRaises((AssertionError, KeyError)):
                 self.build.check_package(package)
