@@ -63,7 +63,12 @@ body { width: 540rem; }
   max-width: 100%;
   margin: 4rem;
 }
-.ew-actions .ss-control-label { white-space: normal; overflow-wrap: break-word; }
+.ew-actions .ss-control-label {
+  white-space: normal;
+  overflow-wrap: break-word;
+  overflow: visible;
+  text-overflow: clip;
+}
 .ew-actions .ew-primary {
   color: #f5e3a5;
   border-color: #8a7847;

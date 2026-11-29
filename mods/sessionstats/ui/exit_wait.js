@@ -2,6 +2,7 @@
     'use strict';
     var dialog = document.getElementById('ew-dialog');
     if (!dialog) { return; }
+    var pageTitle = document.querySelector('title');
     var ids = ['title', 'body', 'close', 'count', 'pending-label', 'wait', 'quit', 'cancel',
         'reason', 'reason-text', 'connection', 'connection-text', 'hint'];
     var nodes = {}, index;
@@ -75,6 +76,9 @@
                 !value.messages || typeof value.messages !== 'object') { return false; }
         state.payload = value;
         var messages = value.messages, generation = value.generation;
+        var language = typeof value.language === 'string' && /^[a-z]{2,3}$/.test(value.language) ? value.language : 'en';
+        document.documentElement.setAttribute('lang', language);
+        if (pageTitle) { text(pageTitle, value.title); }
         text(nodes.title, value.title); text(nodes.body, value.body);
         text(nodes['reason-text'], value.reason);
         nodes.reason.style.display = value.reason ? 'flex' : 'none';

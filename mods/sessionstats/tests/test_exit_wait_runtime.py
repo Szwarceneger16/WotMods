@@ -1,10 +1,13 @@
 """Exercise the exit flow with fictional battles and an in-memory game API."""
 from __future__ import absolute_import, unicode_literals
 
+import json
 import unittest
 
 from test_exit_wait import BigWorld, Clock, Dialog, Render, Scheduler, State
 from grz_session_stats.exit_wait_runtime import ExitWaitRuntime
+from grz_session_stats.exit_wait_view import ExitWaitWindow
+from grz_session_stats.localization import Localizer, SUPPORTED, bundled_catalog, message
 
 
 class ExitWaitRuntimeTests(unittest.TestCase):
@@ -84,6 +87,41 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.native_account = 'EU:8'
         self.assertEqual(self.world.quit(), 'native-return')
         self.assertFalse(self.dialog.shows)
+
+
+class ExitWaitLocaleTests(unittest.TestCase):
+    def test_all_dialog_states_follow_the_selected_mod_language(self):
+        catalog = bundled_catalog()
+        localizer = [None]
+        window = ExitWaitWindow(localizer=lambda: localizer[0])
+        cases = (
+            ('prompt', 2, '', 'body_prompt'),
+            ('waiting', 2, '', 'body_waiting'),
+            ('waiting', 0, '', 'body_saving'),
+            ('error', 2, 'save_failed', 'body_error'),
+        )
+        for language in SUPPORTED:
+            localizer[0] = Localizer(language, catalog=catalog)
+            entries = catalog[language]
+            for state, count, reason, body in cases:
+                window._spec = {'state': state, 'pending_count': count, 'reason': reason}
+                payload = json.loads(window._payload())
+                self.assertEqual(payload['language'], language)
+                self.assertEqual(payload['title'], entries['exit_wait.title_' + state])
+                self.assertEqual(payload['body'], entries['exit_wait.' + body])
+                self.assertEqual(payload['reason'], entries['exit_wait.reason.' + reason] if reason else '')
+                for key in ('pending', 'wait', 'quit_now', 'cancel', 'close', 'hint', 'connection_error'):
+                    self.assertEqual(payload['messages'][key], entries['exit_wait.' + key])
+
+    def test_auto_follows_the_game_and_fallback_uses_the_same_english_catalog(self):
+        window = ExitWaitWindow()
+        window._spec = {'state': 'prompt', 'pending_count': 1, 'reason': ''}
+        payload = json.loads(window._payload())
+        self.assertEqual(payload['language'], 'en')
+        self.assertEqual(payload['title'], message('exit_wait.title_prompt'))
+        automatic = ExitWaitWindow(localizer=lambda: Localizer('auto', client_language='fr-FR'))
+        automatic._spec = window._spec
+        self.assertEqual(json.loads(automatic._payload())['language'], 'fr')
 
 
 if __name__ == '__main__':

@@ -30,7 +30,8 @@ class ExitWaitRuntime(object):
         self.resources = QuietWaitLease(WorldDrawLease(bw, stable=stable),
             OwnerWindowLease(bw, stable=lambda snapshot: not garage.restoring), AudioMuteLease(bw),
             self.clock, self.api.schedule, self.api.cancel, garage=garage, scope=self.snapshot)
-        dialog = dialog if dialog is not None else ExitWaitWindow(localize=self._message)
+        if dialog is None:
+            dialog = ExitWaitWindow(localizer=lambda: runtime._localizer)
         self.controller = ExitWaitController(self.snapshot, self.api.schedule, self.api.cancel, dialog,
             self.resources, self.clock, self._notice, on_dispatch=self._dispatched, on_wait=self._waiting)
         self.quit = ExitWaitQuitHook(bw, self.controller)

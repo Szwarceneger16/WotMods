@@ -5,6 +5,7 @@ from __future__ import absolute_import, unicode_literals
 import json
 
 from . import views
+from .localization import message
 
 try:
     text_type = unicode
@@ -26,28 +27,6 @@ REASON_ALIASES = {
     'account_changed': 'account_changed', 'unavailable': 'unavailable',
     'source_error': 'unavailable', 'callback_error': 'unavailable', 'render_error': 'unavailable',
     'unknown': 'unknown',
-}
-ENGLISH = {
-    'title_prompt': 'Close World of Tanks?',
-    'title_waiting': 'Waiting for battle results',
-    'title_error': 'Results have not been saved',
-    'body_prompt': 'The game can wait for these battle results and close automatically after saving them.',
-    'body_waiting': 'The game will close automatically when the pending results have been saved.',
-    'body_saving': 'Saving the received results. The game will close when saving is complete.',
-    'body_error': 'The game is still open. You can return to the garage or close it now.',
-    'pending': 'Battles still waiting',
-    'wait': 'Wait and close',
-    'quit_now': 'Exit now',
-    'cancel': 'Return to garage',
-    'close': 'Return to garage',
-    'hint': 'Press Esc to return to the garage.',
-    'connection_error': 'The window is not connected. Press Esc or close it to return to the garage.',
-    'reason.timeout': 'The waiting time has ended.',
-    'reason.save_failed': 'The results could not be saved.',
-    'reason.connection_lost': 'The connection to the game server was lost.',
-    'reason.account_changed': 'The game session has changed.',
-    'reason.unavailable': 'Some battle details are unavailable.',
-    'reason.unknown': 'Waiting could not continue.',
 }
 
 
@@ -116,8 +95,8 @@ class ExitWaitWindow(object):
     close emits nothing. A stale page/window can never call the current owner.
     Native objects remain owned until their destruction is confirmed.
     """
-    def __init__(self, localize=None):
-        self._localize = localize
+    def __init__(self, localizer=None):
+        self._localizer = localizer
         self._window = self._view = self._model = self._parent = None
         self._spec = None
         self._on_action = None
@@ -125,23 +104,6 @@ class ExitWaitWindow(object):
         self._events = []
         self._closing = self._destroying = self._action_pending = False
         self._showing = False
-
-    def _text(self, name, *args):
-        value = None
-        if callable(self._localize):
-            try:
-                try:
-                    value = self._localize('exit_wait.' + name, *args)
-                except TypeError:
-                    value = self._localize('exit_wait.' + name)
-            except Exception:
-                value = None
-        if not isinstance(value, text_type) or not value or len(value) > 1600 or value == 'exit_wait.' + name:
-            value = ENGLISH[name]
-        try:
-            return value.format(*args)
-        except (IndexError, KeyError, ValueError, AttributeError):
-            return ENGLISH[name].format(*args)
 
     def _released(self, native):
         try:
@@ -190,15 +152,20 @@ class ExitWaitWindow(object):
     def _payload(self):
         spec = self._spec
         state, count = spec['state'], spec['pending_count']
+        localizer = self._localizer() if self._localizer is not None else None
+
+        def caption(name, *args):
+            key = 'exit_wait.' + name
+            return localizer.text(key, *args) if localizer is not None else message(key).format(*args)
+
         body = 'body_saving' if state == 'waiting' and count == 0 else 'body_' + state
-        title = self._text('title_' + state)
-        messages = dict((name, self._text(name)) for name in
+        messages = dict((name, caption(name)) for name in
                         ('pending', 'wait', 'quit_now', 'cancel', 'close', 'hint', 'connection_error'))
-        reason = self._text('reason.' + spec['reason']) if spec['reason'] else ''
+        reason = caption('reason.' + spec['reason']) if spec['reason'] else ''
         size = views._dimensions(getattr(self._parent, 'size', None)) or (1024, 768)
-        return json.dumps({'state': state, 'pending_count': count,
-                           'generation': self._generation, 'title': title,
-                           'body': self._text(body, count), 'reason': reason,
+        return json.dumps({'state': state, 'pending_count': count, 'generation': self._generation,
+                           'language': localizer.language if localizer is not None else 'en',
+                           'title': caption('title_' + state), 'body': caption(body, count), 'reason': reason,
                            'messages': messages,
                            'viewport': {'width': size[0], 'height': size[1],
                                         'scale': views._interface_scale()}},
