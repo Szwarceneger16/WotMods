@@ -2,6 +2,7 @@
 """Native notification and cached-report retention, with fictional data."""
 from __future__ import absolute_import, unicode_literals
 
+import errno
 import io
 import os
 import pickle
@@ -57,6 +58,7 @@ class Client(object):
         self.model_ready = True
         self.existing = False
         self.publish_accepts = True
+        self.publish_attempts = 0
         self.published = []
         self.version = 1
 
@@ -70,6 +72,7 @@ class Client(object):
         return self.existing
 
     def publish(self, data, settings):
+        self.publish_attempts += 1
         if self.publish_accepts:
             self.published.append((data, settings))
         return self.publish_accepts
@@ -161,6 +164,69 @@ class NativeReportsTests(unittest.TestCase):
         self.client.model_ready = True
         following.restore(TOKEN, self.directory, lambda: True)
         self.assertEqual(following.counts['restored'], 1)
+
+    def test_refused_notification_is_retried_on_a_later_poll(self):
+        self.prepare_wait()
+        self.save()
+        following = self.restart()
+        self.client.publish_accepts = False
+        following.restore(TOKEN, self.directory, lambda: True)
+        self.assertTrue(os.path.isfile(self.archive))
+        self.assertEqual(self.client.published, [])
+        self.client.publish_accepts = True
+        following.restore(TOKEN, self.directory, lambda: True)
+        self.assertEqual(len(self.client.published), 1)
+        self.assertFalse(os.path.exists(self.archive))
+
+    def test_transient_cache_error_is_retried_on_a_later_poll(self):
+        self.prepare_wait()
+        self.save()
+        following = self.restart()
+        report_path = self.client.report_path
+
+        def unavailable(arena):
+            raise IOError(errno.EACCES, 'fixture_busy')
+
+        self.client.report_path = unavailable
+        following.restore(TOKEN, self.directory, lambda: True)
+        self.assertTrue(os.path.isfile(self.archive))
+        self.assertEqual(self.client.published, [])
+        self.client.report_path = report_path
+        following.restore(TOKEN, self.directory, lambda: True)
+        self.assertEqual(len(self.client.published), 1)
+        self.assertFalse(os.path.exists(self.archive))
+
+    def test_persistent_refusal_exhausts_attempts_and_keeps_the_archive(self):
+        self.prepare_wait()
+        self.save()
+        following = self.restart()
+        self.client.publish_accepts = False
+        for _ in range(8):
+            following.restore(TOKEN, self.directory, lambda: True)
+        self.assertEqual(self.client.publish_attempts, 3)
+        self.assertTrue(os.path.isfile(self.archive))
+
+    def test_archive_cleanup_retry_does_not_publish_twice(self):
+        self.prepare_wait()
+        self.save()
+        following = self.restart()
+        unlink = os.unlink
+
+        def busy_archive(path):
+            if path == self.archive:
+                raise OSError(errno.EACCES, 'fixture_busy')
+            return unlink(path)
+
+        try:
+            os.unlink = busy_archive
+            following.restore(TOKEN, self.directory, lambda: True)
+        finally:
+            os.unlink = unlink
+        self.assertEqual(len(self.client.published), 1)
+        self.assertTrue(os.path.isfile(self.archive))
+        following.restore(TOKEN, self.directory, lambda: True)
+        self.assertEqual(len(self.client.published), 1)
+        self.assertFalse(os.path.exists(self.archive))
 
     def test_explicit_exit_and_failed_statistics_never_archive(self):
         self.prepare_wait()

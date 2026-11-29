@@ -74,6 +74,30 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(self.events, ['wait', 'archive'])
         self.assertEqual(len(self.world.quits), 1)
 
+    def test_zero_pending_prompt_can_wait_until_processing_finishes(self):
+        self.exit.reports = None
+        self.exit.track(self.account, self.arena)
+        self.world.quit()
+        self.rows[self.arena] = {'_result_seen': True, 'complete': True, 'outcome': 'win'}
+        self.runtime._processing[self.account] = 1
+        self.timer.run()
+        prompt = self.dialog.updates[-1]
+        self.assertEqual((prompt['state'], prompt['pending_count']), ('prompt', 0))
+
+        window = ExitWaitWindow()
+        window._window = object()
+        window._generation = 1
+        window._spec = prompt
+        window._on_action = self.dialog.action
+        self.assertTrue(window._dispatch(1, {'action': 'wait', 'generation': '1'}))
+        self.timer.run()
+        self.assertFalse(self.world.quits)
+        self.runtime._processing.clear()
+        self.timer.run()
+        self.assertFalse(self.world.quits)
+        self.timer.run()
+        self.assertEqual(len(self.world.quits), 1)
+
     def test_ignores_older_history_when_this_launch_has_no_pending_battles(self):
         self.rows[self.arena] = {'complete': False}
         self.assertEqual(self.world.quit(), 'native-return')

@@ -38,7 +38,7 @@
     }
     function dispatch(action, generation, extra) {
         if (!validGeneration(generation)) { return false; }
-        if (action === 'wait' && (state.payload.state !== 'prompt' || !state.payload.pending_count)) { return false; }
+        if (action === 'wait' && state.payload.state !== 'prompt') { return false; }
         var send = command(), args = {action:action, generation:String(generation)}, key;
         if (!send) { return false; }
         if (extra) { for (key in extra) { if (Object.prototype.hasOwnProperty.call(extra, key)) { args[key] = String(extra[key]); } } }
@@ -93,7 +93,7 @@
         var connected = !!command() && (!state.attempt || current(state.attempt));
         nodes.connection.style.display = connected ? 'none' : 'flex';
         nodes.wait.style.display = value.state === 'prompt' ? '' : 'none';
-        button(nodes.wait, 'wait', generation, connected && value.state === 'prompt' && value.pending_count > 0);
+        button(nodes.wait, 'wait', generation, connected && value.state === 'prompt');
         button(nodes.quit, 'quit_now', generation, connected);
         button(nodes.cancel, 'cancel', generation, connected);
         button(nodes.close, 'cancel', generation, connected);

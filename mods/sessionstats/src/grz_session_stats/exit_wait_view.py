@@ -245,9 +245,7 @@ class ExitWaitWindow(object):
             return False
         if action not in ACTIONS or self._on_action is None or self._spec is None:
             return False
-        if action == 'wait' and self._action_pending:
-            return False
-        if action == 'wait' and (self._spec['state'] != 'prompt' or self._spec['pending_count'] == 0):
+        if action == 'wait' and (self._action_pending or self._spec['state'] != 'prompt'):
             return False
         callback = self._on_action
         self._action_pending = True

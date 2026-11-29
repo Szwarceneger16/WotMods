@@ -10,7 +10,7 @@ import os
 import re
 import tempfile
 import zlib
-from collections import OrderedDict
+from collections import OrderedDict, deque
 
 from .storage import check_json_depth
 
@@ -31,6 +31,7 @@ _MAX_UNPACKED = 24 * 1024 * 1024
 _MAX_ARCHIVE = 2 * _MAX_REPORT + _MAX_NOTICE
 _MAX_NOTICES = 64
 _FORMAT_GRACE = 2.0
+_RESTORE_ATTEMPTS = 3
 _DATA_OPS = set(('PROTO STOP MARK POP POP_MARK DUP FLOAT BINFLOAT INT BININT BININT1 BININT2 '
                  'LONG LONG1 LONG4 NONE NEWTRUE NEWFALSE STRING BINSTRING SHORT_BINSTRING '
                  'UNICODE BINUNICODE EMPTY_LIST APPEND APPENDS LIST EMPTY_TUPLE TUPLE TUPLE1 '
@@ -200,7 +201,7 @@ class NativeBattleReports(object):
         self.wait = None
         self.grace_until = None
         self.restore_scope = None
-        self.restore_queue = []
+        self.restore_queue = deque()
         self.counts = dict.fromkeys(('observed', 'saved', 'restored', 'existing',
                                       'missing_notice', 'missing_report', 'faults'), 0)
 
@@ -296,15 +297,32 @@ class NativeBattleReports(object):
             if self.restore_scope != token:
                 folder = os.path.join(directory, 'native_results')
                 names = os.listdir(folder) if os.path.isdir(folder) and not os.path.islink(folder) else []
-                self.restore_queue = sorted(name[:-5] for name in names
-                                            if name.endswith('.json') and _arena(name[:-5]) == name[:-5])
+                arenas = sorted(name[:-5] for name in names
+                                if name.endswith('.json') and _arena(name[:-5]) == name[:-5])
+                self.restore_queue = deque((arena, _RESTORE_ATTEMPTS, False) for arena in arenas)
                 self.restore_scope = token
-            if self.restore_queue:
-                self._restore_one(directory, self.restore_queue.pop(0), still_current)
+            if not self.restore_queue:
+                return
+            arena, attempts_left, delivered = self.restore_queue.popleft()
+            try:
+                if not delivered:
+                    delivered = self._restore_one(directory, arena, still_current)
+                    if delivered is None:
+                        return
+                if delivered and still_current():
+                    os.unlink(self._archive_path(directory, arena))
+                    return
+            except (IOError, OSError) as error:
+                if delivered and error.errno == errno.ENOENT:
+                    return
+                self._fault()
+            if attempts_left > 1 and self.restore_scope == token:
+                self.restore_queue.append((arena, attempts_left - 1, delivered))
         except Exception:
             self._fault()
 
     def _restore_one(self, directory, arena, still_current):
+        """Return True to remove the archive, False to retry, or None to keep it."""
         archive = self._archive_path(directory, arena)
         contents = _read_file(archive, _MAX_ARCHIVE)
         if contents is None:
@@ -329,22 +347,22 @@ class NativeBattleReports(object):
             return  # Retain an archive from an incompatible client build.
         _validate_report(raw, arena, version)
         if not still_current():
-            return
+            return False
         existing = _read_file(path, _MAX_REPORT)
         if existing is None:
             if not _write_new(path, raw):
-                return
+                return False
         elif existing != raw:
             _validate_report(existing, arena, version)
         if not still_current():
-            return
+            return False
         if self.client.contains(arena) or self.owner == self.restore_scope[0] and arena in self.notes:
             self.counts['existing'] += 1
         elif self.client.publish(data, settings):
             self.counts['restored'] += 1
         else:
-            return
-        os.unlink(archive)
+            return False
+        return True
 
     def _fault(self):
         self.counts['faults'] += 1
