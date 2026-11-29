@@ -115,6 +115,8 @@ jobs:
     runs-on: ubuntu-24.04
     cache-mode: read
     timeout-minutes: 30
+    env:
+      WOT_CLIENT_VERSION: ${{ needs.updates.outputs.client_version }}
     steps:
       - name: Require the Session Stats checks before packaging
         env:
@@ -166,12 +168,15 @@ jobs:
             --source mods/sessionstats/dist --mod sessionstats
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
           from scripts.release_installers import verify
           installers = list(Path('pr-artifact-sessionstats').glob('Session-Stats-v*.zip'))
           assert len(installers) == 1
-          kind, version, _, files, _ = verify(installers[0])
+          kind, version, client, files, _ = verify(installers[0])
           assert kind == 'sessionstats'
+          expected_client = os.environ.get('WOT_CLIENT_VERSION')
+          assert not expected_client or client == expected_client, 'Installer targets the wrong WoT client'
           docs = 'docs/sessionstats/'
           required = (
               'INSTALL.txt', 'USER_GUIDE.txt', 'CHANGELOG.md', 'PREVIEW.html',
