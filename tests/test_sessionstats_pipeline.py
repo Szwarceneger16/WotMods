@@ -83,6 +83,8 @@ class SessionStatsPipelineTests(unittest.TestCase):
         self.assertIn(command, windows)
         self.assertIn('needs: [updates, source, sessionstats_windows]', packaging)
         self.assertIn('WINDOWS_RESULT: ${{ needs.sessionstats_windows.result }}', packaging)
+        self.assertIn('WOT_CLIENT_VERSION: ${{ needs.updates.outputs.client_version }}', packaging)
+        self.assertIn('assert not expected_client or client == expected_client', packaging)
         self.assertIn('true:success|false:skipped) ;;', packaging)
         self.assertIn('contents: read', workflow)
         self.assertNotIn('contents: write', workflow)
