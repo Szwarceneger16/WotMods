@@ -8,7 +8,7 @@ from __future__ import unicode_literals
 import unittest
 
 import test_runtime_health as fixtures
-from test_runtime import FakeAPI, Obj, wait_for_combat_capture
+from test_runtime import FakeAPI, FakeEvent, Obj, wait_for_combat_capture
 from test_normalize import raw_result, ARENA_ID, START
 from grz_session_stats import runtime
 from grz_session_stats.cache_observer import CacheObserver, OWN_CALLBACK, _function
@@ -27,6 +27,10 @@ class RecoveryAPI(FakeAPI):
     def __init__(self):
         FakeAPI.__init__(self)
         self.cache = NativeCache()
+        self.battle_summaries = FakeEvent()
+
+    def battle_summary_source(self):
+        return self.battle_summaries, 89
 
     def player(self):
         return Obj(battleResultsCache=self.cache)

@@ -12,7 +12,8 @@ import unittest
 import test_result_cache_recovery as cache_fixtures
 from test_normalize import raw_result, ARENA_ID, START
 from test_runtime import Obj
-from grz_session_stats import recovery
+from grz_session_stats import recovery, runtime
+from grz_session_stats.storage import StateDelta, StorageError
 
 
 def entry(**changes):
@@ -99,6 +100,52 @@ class RecoveryStoreTests(unittest.TestCase):
         finally:
             recovery.MAX_ENTRIES = previous
 
+    def test_evictions_compact_across_short_launches(self):
+        previous = recovery.MAX_ENTRIES
+        recovery.MAX_ENTRIES = 3
+        try:
+            for index in range(1, 138):
+                hints = recovery.RecoveryStore(self.directory, 'EU:7')
+                self.assertFalse(hints.warning)
+                hints.put(str(index), entry(last_attempt=index), pause_until=1000 + index)
+            restored = recovery.RecoveryStore(self.directory, 'EU:7')
+            self.assertFalse(restored.warning)
+            self.assertEqual(set(restored.entries), {'135', '136', '137'})
+            self.assertEqual(restored.pause_until, 1137)
+        finally:
+            recovery.MAX_ENTRIES = previous
+
+    def test_legacy_journal_recovers_last_pause_and_compacts_tombstones(self):
+        hints = recovery.RecoveryStore(self.directory, 'EU:7')
+        hints.store.save({'schema_version': 1, 'account_key': 'EU:7',
+                          'battles': {'1': entry()}, 'pause_until': 120})
+        removed = dict((str(index), None) for index in range(2, recovery.MAX_ENTRIES + 132))
+        hints.store.save(StateDelta({'pause_until': 150}, removed))
+        restored = recovery.RecoveryStore(self.directory, 'EU:7')
+        self.assertEqual(set(restored.entries), {'1'})
+        self.assertEqual(restored.pause_until, 150)
+        restored.put('1', entry(attempts=2))
+        newest = restored.store.load()
+        self.assertEqual(newest['updates_since_snapshot'], 0)
+        self.assertEqual(set(newest['battles']), {'1'})
+
+    def test_next_write_saves_other_pending_hints_after_a_transient_error(self):
+        hints = recovery.RecoveryStore(self.directory, 'EU:7')
+        hints.put('1', entry(), pause_until=120)
+        save = hints.store.save
+
+        def fail(unused_payload):
+            raise StorageError('test write error')
+
+        hints.store.save = fail
+        hints.put('2', entry(), pause_until=150)
+        self.assertTrue(hints.warning)
+        hints.store.save = save
+        hints.put('3', entry())
+        restored = recovery.RecoveryStore(self.directory, 'EU:7')
+        self.assertEqual(set(restored.entries), {'1', '2', '3'})
+        self.assertEqual(restored.pause_until, 150)
+
 
 class RecoveryMetadataRuntimeTests(unittest.TestCase):
     setUp = cache_fixtures.RecoveryRuntimeTests.__dict__['setUp']
@@ -179,6 +226,44 @@ class RecoveryMetadataRuntimeTests(unittest.TestCase):
         self.tick(seconds=30)
         self.assertEqual(len(self.api.cache.requests), 1)
 
+    def test_rate_limit_during_combat_is_deferred_to_disk_and_survives_restart(self):
+        self.enter_battle()
+        self.garage()
+        second = str(int(ARENA_ID) - 1)
+        self.mod.active_service.begin_battle(second, started_at=START - 1, mode='random')
+        self.tick()
+        hints = self.mod._recovery_stores[self.mod.active_key]
+        before = hints.store.sequence
+        self.api.battle = True
+        requested = self.receive(-14, None)
+        pause = self.clock.value + 30
+        self.assertEqual(self.mod._recovery_pause[self.mod.active_key], pause)
+        self.assertEqual(hints.store.sequence, before)
+        self.garage()
+        self.tick()
+        self.assertEqual(self.api.cache.requests, [])
+        self.assertEqual(hints.entries[requested]['status'], 'rate_limited')
+        self.mod.stop()
+        self.mod = self.new_runtime()
+        self.assertEqual(self.mod._recovery_pause[self.mod.active_key], pause)
+        self.mod.on_action({'action': 'refresh'})
+        self.assertEqual(self.api.cache.requests, [])
+        self.tick(seconds=25)
+        self.assertEqual(len(self.api.cache.requests), 1)
+
+    def test_shutdown_flushes_a_rate_limit_received_in_combat(self):
+        self.enter_battle()
+        self.garage()
+        self.tick()
+        self.api.battle = True
+        self.receive(-14, None)
+        pause = self.clock.value + 30
+        self.mod.stop()
+        self.api.battle = False
+        self.mod = self.new_runtime()
+        self.assertEqual(self.mod._recovery_pause[self.mod.active_key], pause)
+        self.assertEqual(self.view()['status'], 'rate_limited')
+
     def test_retry_validates_ledger_account_battle_and_native_byte_id(self):
         self.enter_battle()
         self.garage()
@@ -216,6 +301,121 @@ class RecoveryMetadataRuntimeTests(unittest.TestCase):
         self.assertEqual(self.api.cache.requests, [])
         self.assertEqual(self.mod.active_service.pending_arena_ids(), [])
         self.assertEqual(self.view()['report_state'], 'complete')
+
+    def test_refresh_reads_posted_result_during_unavailable_backoff(self):
+        self.enter_battle()
+        self.garage()
+        key = (self.mod.active_key, ARENA_ID)
+        for unused in range(3):
+            due = self.mod.retries.get(key, (0, self.clock.value))[1]
+            self.tick(seconds=max(5, due - self.clock.value))
+            self.receive(-10, None)
+        self.assertEqual(self.mod.retries[key][1] - self.clock.value, 1800)
+        self.api.posts[ARENA_ID] = Obj(results=raw_result())
+        self.mod.on_action({'action': 'refresh'})
+        self.assertEqual(self.api.cache.requests, [])
+        self.assertEqual(self.view()['report_state'], 'complete')
+        self.assertNotIn(key, self.mod.retries)
+
+    def test_rotating_local_reads_also_run_during_a_shared_pause(self):
+        self.enter_battle()
+        self.garage()
+        self.tick()
+        self.receive(-14, None)
+        for offset in range(1, runtime.POSTED_RESULTS_PER_POLL + 2):
+            identifier = str(int(ARENA_ID) + offset)
+            self.mod.active_service.begin_battle(identifier, started_at=START + offset, mode='random')
+        self.api.posts[identifier] = Obj(results=raw_result(identifier))
+        calls = []
+        posted_bundle = self.api.posted_bundle
+
+        def watch(arena_id):
+            calls.append(arena_id)
+            return posted_bundle(arena_id)
+
+        self.api.posted_bundle = watch
+        self.tick()
+        self.assertEqual(len(calls), runtime.POSTED_RESULTS_PER_POLL)
+        self.assertIn(identifier, self.mod.active_service.pending_arena_ids())
+        self.tick()
+        self.assertNotIn(identifier, self.mod.active_service.pending_arena_ids())
+        self.assertEqual(self.api.cache.requests, [])
+
+    def test_posted_result_settles_while_native_request_is_in_flight(self):
+        self.enter_battle()
+        self.garage()
+        self.tick()
+        self.api.posts[ARENA_ID] = Obj(results=raw_result())
+        self.tick()
+        self.assertEqual(self.view()['report_state'], 'complete')
+        self.receive(-14, None)
+        hints = self.mod._recovery_stores[self.mod.active_key]
+        self.assertEqual(hints.entries[ARENA_ID]['status'], 'complete')
+        self.assertEqual(hints.pause_until, self.clock.value + 30)
+        self.assertEqual(self.mod.active_service.pending_arena_ids(), [])
+
+    def test_summary_candidate_survives_restart_until_a_verified_result(self):
+        identifier = str(int(ARENA_ID) - 120)
+        self.api.battle_summaries(1, Obj(type=89, data={'arenaUniqueID': int(identifier), 'unused': 'fixture'}))
+        self.assertEqual(self.mod.active_service._state['battles'], {})
+        self.mod.stop()
+        self.mod = self.new_runtime()
+        hints = self.mod._recovery_stores[self.mod.active_key]
+        self.assertEqual(set(hints.discovered), {identifier})
+        self.tick()
+        self.assertEqual(str(self.api.cache.requests[0][0]), identifier)
+        self.receive(1, raw_result(identifier, dbid=8))
+        self.assertEqual(self.mod.active_service._state['battles'], {})
+        self.tick()
+        self.receive(1, raw_result(identifier))
+        row = self.mod.active_service._state['battles'][identifier]
+        self.assertTrue(row['complete'])
+        self.assertIsNone(row['_launch_id'])
+        self.assertEqual(hints.discovered, {})
+
+    def test_summary_discovery_is_account_scoped_and_filters_other_events(self):
+        self.api.battle_summaries(1, Obj(type=90, data={'arenaUniqueID': ARENA_ID}))
+        self.api.battle_summaries(1, Obj(type=89, data={'arenaUniqueID': 'invalid'}))
+        self.api.replay = True
+        self.api.battle_summaries(1, Obj(type=89, data={'arenaUniqueID': ARENA_ID}))
+        self.api.replay = False
+        self.tick()
+        self.assertEqual(self.api.cache.requests, [])
+
+        notice = Obj(type=89, data={'arenaUniqueID': ARENA_ID})
+        self.api.battle_summaries(1, notice)
+        self.api.battle_summaries(1, notice)
+        self.api.dbid = 8
+        self.api.events.onAccountShowGUI()
+        self.tick()
+        self.assertEqual(self.api.cache.requests, [])
+        self.api.dbid = 7
+        self.api.events.onAccountShowGUI()
+        self.tick()
+        self.assertEqual(len(self.api.cache.requests), 1)
+        raw = raw_result()
+        raw['common']['bonusType'] = 2
+        self.receive(1, raw)
+        self.assertEqual(self.mod.active_service._state['battles'], {})
+        self.assertEqual(self.mod._recovery_stores['EU:7'].discovered, {})
+        self.tick()
+        self.assertEqual(self.api.cache.requests, [])
+
+    def test_summary_capture_is_bounded_and_defers_hints_during_combat(self):
+        hints = self.mod._recovery_stores[self.mod.active_key]
+        self.api.battle = True
+        for offset in range(runtime.SUMMARY_DISCOVERY_LIMIT + 2):
+            identifier = str(int(ARENA_ID) + offset)
+            self.api.battle_summaries(1, Obj(type=89, data={'arenaUniqueID': identifier, 'unused': 'fixture'}))
+        self.assertEqual(hints.store.sequence, 0)
+        self.assertEqual(self.api.cache.requests, [])
+        self.garage()
+        self.tick()
+        self.assertEqual(len(hints.discovered), runtime.SUMMARY_DISCOVERY_LIMIT)
+        self.assertIn(identifier, hints.discovered)
+        self.assertNotIn(ARENA_ID, hints.discovered)
+        self.assertNotIn('fixture', str(hints.entries))
+        self.assertEqual(self.mod.active_service._state['battles'], {})
 
     def test_repeated_posted_partial_keeps_unavailable_backoff(self):
         self.enter_battle()

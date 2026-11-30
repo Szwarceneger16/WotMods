@@ -233,6 +233,8 @@ def _clean_record(record):
     for key in ('started_at', 'ended_at') + _NUMBERS:
         if key in record:
             clean[key] = _number(record[key], True)
+    if '_credit_equipment_cost' in record:
+        clean['_credit_equipment_cost'] = _number(record['_credit_equipment_cost'], True)
     for key in ('vehicle_id', 'vehicle_tier'):
         if key in record:
             value = _number(record[key], True)
@@ -297,6 +299,15 @@ def _finalize_result(record):
     # Derive it from the confirmed pair, keeping standalone legacy net values.
     for currency, amounts in record.get('currencies', {}).items():
         costs = amounts.get('costs')
+        if currency == 'credits' and costs is None:
+            breakdown = amounts.get('breakdown', {})
+            # The equipment total is reported as one value. A merged display
+            # breakdown may mix consumables and directives from different reads.
+            parts = (breakdown.get('repair'), breakdown.get('ammo'), record.get('_credit_equipment_cost'))
+            if all(part is not None for part in parts):
+                costs = _number(sum(parts), True)
+                if costs is not None:
+                    amounts['costs'] = costs
         if costs is None:
             continue
         fields = (('income', 'net'),)
@@ -344,7 +355,7 @@ def _restrict_unverified_facts(old, incoming, arena_type_id):
     previous_vehicle, vehicle = old.get('vehicle_id'), incoming.get('vehicle_id')
     if previous_vehicle is not None and vehicle is not None and previous_vehicle != vehicle:
         for field in _NUMBERS + ('vehicle_id', 'vehicle_name', 'vehicle_tier', 'vehicle_type',
-                                 'xp_bonus_applied', 'complete', 'currencies', 'details'):
+                                 'xp_bonus_applied', 'complete', 'currencies', 'details', '_credit_equipment_cost'):
             incoming.pop(field, None)
     previous_map, map_id = old.get('map_id'), incoming.get('map_id')
     numbered = 'arena:{0}'.format(arena_type_id) if arena_type_id is not None else None
@@ -1173,7 +1184,7 @@ class StatsService(object):
             clean = _clean_record(battle)
             for key in ('started_at', 'ended_at') + _NUMBERS + ('vehicle_id', 'vehicle_tier',
                     'vehicle_name', 'vehicle_type', 'map_id', 'map_name', 'mode', 'outcome',
-                    'warnings', 'currencies', 'details'):
+                    'warnings', 'currencies', 'details', '_credit_equipment_cost'):
                 if key in battle and (key not in clean or battle[key] != clean[key]):
                     raise StorageError(message('core.battle'))
             for key in ('complete', 'xp_bonus_applied', '_result_seen'):

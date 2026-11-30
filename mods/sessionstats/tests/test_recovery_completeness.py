@@ -6,8 +6,9 @@ import copy
 import unittest
 
 import test_core as fixtures
+from test_normalize import ARENA_ID, START, raw_result
 from grz_session_stats.core import StatsService
-from grz_session_stats.normalize import result_is_complete, report_diagnostics
+from grz_session_stats.normalize import normalize_result, result_is_complete, report_diagnostics
 from grz_session_stats.storage import canonical_bytes, MAX_TRANSACTION_BYTES
 
 
@@ -50,6 +51,44 @@ class RecoveryCompletenessTests(unittest.TestCase):
             self.service.record_result(fixtures.result(identifier, complete=True, **update))
             self.assertFalse(self.service._state['battles'][identifier]['complete'])
         self.assertEqual(self.service.pending_arena_ids(), ['1', '2', '3'])
+
+    def test_complementary_native_credit_costs_settle_across_restart(self):
+        first, second = raw_result(), raw_result()
+        del first['personal'][1]['autoRepairCost']
+        del second['personal'][1]['autoLoadCost']
+        self.clock.value = START + 1
+        self.assertTrue(self.service.record_result(normalize_result(first)))
+        self.assertEqual(self.service.pending_arena_ids(), [ARENA_ID])
+        self.clock.value += 5
+        restored = StatsService(self.directory, 'EU:1', 'launch-two', fixtures.EXPECTED, self.clock)
+        self.assertTrue(restored.record_result(normalize_result(second)))
+        row = restored._state['battles'][ARENA_ID]
+        credits = row['currencies']['credits']
+        self.assertEqual(credits['costs'], 43000)
+        self.assertEqual(credits['net'], 32000)
+        self.assertEqual(credits['net_base'], -23000)
+        self.assertTrue(row['complete'])
+        self.assertEqual(restored.pending_arena_ids(), [])
+
+    def test_credit_costs_require_the_confirmed_equipment_total(self):
+        first, second, partial = raw_result(), raw_result(), raw_result()
+        del first['personal'][1]['autoEquipCost']
+        del second['personal'][1]['autoLoadCost']
+        del partial['personal'][1]['autoLoadCost']
+        second['personal'][1]['autoEquipBoostersCost'] = (3000, 0, 12)
+        partial['personal'][1]['autoEquipBoostersCost'] = (3000, 0, 12)
+        # A legacy display breakdown can contain components from different reads.
+        legacy = normalize_result(partial)
+        legacy.pop('_credit_equipment_cost', None)
+        for row in (normalize_result(first), legacy):
+            self.service.record_result(dict(row, reconcile=False))
+        money = self.service._state['battles'][ARENA_ID]['currencies']['credits']
+        self.assertIsNone(money['net'])
+        self.assertEqual(sum(money['breakdown'].values()), 45000)
+        self.service.record_result(dict(normalize_result(second), reconcile=False))
+        money = self.service._state['battles'][ARENA_ID]['currencies']['credits']
+        self.assertEqual(money['costs'], 43000)
+        self.assertEqual(money['net'], 32000)
 
     def test_entry_and_zero_flags_without_result_are_not_evidence(self):
         self.service.begin_battle('1', started_at=110, vehicle_id=1, mode='random')

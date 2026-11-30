@@ -5,6 +5,12 @@ WoT client before asking the native `battleResultsCache.get` for a pending
 battle. Outcomes and numeric fields stay unknown until a report confirms them.
 Unavailable reports stay in history with their original session membership.
 
+A rotating pass checks reports already in the client even during native request
+cooldown, per-battle backoff, or an outstanding request. A native battle summary
+can also supply the ID of a missed battle. The bounded candidate list stores
+account-local IDs and receipt times across restarts. A candidate enters history
+after a matching native report verifies the account, arena and supported mode.
+
 ## Report coverage and transport are separate
 
 Each visible account battle receives an optional `recovery` presentation object.
@@ -34,8 +40,10 @@ Normalization and merging share one coverage predicate. It requires an actual
 received result, a recognized win/loss/draw, the seven required combat/XP values
 and confirmed net values for credits, bonds and gold. Coverage is recomputed
 after merging and deriving net only from known income and costs. Two complementary
-partial reports can therefore complete one record. Optional historical Base
-credits and mission details are not newly required.
+partial reports can therefore complete one record. A partial report can carry
+the native equipment subtotal separately so the mod can combine it with known
+repair and ammunition costs even if the display breakdown came from other reads.
+Optional historical Base credits and mission details are not newly required.
 
 The existing incremental history loader recomputes coverage from the stored
 facts before building indexes, including when history is reloaded from disk.
@@ -56,14 +64,18 @@ History remains usable when hint storage fails.
 Requests remain serial with a 30-second timeout. Current battles take priority;
 due historical work receives a turn after at most three current requests.
 Transient native cooldown, rate limit, unready-player and disconnected responses
-do not inflate per-battle failure backoff. Repeated unavailable responses receive
+do not inflate per-battle failure backoff. A response received during combat
+updates the pause immediately in memory and saves it in the garage or on shutdown.
+Repeated unavailable responses receive
 longer bounded delays, up to 24 hours, with manual retry available later. Native
 cooldown remains authoritative. Refresh preserves the unavailable-report delay.
 A per-battle retry can shorten that delay while observing native cooldown and
 minimum request spacing. Restart restores saved delays and diagnostics.
 
 The hints are bounded to 4096 records, preferring eviction of completed/old hints.
-Evicting a hint never removes its battle. Payload enrichment is limited to visible
+Checkpointing counts journal updates across launches. Older hint journals with
+accumulated eviction markers are compacted on the next write. Evicting a hint
+never removes its battle. Payload enrichment is limited to visible
 battle rows; no entire diagnostic ledger is sent to the frontend. Account and
 region isolation, original sessions, duplicate handling, cache-consumer callbacks
 and other mods' wrappers retain the existing boundaries.
@@ -77,8 +89,9 @@ the existing card nodes, preserving scroll position, focus and recorded values.
 Automated regressions use synthetic reports and controlled clocks. They cover
 complementary merges, unknown outcomes, normalization rejection, restart,
 account/region separation, corrupt hints, cooldown, unavailable backoff, queue
-fairness, posted-report recovery, stale callbacks and the guarded command bridge. Existing ledger,
-financial, WN8, bonus, observer and session suites remain applicable.
+fairness, posted-report recovery, summary discovery, stale callbacks and the
+guarded command bridge. Existing ledger, financial, WN8, bonus, observer and
+session suites remain applicable.
 
 For the real client acceptance check:
 

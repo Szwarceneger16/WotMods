@@ -343,6 +343,10 @@ def _normalize_result(results, context, random_bonus_type, vehicle_resolver,
         'warnings': warnings, 'complete': False, 'reconcile': True,
         'xp_bonus_applied': False,
     }
+    if result['currencies']['credits']['costs'] is None:
+        equipment = _tuple_cost(data, 'autoEquipCost', 0)
+        if equipment is not None:
+            result['_credit_equipment_cost'] = equipment
     if arena_type_id is not None:
         result['_arena_type_id'] = arena_type_id
     from .battle_details import result_details

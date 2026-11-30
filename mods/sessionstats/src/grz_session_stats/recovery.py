@@ -15,6 +15,7 @@ from .storage import GenerationStore, StateDelta, StorageError
 MAX_ENTRIES = 4096
 MAX_ATTEMPTS = 1000000
 MAX_DELAY = 86400.0
+COMPACT_AFTER = 127
 STATUSES = frozenset(('queued', 'in_flight', 'cooldown', 'rate_limited',
                       'not_ready', 'disconnected', 'unavailable', 'rejected',
                       'not_returned', 'partial_report', 'outcome_missing', 'complete'))
@@ -72,6 +73,11 @@ def clean_entry(entry):
         if number is None:
             raise ValueError('Invalid recovery time')
         clean[key] = number
+    if entry.get('summary_seen_at') is not None:
+        seen = _number(entry['summary_seen_at'])
+        if seen is None or seen == 0:
+            raise ValueError('Invalid summary time')
+        clean['summary_seen_at'] = seen
     clean['status'] = entry.get('status') if entry.get('status') in STATUSES else 'queued'
     clean['code'] = entry.get('code') if entry.get('code') in CODES else None
     clean['source'] = entry.get('source') if entry.get('source') in SOURCES else None
@@ -87,6 +93,7 @@ class RecoveryStore(object):
         if self.store is not None:
             self.store.snapshot_limit = 2 * 1024 * 1024
         self.entries = {}
+        self.discovered = {}
         self.pause_until = 0
         self.warning = False
         self._updates = 0
@@ -98,7 +105,10 @@ class RecoveryStore(object):
             if payload:
                 self.entries = dict((key, clean_entry(value)) for key, value in
                                     payload['battles'].items() if value is not None)
+                self.discovered = dict((key, value['summary_seen_at']) for key, value in
+                                       self.entries.items() if 'summary_seen_at' in value)
                 self.pause_until = payload.get('pause_until', 0)
+                self._updates = int(payload.get('updates_since_snapshot', COMPACT_AFTER))
         except (StorageError, ValueError, TypeError, IOError, OSError):
             # Corrupt hints must never damage or make battle history read-only.
             self.warning = True
@@ -107,14 +117,25 @@ class RecoveryStore(object):
         if payload.get('account_key') != self.account_key:
             raise ValueError('Recovery owner mismatch')
         entries = payload.get('battles')
-        if not isinstance(entries, dict) or len(entries) > MAX_ENTRIES + 128:
+        if not isinstance(entries, dict):
             raise ValueError('Recovery limit exceeded')
         if _number(payload.get('pause_until', 0)) is None:
             raise ValueError('Invalid recovery pause')
+        if 'updates_since_snapshot' in payload:
+            updates = _number(payload['updates_since_snapshot'])
+            if (updates is None or updates > COMPACT_AFTER or int(updates) != updates or
+                    len(entries) > MAX_ENTRIES + COMPACT_AFTER):
+                raise ValueError('Invalid recovery checkpoint')
+        # Old journals can contain more tombstones than the previous limit
+        # allowed. Validate the live entries so the next write can compact them.
+        count = 0
         for key, value in entries.items():
             if not valid_id(key):
                 raise ValueError('Invalid recovery identity')
             if value is not None:
+                count += 1
+                if count > MAX_ENTRIES:
+                    raise ValueError('Recovery limit exceeded')
                 clean_entry(value)
 
     def put(self, arena_id, entry, pause_until=None):
@@ -125,28 +146,34 @@ class RecoveryStore(object):
             arena_id = arena_id.decode('ascii')
         entry = clean_entry(entry)
         pause = self.pause_until if pause_until is None else pause_until
-        if self.entries.get(arena_id) == entry and pause == self.pause_until:
+        if self.entries.get(arena_id) == entry and pause == self.pause_until and not self.warning:
             return False
         self.entries[arena_id] = entry
+        if 'summary_seen_at' in entry:
+            self.discovered[arena_id] = entry['summary_seen_at']
+        else:
+            self.discovered.pop(arena_id, None)
         self.pause_until = pause
         changes = {arena_id: entry}
         while len(self.entries) > MAX_ENTRIES:
             oldest = min(self.entries, key=lambda key: (
                 self.entries[key]['status'] != 'complete',
-                self.entries[key]['last_attempt'], key))
+                max(self.entries[key]['last_attempt'], self.discovered.get(key, 0)), key))
             self.entries.pop(oldest)
+            self.discovered.pop(oldest, None)
             changes[oldest] = None
             self.evicted += (oldest,)
         if self.store is None:
             return True
         try:
-            if not self.store.sequence or self._updates >= 127:
+            if not self.store.sequence or self.warning or self._updates >= COMPACT_AFTER:
                 self.store.save({'schema_version': 1, 'account_key': self.account_key,
-                                 'battles': self.entries, 'pause_until': pause})
+                                 'battles': self.entries, 'pause_until': pause, 'updates_since_snapshot': 0})
                 self._updates = 0
             else:
-                self.store.save(StateDelta({'pause_until': pause}, changes))
-                self._updates += 1
+                updates = self._updates + 1
+                self.store.save(StateDelta({'pause_until': pause, 'updates_since_snapshot': updates}, changes))
+                self._updates = updates
             self.warning = False
         except (StorageError, ValueError, TypeError, IOError, OSError):
             self.warning = True
