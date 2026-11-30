@@ -80,10 +80,11 @@ def build(version=None, client_version='2.4.1.1'):
     source = source.replace(expected, ("VERSION = '%s'" % version).encode('ascii'))
     config_bytes = CONFIG.read_bytes()
     example = json.loads(config_bytes)
-    private_fields = ('endpoint_url', 'device_token', 'sites_access_token',
-                      'display_name')
+    private_fields = ('endpoint_url', 'device_token', 'access_token', 'display_name')
     if (example.get('enabled') is not False or
             example.get('allowed_players') != [] or 'expected_player' in example or
+            example.get('access_token_header') != 'Authorization' or
+            example.get('include_session_stats') is not False or
             any(example.get(field) != '' for field in private_fields)):
         raise ValueError('Installer must contain an opt-out, credential-free example')
     if b'https://' in source or b'http://' in source:

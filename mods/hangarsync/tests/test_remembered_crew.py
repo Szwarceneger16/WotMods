@@ -190,6 +190,7 @@ class RememberedCrewTests(unittest.TestCase):
         marker = object()
         modules = {
             'BigWorld': Obj(player=lambda: player), 'BattleReplay': Obj(isPlaying=lambda: False),
+            'constants': Obj(AUTH_REALM='EU'),
             'helpers': Obj(dependency=Obj(instance=lambda _: cache)),
             'skeletons.gui.shared': Obj(IItemsCache=marker),
         }

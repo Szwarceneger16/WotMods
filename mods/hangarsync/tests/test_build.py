@@ -35,12 +35,13 @@ class BuildTests(unittest.TestCase):
             example = json.loads(archive.read('mods/configs/GRZ_Hangar_Sync.json.example'))
             self.assertIs(example['enabled'], False)
             self.assertEqual(example['device_token'], '')
-            self.assertEqual(example['sites_access_token'], '')
+            self.assertEqual(example['access_token'], '')
             self.assertEqual(example['endpoint_url'], '')
             self.assertEqual(example['display_name'], '')
             self.assertEqual(example['allowed_players'], [])
             self.assertNotIn('expected_player', example)
             self.assertIs(example['include_crew'], False)
+            self.assertIs(example['include_session_stats'], False)
             self.assertNotIn('mods/configs/GRZ_Hangar_Sync.json', contents)
             for filename in contents:
                 data = archive.read(filename)
@@ -52,7 +53,8 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             example = Path(directory) / builder.CONFIG.name
             private = {'endpoint_url': 'private', 'device_token': 'private',
-                       'sites_access_token': 'private', 'display_name': 'private',
+                       'access_token': 'private', 'access_token_header': 'X-Dedicated-Header',
+                       'display_name': 'private', 'include_session_stats': True,
                        'allowed_players': ['private'], 'expected_player': 'private'}
             for field, value in private.items():
                 example.write_text(json.dumps(dict(clean, **{field: value})))

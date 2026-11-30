@@ -203,7 +203,7 @@ resource paths; coexistence in the actual client still requires an in-game test.
 
 ### Read-only Hangar integration
 
-Version 0.5.0 exposes `gui.mods.grz_session_stats.runtime.read_hangar_stats(vehicle_ids)`
+Session Stats exposes `gui.mods.grz_session_stats.runtime.read_hangar_stats(vehicle_ids)`
 on the already loaded module. Consumers must not import or start Session Stats
 when it is absent. API schema 1 returns only requested vehicle summaries from
 the current account's full recorded Random Battle history, independent of UI

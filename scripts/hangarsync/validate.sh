@@ -8,10 +8,14 @@ python3 -m unittest discover -s mods/hangarsync/tests -v
 (
   cd mods/hangarsync
   PYTHONPATH=source:tests "$PYTHON27" -B -m unittest -v \
-    test_hangar_crew test_perk_tooltips test_remembered_crew test_battle_pass
+    test_hangar_crew test_perk_tooltips test_remembered_crew test_battle_pass test_personal_operations
 )
 
-python3 mods/hangarsync/tools/build.py
+build=(python3 mods/hangarsync/tools/build.py)
+if [[ -n "${WOT_CLIENT_VERSION:-}" ]]; then
+  build+=(--client-version "$WOT_CLIENT_VERSION")
+fi
+"${build[@]}"
 manifest="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hangarsync-reproducibility.XXXXXX")"
 trap 'rm -f "$manifest"' EXIT
 python3 - "$manifest" <<'PY'
@@ -30,7 +34,7 @@ digests = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in 
 Path(sys.argv[1]).write_text(json.dumps(digests, sort_keys=True) + '\n', encoding='ascii')
 PY
 
-python3 mods/hangarsync/tools/build.py
+"${build[@]}"
 python3 - "$manifest" <<'PY'
 import hashlib
 import json

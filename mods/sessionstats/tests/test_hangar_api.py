@@ -110,6 +110,26 @@ class HangarAPITests(unittest.TestCase):
         self.clock.value += 86400
         self.assertEqual(read_snapshot(self.runtime, [1])['vehicles'][0]['battlesToday'], 0)
 
+    def test_waits_for_history_reloaded_after_parallel_save(self):
+        self.add('first')
+        self.assertEqual(read_snapshot(self.runtime, [1])['vehicles'][0]['battles'], 1)
+        other = StatsService(self.directory, 'EU:7', 'other-launch', EXPECTED,
+                             now=self.clock, timeline_enabled=True)
+        started = self.clock()
+        self.assertTrue(other.record_result(result(
+            'second', started_at=started, vehicle_id=1, ended_at=started + 5)))
+        self.assertFalse(self.service.refresh_capture_history(deferred=True))
+        self.assertTrue(self.service.history_reloading)
+        during = read_snapshot(self.runtime, [1])
+        self.assertEqual(during['status'], 'pending')
+        self.assertEqual(during['vehicles'], [])
+
+        for unused in range(100):
+            if not self.service.advance_history_reload(budget=0.05, max_steps=1024):
+                break
+        self.assertFalse(self.service.history_reloading)
+        self.assertEqual(read_snapshot(self.runtime, [1])['vehicles'][0]['battles'], 2)
+
     def test_public_runtime_api_does_not_start_stopped_runtime(self):
         original = runtime_module._runtime
         try:

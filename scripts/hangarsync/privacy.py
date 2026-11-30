@@ -24,13 +24,19 @@ PATTERNS.update({
     'literal_game_account_id': re.compile(r'''(?im)["']?(?:databaseID|account_dbid|account_id)["']?\s*[:=]\s*["']?[1-9][0-9]{5,}'''),
 })
 URL = re.compile(r'''https?://[^\s<>"'\\]+''', re.I)
-SECRET_LITERAL = re.compile(r'''(?im)["']?(?:device_token|sites_access_token)["']?\s*[:=]\s*["']([^"']+)["']''')
+SECRET_LITERAL = re.compile(r'''(?im)["']?(?:device_token|access_token)["']?\s*[:=]\s*["']([^"']+)["']''')
+PUBLIC_DOC_LINKS = tuple('https://' + path for path in (
+    'github.com/Szwarceneger16/WotMods/releases/latest',
+    'github.com/izeberg/wot-src/blob/',
+    'raw.githubusercontent.com/izeberg/wot-src/',
+))
 FORBIDDEN = {'.log', '.dmp', '.mdmp', '.db', '.sqlite', '.sqlite3', '.token', '.credentials',
              '.p12', '.pfx', '.pem', '.key', '.png', '.jpg', '.jpeg', '.webp'}
 SKIP = {'.git', '__pycache__', '.pytest_cache', 'dist'}
-EXAMPLE = {'enabled': False, 'endpoint_url': '', 'device_token': '', 'sites_access_token': '',
-           'region': 'EU', 'display_name': '', 'allowed_players': [], 'include_crew': False,
-           'interval_seconds': 120, 'include_missions': False, 'mission_diagnostics': True}
+EXAMPLE = {'enabled': False, 'endpoint_url': '', 'device_token': '', 'access_token': '',
+           'access_token_header': 'Authorization', 'region': 'EU', 'display_name': '',
+           'allowed_players': [], 'include_crew': False, 'interval_seconds': 120,
+           'include_missions': False, 'include_session_stats': False, 'mission_diagnostics': False}
 MAX_BYTES = 16 * 1024 * 1024
 
 
@@ -43,17 +49,16 @@ def text_labels(text, fixture=False, documentation=False):
     if not fixture and SECRET_LITERAL.search(text):
         labels.add('credential_literal')
     for match in URL.finditer(text):
+        url = match.group()
         try:
-            host = (urlsplit(match.group()).hostname or '').lower()
+            host = (urlsplit(url).hostname or '').lower()
         except ValueError:
+            host = ''
+        if (fixture or documentation) and host.endswith(('.example', '.invalid')):
             continue
-        if host == 'chatgpt.site' or host.endswith('.chatgpt.site'):
-            if documentation and host == 'your-site.chatgpt.site' and match.group().startswith('https://' + 'YOUR-SITE.chatgpt.site/'):
-                continue
-            # Existing configuration tests declare these exact synthetic hosts,
-            # including intentionally malformed labels. No runtime exemption.
-            if not fixture or host not in {'private-example.chatgpt.site', 'private-example..chatgpt.site', '-private.chatgpt.site'}:
-                labels.add('private_site_endpoint')
+        if documentation and '?' not in url and url.startswith(PUBLIC_DOC_LINKS):
+            continue
+        labels.add('sync_endpoint_literal')
     return sorted(labels)
 
 
@@ -83,7 +88,7 @@ def bytecode_labels(data, python27):
         module.write_bytes(data)
         # Match package constants without ever printing source or credential values.
         rules = [(name, pattern.pattern) for name, pattern in PATTERNS.items()]
-        rules.extend([('private_site_endpoint', r'https?://[^\s<>"\'\\]*chatgpt\.site'),
+        rules.extend([('sync_endpoint_literal', URL.pattern),
                       ('credential_literal', SECRET_LITERAL.pattern)])
         patterns.write_text(json.dumps(rules), encoding='utf-8')
         try:
@@ -138,7 +143,7 @@ def scan_bytes(name, data, python27, depth=0, budget=None):
         labels = bytecode_labels(data, python27)
     else:
         try:
-            labels = text_labels(data.decode('utf-8'), is_fixture(name), path.name == 'README.md')
+            labels = text_labels(data.decode('utf-8'), is_fixture(name), path.suffix.lower() == '.md')
         except UnicodeError:
             labels = ['not_utf8']
         if path.name == 'GRZ_Hangar_Sync.json.example' and not clean_example(data):

@@ -1,5 +1,6 @@
 """Contract, privacy and lifecycle tests without a live WoT installation."""
 import base64
+from contextlib import ExitStack
 import hashlib
 import importlib.util
 import json
@@ -122,12 +123,12 @@ class Vehicle:
 
 
 def valid_config():
-    return dict(enabled=True, endpoint_url='https://private-example.chatgpt.site/api/sync',
+    return dict(enabled=True, endpoint_url='https://garage.example.invalid/api/sync',
                 region='EU', display_name='My Garage', allowed_players=['Commander'],
                 include_crew=True,
                 interval_seconds=60, device_token='wgs_' + 'a' * 64,
-                sites_access_token='opaque-site-private-token',
-                include_missions=False, mission_diagnostics=True)
+                access_token='synthetic-access-credential', access_token_header='Authorization',
+                include_missions=False, include_session_stats=False, mission_diagnostics=False)
 
 
 class ConfigurationTests(unittest.TestCase):
@@ -137,14 +138,16 @@ class ConfigurationTests(unittest.TestCase):
         self.assertFalse(parsed['enabled'])
         self.assertFalse(parsed['endpoint_url'])
         self.assertFalse(parsed['device_token'])
-        self.assertFalse(parsed['sites_access_token'])
+        self.assertFalse(parsed['access_token'])
+        self.assertFalse(parsed['include_session_stats'])
+        self.assertFalse(parsed['mission_diagnostics'])
         self.assertEqual(parsed['allowed_players'], [])
 
     def test_accept_explicit_valid_pairing(self):
         self.assertTrue(mod.parse_config(json.dumps(valid_config()))['enabled'])
 
     def test_missing_value_can_never_enable_network(self):
-        for key in ('endpoint_url', 'device_token', 'sites_access_token', 'display_name'):
+        for key in ('endpoint_url', 'device_token', 'display_name'):
             config = valid_config()
             config[key] = ''
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -162,7 +165,7 @@ class ConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(mod.ConfigError, '^players_list_empty$'):
             mod.parse_config(json.dumps(config))
         for players in ('Commander', None, [False], [''], [' Commander'],
-                        ['Commander\n'], ['Commander', 'commander']):
+                        ['Commander\n'], ['Commander', 'commander'], ['Commander', 'Second']):
             with self.subTest(players=players), \
                  self.assertRaisesRegex(mod.ConfigError, '^players_list_invalid$'):
                 mod.parse_config(json.dumps(dict(config, allowed_players=players)))
@@ -170,27 +173,38 @@ class ConfigurationTests(unittest.TestCase):
                          [])
 
     def test_token_newline_is_not_accepted_as_header_value(self):
-        for key in ('device_token', 'sites_access_token'):
+        for key in ('device_token', 'access_token'):
             value = dict(valid_config())
             value[key] += '\n'
             with self.subTest(key=key), self.assertRaises(mod.ConfigError):
                 mod.parse_config(json.dumps(value))
 
-    def test_endpoint_accepts_only_exact_sites_https_route(self):
+    def test_receiver_accepts_custom_host_port_and_route(self):
+        scheme = 'https://'
+        for url in ('https://garage.example.invalid:8443/integrations/v1',
+                    'https://other.example/sync', scheme + 'localhost:443/sync',
+                    scheme + '[2001:db8::1]:8443/sync'):
+            with self.subTest(url=url):
+                config = dict(valid_config(), endpoint_url=url, access_token='',
+                              device_token='synthetic-device-credential')
+                self.assertEqual(mod.parse_config(json.dumps(config)), config)
+
+    def test_endpoint_rejects_ambiguous_or_non_https_authority(self):
+        secure = 'https://'
         rejected = (
-            'http://private-example.chatgpt.site/api/sync',
-            'https://localhost/api/sync',
-            'https://chatgpt.site.evil.example/api/sync',
-            'https://user:password' + chr(64) + 'private-example.chatgpt.site/api/sync',
-            'https://private-example.chatgpt.site:443/api/sync',
-            'https://private-example.chatgpt.site/api/sync?debug=1',
-            'https://private-example.chatgpt.site/api/sync?',
-            'https://private-example.chatgpt.site/api/sync#anything',
-            'https://private-example.chatgpt.site/api/sync#',
-            'https://private-example.chatgpt.site/other',
-            'https://private-example.chatgpt.site/api/sync\n',
-            'https://private-example..chatgpt.site/api/sync',
-            'https://-private.chatgpt.site/api/sync',
+            'http://garage.example.invalid/api/sync',
+            secure + 'user:password' + chr(64) + 'garage.example.invalid/api/sync',
+            'https://garage.example.invalid:0/api/sync',
+            'https://garage.example.invalid:65536/api/sync',
+            'https://garage.example.invalid:/api/sync',
+            'https://garage.example.invalid/api/sync?debug=1',
+            'https://garage.example.invalid/api/sync?',
+            'https://garage.example.invalid/api/sync#anything',
+            'https://garage.example.invalid/api/sync#',
+            'https://garage.example.invalid/api/sync\n',
+            'https://garage.example.invalid\\target',
+            'https://garage..example.invalid/api/sync',
+            'https://-garage.example.invalid/api/sync',
         )
         for url in rejected:
             value = dict(valid_config(), endpoint_url=url)
@@ -198,11 +212,18 @@ class ConfigurationTests(unittest.TestCase):
                 mod.parse_config(json.dumps(value))
             self.assertEqual(str(raised.exception), 'endpoint_url_invalid')
 
+    def test_access_token_header_cannot_override_request_headers(self):
+        for header in ('', 'Invalid:Name', 'Invalid\nName', 'host', 'X-wot-device-token',
+                       'Content-Type', 'Proxy-Authorization', 'Cookie'):
+            with self.subTest(header=header), self.assertRaisesRegex(
+                    mod.ConfigError, '^access_token_header_invalid$'):
+                mod.parse_config(json.dumps(dict(valid_config(), access_token_header=header)))
+
     def test_ambiguous_or_unexpected_configuration_is_rejected(self):
         invalid = [
             dict(enabled=1), dict(interval_seconds=True), dict(region='RU'),
-            dict(enabled=False, sites_access_token=9),
-            dict(enabled=False, sites_access_token='bad\n'),
+            dict(enabled=False, access_token=9),
+            dict(enabled=False, access_token='bad\n'),
             dict(enabled=False, endpoint_url='wrong'),
             dict(mission_diagnostics='false'), dict(display_name='bad\nlabel'),
             dict(expected_player='Commander'), dict(unknown=True),
@@ -495,13 +516,17 @@ class SnapshotTests(unittest.TestCase):
         services = {shared.IItemsCache: cache, game_control.IVehiclePlaylistsController: playlists}
         helpers.dependency = types.SimpleNamespace(instance=services.__getitem__)
         modules = {'BigWorld': bigworld, 'BattleReplay': replay, 'helpers': helpers,
+                   'constants': types.SimpleNamespace(AUTH_REALM='EU'),
                    'skeletons': skeletons, 'skeletons.gui': gui_pkg,
                    'skeletons.gui.shared': shared, 'skeletons.gui.game_control': game_control}
+        stats_module = sys.modules['gui.mods.grz_hangar_stats']
         with mock.patch.dict(sys.modules, modules), \
+             mock.patch.object(stats_module, 'collect_session_stats',
+                               return_value={'status': 'available', 'vehicles': []}) as read_stats, \
              mock.patch.object(mod, 'collect_missions', return_value={}) as read_missions, \
              mock.patch.object(mod, 'collect_battle_pass', return_value={'status': 'pending'}) as read_pass:
-            config = dict(valid_config(), allowed_players=['OtherCommander', player.name.lower()],
-                          include_crew=False, include_missions=True)
+            config = dict(valid_config(), allowed_players=[player.name.lower()],
+                          include_crew=False, include_missions=True, include_session_stats=True)
             snapshot = mod.collect_game_snapshot(config)
             self.assertEqual([v['name'] for v in snapshot['vehicles']], ['Strv 103B', 'Cromwell'])
             read_inventory.assert_called_once_with()
@@ -515,6 +540,8 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(snapshot['vehicles'][0]['statsCreatedAt'], 1600000000)
             self.assertNotIn('statsCreatedAt', snapshot['vehicles'][1])
             read_dossier.assert_called_once_with(62513)
+            read_stats.assert_called_once_with([62513, 897])
+            self.assertEqual(snapshot['sessionStats']['status'], 'available')
             self.assertEqual(snapshot['player'], {'name': config['display_name'], 'region': 'EU'})
             self.assertEqual(snapshot['playlists'], [
                 {'id': 'empty', 'name': 'Pusta lista', 'vehicleIds': []},
@@ -524,19 +551,29 @@ class SnapshotTests(unittest.TestCase):
             self.assertNotIn(b'Private test field', payload)
             for value in ([player.name] + config['allowed_players'] +
                           [config['endpoint_url'], config['device_token'],
-                           config['sites_access_token']]):
+                           config['access_token']]):
                 self.assertNotIn(value.encode(), payload)
             read_pass.reset_mock()
-            without_missions = mod.collect_game_snapshot(dict(config, include_missions=False))
-            self.assertNotIn('battlePass', without_missions)
+            read_dossier.reset_mock()
+            read_stats.reset_mock()
+            garage_only = mod.collect_game_snapshot(dict(config, include_missions=False,
+                                                         include_session_stats=False))
+            self.assertNotIn('battlePass', garage_only)
+            self.assertNotIn('sessionStats', garage_only)
+            self.assertNotIn('statsCreatedAt', garage_only['vehicles'][0])
             read_pass.assert_not_called()
+            read_stats.assert_not_called()
+            read_dossier.assert_not_called()
+            read_stats.return_value = {'status': 'pending', 'vehicles': []}
+            self.assertIsNone(mod.collect_game_snapshot(config))
             read_inventory.reset_mock()
             read_missions.reset_mock()
             read_playlists.reset_mock()
             read_raw_dossier.reset_mock()
             read_dossier.reset_mock()
-            for players in ([], ['OtherCommander'], ['Command']):
+            for players in ([], ['OtherCommander'], ['Command'], ['Commander', 'Second']):
                 self.assertIsNone(mod.collect_game_snapshot(dict(config, allowed_players=players)))
+            self.assertIsNone(mod.collect_game_snapshot(dict(config, region='NA')))
             player.arena = object()
             self.assertIsNone(mod.collect_game_snapshot(valid_config()))
             read_inventory.assert_not_called()
@@ -827,10 +864,17 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(capture['timeout'], 8)
         self.assertEqual(capture['maximum_response_bytes'], 4097)
         self.assertTrue(capture['closed'])
-        self.assertTrue(request.headers['OAI-Sites-Authorization'].startswith('Bearer '))
+        self.assertEqual(request.headers['Authorization'], 'Bearer ' + valid_config()['access_token'])
+        self.assertEqual(request.headers['X-WoT-Device-Token'], valid_config()['device_token'])
         with mock.patch.dict(sys.modules, {'urllib2': urllib2, 'ssl': ssl_module}):
-            mod.send_artwork(b'{"images":[]}', valid_config())
+            config = dict(valid_config(), access_token_header='X-Garage-Access')
+            mod.send_artwork(b'{"images":[]}', config)
         self.assertEqual(capture['request'].url, valid_config()['endpoint_url'] + '/assets')
+        self.assertEqual(capture['request'].headers['X-Garage-Access'], 'Bearer ' + config['access_token'])
+        self.assertNotIn('Authorization', capture['request'].headers)
+        with mock.patch.dict(sys.modules, {'urllib2': urllib2, 'ssl': ssl_module}):
+            mod.send_snapshot(b'{}', dict(config, access_token=''))
+        self.assertNotIn('X-Garage-Access', capture['request'].headers)
 
     def test_no_insecure_tls_fallback(self):
         fake_ssl = types.ModuleType('ssl')
@@ -841,7 +885,7 @@ class NetworkTests(unittest.TestCase):
                          ('tls', 0))
 
     def test_rejects_bad_destination_before_network_setup(self):
-        config = dict(valid_config(), endpoint_url='https://other.example/api/sync')
+        config = dict(valid_config(), endpoint_url='http://other.example/api/sync')
         with self.assertRaises(mod.ConfigError):
             mod.send_snapshot(b'{}', config)
 
@@ -855,14 +899,16 @@ class NetworkTests(unittest.TestCase):
 
 
 class DiagnosticsTests(unittest.TestCase):
-    def tearDown(self):
+    def close_handlers(self):
         for handler in list(mod.LOG.handlers):
             mod.LOG.removeHandler(handler)
             handler.close()
         mod.LOG.propagate = True
 
     def test_appdata_log_has_no_secrets_or_user_identifiers(self):
-        with tempfile.TemporaryDirectory() as appdata:
+        with ExitStack() as cleanup:
+            appdata = cleanup.enter_context(tempfile.TemporaryDirectory())
+            cleanup.callback(self.close_handlers)
             with mock.patch.object(mod, 'LOG_MAX_BYTES', 2048):
                 self.assertTrue(mod.start_diagnostics({'APPDATA': appdata}))
             config = dict(valid_config(), allowed_players=['PRIVATE_NICKNAME_MARKER'])
@@ -896,7 +942,7 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertNotIn('PRIVATE_NICKNAME_MARKER', content)
             self.assertNotIn(config['endpoint_url'], content)
             self.assertNotIn(config['device_token'], content)
-            self.assertNotIn(config['sites_access_token'], content)
+            self.assertNotIn(config['access_token'], content)
             self.assertNotIn('SECRET_ERROR_MARKER', content)
             self.assertNotIn('Traceback', content)
 

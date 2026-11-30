@@ -48,7 +48,7 @@ def read_snapshot(runtime, vehicle_ids):
     if (not key or key != runtime.active_key or service is None or
             service.account_key != key or getattr(service, '_closed', False)):
         return _empty('unavailable')
-    if service.loading:
+    if service.loading or service.history_reloading:
         return _empty('pending')
     if not service.ready:
         return _empty('unavailable')

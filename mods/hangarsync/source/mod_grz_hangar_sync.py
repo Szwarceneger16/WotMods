@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Opt-in, garage-only export to the owner's private ChatGPT Site.
+"""Opt-in, garage-only export to a locally configured HTTPS endpoint.
 
 Compatible with the Python 2.7 interpreter embedded in World of Tanks.
 No service, scheduler, background executable, battle hook or remote telemetry.
@@ -48,17 +48,28 @@ MAX_VEHICLES = 1200
 MAX_PLAYLISTS = 100
 MAX_PLAYLIST_BYTES = 32768
 _VALID_FIELDS = frozenset((
-    'enabled', 'endpoint_url', 'device_token', 'sites_access_token', 'region',
+    'enabled', 'endpoint_url', 'device_token', 'access_token', 'access_token_header', 'region',
     'display_name', 'allowed_players', 'include_crew', 'interval_seconds',
-    'include_missions', 'mission_diagnostics',
+    'include_missions', 'include_session_stats', 'mission_diagnostics',
 ))
 _SAFE_CONFIG_ERRORS = frozenset((
     'config_too_large', 'duplicate_fields', 'unexpected_fields', 'missing_fields',
     'boolean_fields_invalid', 'interval_invalid', 'region_invalid',
     'display_name_invalid', 'players_list_invalid', 'players_list_empty',
-    'token_fields_invalid',
+    'token_fields_invalid', 'access_token_header_invalid',
     'endpoint_url_invalid', 'tokens_missing_or_invalid', 'game_root_ambiguous',
 ))
+_DNS_LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+_AUTHORITY = re.compile(
+    r'\A(?:{0}(?:\.{0})*\.?|\[[a-f0-9:.]*:[a-f0-9:.]*\])(?::[0-9]{{1,5}})?\Z'.format(_DNS_LABEL),
+    re.I)
+_AUTH_HEADER = re.compile(r'\A[A-Za-z][A-Za-z0-9-]{0,62}\Z')
+_RESERVED_HEADERS = frozenset((
+    'connection', 'content-length', 'content-type', 'cookie', 'expect', 'host',
+    'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer',
+    'transfer-encoding', 'upgrade', 'user-agent', 'x-wot-device-token',
+))
+_TOKEN = re.compile(r'\A[A-Za-z0-9._~+/=-]{12,4096}\Z')
 _CLASSES = {
     'heavyTank': 'HT', 'mediumTank': 'MT', 'lightTank': 'LT',
     'AT-SPG': 'TD', 'SPG': 'SPG',
@@ -166,20 +177,17 @@ def _network_error_kind(error):
 
 
 def _valid_sync_endpoint(url):
-    """Accept only a private ChatGPT Site's sync route, not arbitrary receivers."""
-    if (not isinstance(url, type('')) or not 20 <= len(url) <= 400 or
-            '?' in url or '#' in url or
+    """Accept an explicit HTTPS target with credentials supplied in headers."""
+    if (not isinstance(url, type('')) or not 9 <= len(url) <= 400 or
+            any(character in url for character in '?#\\') or
             any(ord(character) <= 32 or ord(character) >= 127 for character in url)):
         return False
     try:
         parts = urlsplit(url)
         host = parts.hostname
-        return bool(parts.scheme == 'https' and parts.netloc == host and
-                    parts.path == '/api/sync' and not parts.query and
-                    not parts.fragment and not parts.username and
-                    not parts.password and parts.port is None and
-                    host is not None and len(host) <= 253 and
-                    re.match(r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+chatgpt\.site$', host))
+        port = parts.port
+        return bool(parts.scheme == 'https' and host and len(host) <= 253 and
+                    _AUTHORITY.match(parts.netloc) and (port is None or 0 < port <= 65535))
     except (AttributeError, TypeError, ValueError):
         return False
 
@@ -292,7 +300,7 @@ def _validate_config(value):
     if _VALID_FIELDS - set(value):
         raise ConfigError('missing_fields')
     if any(type(value[key]) is not bool for key in
-           ('enabled', 'include_crew', 'include_missions', 'mission_diagnostics')):
+           ('enabled', 'include_crew', 'include_missions', 'include_session_stats', 'mission_diagnostics')):
         raise ConfigError('boolean_fields_invalid')
     interval = value['interval_seconds']
     if type(interval) is not int or not 30 <= interval <= 600:
@@ -304,23 +312,25 @@ def _validate_config(value):
     if not _valid_label(label) or (enabled and not label):
         raise ConfigError('display_name_invalid')
     players = value['allowed_players']
-    if not isinstance(players, list) or any(not _valid_label(name) or not name for name in players):
-        raise ConfigError('players_list_invalid')
-    if len({name.lower() for name in players}) != len(players):
+    if (not isinstance(players, list) or len(players) > 1 or
+            any(not _valid_label(name) or not name for name in players)):
         raise ConfigError('players_list_invalid')
     if enabled and not players:
         raise ConfigError('players_list_empty')
     device = value['device_token']
-    gateway = value['sites_access_token']
+    access = value['access_token']
+    header = value['access_token_header']
     endpoint = value['endpoint_url']
-    if not isinstance(device, type('')) or not isinstance(gateway, type('')):
+    if not isinstance(device, type('')) or not isinstance(access, type('')):
         raise ConfigError('token_fields_invalid')
+    if (not isinstance(header, type('')) or not _AUTH_HEADER.match(header) or
+            header.lower() in _RESERVED_HEADERS):
+        raise ConfigError('access_token_header_invalid')
     if not isinstance(endpoint, type('')):
         raise ConfigError('endpoint_url_invalid')
     if (enabled or endpoint) and not _valid_sync_endpoint(endpoint):
         raise ConfigError('endpoint_url_invalid')
-    if ((enabled or device) and not re.match(r'\Awgs_[a-f0-9]{64}\Z', device) or
-            (enabled or gateway) and not re.match(r'\A[A-Za-z0-9._~+/=-]{12,4096}\Z', gateway)):
+    if ((enabled or device) and not _TOKEN.match(device) or access and not _TOKEN.match(access)):
         raise ConfigError('tokens_missing_or_invalid')
     return value
 
@@ -1114,9 +1124,13 @@ def collect_game_snapshot(config, artwork=None):
     if not _valid_label(name) or not name:
         LOG.debug('event=capture_skipped reason=player_not_ready')
         return None
-    nickname = name.lower()
-    if not any(nickname == allowed.lower() for allowed in config['allowed_players']):
+    players = config['allowed_players']
+    if len(players) != 1 or name.lower() != players[0].lower():
         LOG.warning('event=capture_skipped reason=player_not_allowed')
+        return None
+    from constants import AUTH_REALM
+    if _text(AUTH_REALM, 16).upper() != config['region']:
+        LOG.warning('event=capture_skipped reason=region_mismatch')
         return None
     if artwork is not None:
         artwork.player = player
@@ -1134,9 +1148,14 @@ def collect_game_snapshot(config, artwork=None):
                              config['include_crew'], artwork)
     if config['include_crew']:
         _add_remembered_crew(snapshot, vehicles, cache.items)
-    _add_stats_creation_dates(snapshot, cache.items)
-    from gui.mods.grz_hangar_stats import collect_session_stats
-    snapshot['sessionStats'] = collect_session_stats([vehicle['id'] for vehicle in snapshot['vehicles']])
+    if config['include_session_stats']:
+        from gui.mods.grz_hangar_stats import collect_session_stats
+        stats = collect_session_stats([vehicle['id'] for vehicle in snapshot['vehicles']])
+        if stats['status'] == 'pending':
+            LOG.debug('event=capture_skipped reason=session_stats_pending')
+            return None
+        _add_stats_creation_dates(snapshot, cache.items)
+        snapshot['sessionStats'] = stats
     try:
         playlists = _collect_playlists()
         if playlists is not None:
@@ -1881,7 +1900,7 @@ def encode_snapshot(snapshot, artwork=None):
         del snapshot['battlePass']
         return encode_snapshot(snapshot)
     if len(payload) > MAX_PAYLOAD_BYTES:
-        raise ValueError('Garage exceeds the private Site payload limit')
+        raise ValueError('Garage exceeds the synchronization payload limit')
     # capturedAt changes every read; only the normalized garage determines change.
     stable = dict(snapshot)
     del stable['capturedAt']
@@ -1903,15 +1922,15 @@ class _RejectRedirects(object):
 
 
 def send_snapshot(payload, config):
-    return _send_sites_payload(payload, config)
+    return _send_payload(payload, config)
 
 
 def send_artwork(payload, config):
-    return _send_sites_payload(payload, config, artwork=True)
+    return _send_payload(payload, config, artwork=True)
 
 
-def _send_sites_payload(payload, config, artwork=False):
-    """Config-selected Sites host, verified TLS, no proxy or redirects."""
+def _send_payload(payload, config, artwork=False):
+    """Use verified TLS to the configured receiver without proxies or redirects."""
     _validate_config(config)
     if not config['enabled']:
         raise ConfigError('sync_disabled')
@@ -1927,20 +1946,22 @@ def _send_sites_payload(payload, config, artwork=False):
         _RejectRedirects.new())
     endpoint = config['endpoint_url']
     if artwork:
-        endpoint += '/assets'
-    request = urllib2.Request(endpoint, data=payload, headers={
+        endpoint = endpoint.rstrip('/') + '/assets'
+    headers = {
         'Content-Type': 'application/json',
         'X-WoT-Device-Token': config['device_token'],
-        'OAI-Sites-Authorization': 'Bearer ' + config['sites_access_token'],
         'User-Agent': 'GRZ-Hangar-Sync/' + VERSION,
-    })
+    }
+    if config['access_token']:
+        headers[config['access_token_header']] = 'Bearer ' + config['access_token']
+    request = urllib2.Request(endpoint, data=payload, headers=headers)
     response = opener.open(request, timeout=8)
     try:
         if response.getcode() != 200:
             raise RuntimeError('Unexpected synchronization response')
         # Never log a response body or leak credentials in exceptions.
         body = response.read(4097)
-        if len(body) > 4096 or not json.loads(body).get('ok'):
+        if len(body) > 4096 or json.loads(body).get('ok') is not True:
             raise RuntimeError('Synchronization response was rejected')
     finally:
         response.close()
@@ -2110,7 +2131,7 @@ def init():
         code = _config_error_code(error)
         LOG.warning('event=config_failed code=%s sync_disabled=1', code)
         config = None
-    if (config is None or config['mission_diagnostics']) and _mission_probe is None:
+    if config is not None and config['mission_diagnostics'] and _mission_probe is None:
         if start_diagnostics(logger=MISSION_LOG, filename=MISSION_LOG_FILE):
             try:
                 import BigWorld

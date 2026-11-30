@@ -3,7 +3,7 @@
 **Status: experimental, not yet verified inside the World of Tanks client.**
 
 This independent `.wotmod` sends a read-only snapshot of **your own garage** to
-the ChatGPT Site you explicitly configure on your computer. It does not read
+the HTTPS garage service you configure on your computer. It does not read
 battle opponents, automate inputs, mutate account data, install a background
 process, or track activity after WoT exits.
 
@@ -43,16 +43,16 @@ See [the native API evidence](docs/PERSONAL_OPERATIONS_SOURCE_EVIDENCE.md).
   the optional field absent; unavailable translations remain null. These are
   vehicle roles, not the separate Personal Missions role-category classifiers.
   From 0.14.0, resolved native role characteristics are also included as bounded
-  plain text when available. Role artwork stays bundled in the Site; no role
-  images are uploaded by the game client.
+  plain text when available. The receiver can map role keys to its own artwork.
 - Saved vehicle playlists, including names and vehicle types in their saved
   order. The client can keep a sold vehicle on a list. Such entries are counted
-  on the site but have no current garage loadout.
+  by the receiver with their current garage loadout marked as unavailable.
 - Currently active equipment, consumable, ammo and directive slots. Equipment
   is labeled standard, bond, bounty or experimental, with upgrade level where
   available; ammunition includes the loaded quantity.
 - Acquired field modifications and selected modification-pair choices.
-- The native vehicle dossier creation date, shown as "Statistics started",
+- With `include_session_stats` enabled, the native vehicle dossier creation date,
+  shown as "Statistics started",
   when a synced existing dossier confirms at least one recorded battle.
   Missing or zero dates are omitted. This field works without Session Statistics.
 - Crew member names, roles, qualifications and skills (optional). Structured
@@ -63,7 +63,7 @@ See [the native API evidence](docs/PERSONAL_OPERATIONS_SOURCE_EVIDENCE.md).
   Unsupported details remain absent; the legacy perk-name list is preserved.
 - Perk tooltips retain native short-description highlights as safe text spans,
   localized category/title, shared ALT mechanics/help paragraphs and a semantic
-  key for the Site's bundled original video. Current contextual descriptions
+  key for the corresponding video. Current contextual descriptions
   are separate from maximum-training previews. The native progression setter
   supplies exact nonlinear XP values for a paid major perk being trained,
   including the discounted threshold and zero-perk explanation where available.
@@ -89,7 +89,7 @@ truncated; an oversized garage remains unsent instead of replacing complete data
 with a partial roster. Optional mission and daily-statistics metadata can still
 be omitted under the existing payload fallback rules.
 - Native icon identifiers for vehicles, installed items and optional crew
-  portraits. The Site contains the original graphics as static assets.
+  portraits. The receiver can use these keys to select its own static assets.
 - A label you choose in the local config and the selected server region.
   The mod checks the in-game nickname against the local list before reading
   the garage or missions for sync. The nickname and list stay on your computer.
@@ -101,7 +101,7 @@ be omitted under the existing payload fallback rules.
 
 No payment details, passwords, session cookies, chat, player IP address, replay,
 battle history, opponent information, or Wargaming authentication tokens are
-read or transmitted. The package contains **no credentials, individual Site
+read or transmitted. The package contains **no credentials, individual receiver
 address, player nickname, account identifier or personal configuration**.
 
 The client uses the cached GUI inventory objects; it does not scrape memory,
@@ -113,61 +113,53 @@ partial data.
 
 ## Session Statistics integration
 
-Install the compatible Session Statistics 0.4.1 build to enable vehicle WN8,
+Set `include_session_stats` to `true` and install a Session Stats build with
+`read_hangar_stats` to enable vehicle WN8,
 recorded Random Battle counts, net credit earnings, last-played timestamps and
 daily counts for the latest 366 calendar days. Hangar reads the already running
 mod through its bounded public API. It never opens that mod's ledger or calculates
-WN8 or finances. Missing, loading or unsupported providers remain unavailable.
+WN8 or finances. A missing or unsupported provider leaves the garage available.
+While Session Stats loads or refreshes history, Hangar Sync waits for the next
+capture so it can keep the previous snapshot available on the receiver.
 An ownership-start date is unknown because the game exposes no reliable current
 purchase timestamp.
 
-Vehicle images and mission graphics are bundled in the Site. This version sends
+This version sends
 the native vehicle icon identifier, mission condition identifiers and reward
-labels so the Site can select its originals. Image bytes are not read or uploaded.
+labels so the receiver can select the corresponding graphics.
 
 ## Installation
 
-1. After the changes are reviewed and merged into `main`, download
-   `GRZ_Hangar_Sync-v<version>.zip` from a successful **Build Hangar Sync installer**
-   run in this repository, checking that its branch is `main` and its event is
-   `push` or `workflow_dispatch`. PR checks build candidate packages only for
-   validation and do not upload installation ZIPs. Do not install older PR
-   artifacts even when their checks passed; their code and tests are unreviewed.
-2. Extract it into the **physical World of Tanks installation**. For example,
-   `mods/2.4.1.1/GRZ_Hangar_Sync.wotmod` is the fixed internal package name.
-   If your current game uses a different versioned `mods` directory, move the
-   `.wotmod` into that directory. Replace the previous copy for that client version.
+1. Download `GRZ_Hangar_Sync-v<version>.zip` from the
+   [latest WotMods Release](https://github.com/Szwarceneger16/WotMods/releases/latest).
+2. Extract it into the **physical World of Tanks installation**. The ZIP
+   contains `GRZ_Hangar_Sync.wotmod` under the WoT client directory selected
+   for that release. Replace the previous copy for that client version.
 3. In `mods/configs`, copy `GRZ_Hangar_Sync.json.example` to
    `GRZ_Hangar_Sync.json`.
-4. Set `endpoint_url` to your own Site's full HTTPS sync route in the form
-   `https://YOUR-SITE.chatgpt.site/api/sync`. The mod accepts only a valid
-   ChatGPT Sites hostname and exactly the `/api/sync` route. No other hosts,
-   plain HTTP, URL credentials, query strings, or redirects are accepted.
-5. In your private Site's **Data sync** panel, create a device credential.
-   Copy that value into `device_token`. It is shown only once.
-6. Private ChatGPT Sites also requires a separate service-access bearer token
-   for **non-browser** requests. Obtain that token through the owner's private
-   Sites access workflow and put only the *bare token* into
-   `sites_access_token`. This is a **Site-wide access credential**: treat it as
-   highly sensitive, never commit it, post it to support or share screenshots
-   containing it. A device token alone cannot pass the private Site's gateway.
-7. Fill in `display_name` with a label for the panel, such as `My Garage`.
-   Add each WoT account that may sync to `allowed_players`, for example
-   `["CommanderOne", "CommanderTwo"]`. The mod matches whole nicknames without
-   regard to case. All listed accounts use the same configured Site and label.
-8. Set `enabled` to `true` and restart WoT. The mod takes snapshots in the garage
-   for listed accounts and sends them while the client is running.
+4. Set `endpoint_url` to the full HTTPS route provided by your receiver, such
+   as `https://garage.example.invalid/api/sync`. Use a receiver you trust with
+   the selected garage data. The receiver must implement the contract below.
+5. Enter the receiver's device credential in `device_token`. If the receiver
+   requires a separate bearer token, enter its bare value in `access_token`
+   and set `access_token_header` to the header it expects. Leave
+   `access_token` empty when the device credential is sufficient.
+6. Set `display_name` to a label for your garage, choose the WoT `region` and
+   enter one nickname in `allowed_players`, such as `["CommanderOne"]`.
+   The mod matches the whole nickname without regard to case and verifies the
+   client's region before collecting a snapshot.
+7. Choose the optional sections to send, set `enabled` to `true` and restart
+   WoT. The mod sends snapshots while the matched account is in the garage.
 
 The installer ships a disabled `.example` template. Synchronization requires a
 separate, fully validated `GRZ_Hangar_Sync.json` with explicit values for every
-field, including both credentials and at least one allowed nickname. An empty
-list or an unlisted account blocks snapshot collection and upload. Keep that
+field, including a device credential and one allowed nickname. Keep that
 file on your own PC and share the unmodified installer ZIP.
 
-When upgrading from 0.4.0, replace `expected_player` with `allowed_players`.
-If you previously left the nickname blank, add your exact nickname to enable
-sync. When upgrading from an older version, also copy over any missing fields
-from the new template. Restart WoT after editing the config.
+When upgrading a local preview, use the current template and copy your local
+endpoint, credentials and account settings into it. Set `access_token_header`
+to the header required by your receiver if it uses a separate access token.
+Restart WoT after editing the config.
 
 ## Configuration
 
@@ -176,22 +168,26 @@ from the new template. Restart WoT after editing the config.
   "enabled": false,
   "endpoint_url": "",
   "device_token": "",
-  "sites_access_token": "",
+  "access_token": "",
+  "access_token_header": "Authorization",
   "region": "EU",
   "display_name": "",
   "allowed_players": [],
   "include_crew": false,
   "interval_seconds": 120,
   "include_missions": false,
-  "mission_diagnostics": true
+  "include_session_stats": false,
+  "mission_diagnostics": false
 }
 ```
 
 Keep your private URL, tokens and allowed nicknames in
 `mods/configs/GRZ_Hangar_Sync.json`. The mod rejects missing, unknown and
 duplicate fields, wrong types and invalid values. The sync interval must be
-an integer from 30 to 600 seconds. Set `include_crew` to `true` if you want
-crew details and available portraits included in the snapshot.
+an integer from 30 to 600 seconds. `include_crew` enables the crew section,
+including references to available portraits. `include_missions` enables missions
+and Battle Pass. `include_session_stats` enables vehicle dossier dates and
+the optional Session Stats section. The installer turns all three off.
 The network client uses HTTPS with certificate and hostname verification,
 rejects redirects, disables proxy discovery, times out after eight seconds and
 backs off after failures. It never logs tokens, URLs, nicknames, headers,
@@ -200,22 +196,22 @@ asynchronously from a daemon worker (the game thread never waits on HTTPS).
 No permanent queue is written to disk. On game shutdown the process terminates
 the worker; on explicit mod teardown it cancels its scheduled callbacks.
 
-The private Site acknowledges a garage snapshot before the mod sends images
-in separate batches. Images are limited to 128 KiB each and deduplicated by
-content for the game session. Images may appear shortly after the garage data.
-Missing or unsupported images leave their text entries usable.
+## Receiver contract
 
-Set `include_missions` to `true` to add an optional `missions` field to sync
-requests. Leave this off until your Site supports the field. The Site must
-explicitly handle and display it. With `include_missions` set to `false`,
-only the garage is sent. If adding missions would exceed the payload limit, the mod sends
-the garage snapshot and logs a fixed diagnostic code.
+The mod sends a JSON POST to `endpoint_url` with `Content-Type: application/json`
+and the device credential in `X-WoT-Device-Token`. A nonempty `access_token`
+adds `Bearer <token>` in `access_token_header`, which defaults to
+`Authorization`. The receiver should validate the device credential, accept
+snapshot `schemaVersion: 1`, and return HTTP 200 with `{"ok":true}` after accepting
+the snapshot. It should handle optional `missions`, `battlePass` and
+`sessionStats` fields according to the enabled sections. The endpoint may use
+a custom hostname, port and path over verified HTTPS. Put credentials in the
+config's token fields. The URL must omit user info, query and fragment.
 
 ## First garage test
 
-1. Install the updated `.wotmod`. The local mission probe works without a config
-   and with an invalid config. If you already have a valid config, set
-   `"enabled": false` for a local-only test.
+1. Install the updated `.wotmod`. Copy the example to a local config, keep
+   `"enabled": false` and set `"mission_diagnostics": true` for a local-only test.
 2. Start WoT, enter the garage, and open the Missions, Crucible, and Personal
    Missions tabs, including Operation Fossa if available. Leave WoT in the
    garage for about three minutes. No battle or mission activation is required.
@@ -228,7 +224,7 @@ recognized exception types, and counts of rows and available fields. It
 excludes mission IDs and content, progress values, account details, paths,
 URLs, and secrets. The probe runs up to nine times in the garage, about
 20 seconds apart. This local probe runs independently of the sync switch and
-nickname list so you can diagnose mission support before configuring sync.
+nickname so you can diagnose mission support before configuring sync.
 To stop these local scans, set `"mission_diagnostics": false` in a valid config.
 
 ## Build and validation
@@ -261,21 +257,22 @@ Log entries use UTC timestamps and fixed diagnostic codes:
 - `event=config_failed code=display_name_invalid` means the label is missing
   for an enabled config or has an invalid length or characters.
 - `event=config_failed code=players_list_empty` means sync is enabled and
-  the account list needs at least one nickname.
+  the account list needs one nickname.
 - `event=config_failed code=players_list_invalid` means the account list has
-  an invalid format, an empty or malformed nickname, or a duplicate nickname.
+  an invalid format, a malformed nickname, or more than one entry.
 - `event=config_failed code=endpoint_url_invalid`: check the HTTPS sync route.
-- `event=config_failed code=tokens_missing_or_invalid`: complete both token
+- `event=config_failed code=tokens_missing_or_invalid`: verify the token
   settings; do not paste their values into a support ticket.
 - `event=capture_skipped reason=player_not_allowed` means the signed-in account
   is outside the allowed list. The log omits its nickname.
+- `event=capture_skipped reason=region_mismatch`: select the actual WoT region.
 - `event=capture_failed error_type=...`: possible game inventory API change;
   only a known error type is logged, never a traceback or exception message.
 - `event=send_failed kind=http http_status=401` or `403`: possible access,
-  pairing or Site authentication issue; check the private tokens locally.
+  pairing or receiver authentication issue; check the private tokens locally.
 - `event=send_failed kind=tls`, `timeout` or `connection`: inspect clock,
   network connectivity and certificate support.
-- `event=send_success`: the Site acknowledged a garage snapshot.
+- `event=send_success`: the receiver acknowledged a garage snapshot.
 - `event=artwork_read`: counts of artwork found and requested for vehicles,
   items, and crew. No filenames are logged.
 - `event=artwork_send_success` or `event=artwork_send_failed`: outcome of a
@@ -289,7 +286,7 @@ It remains on your PC after WoT closes so you can inspect it later.
 This code is based on the current decompiled EU client APIs. The active WoT
 release may change them; local schema/build tests are not evidence that the
 in-game integration works. Verify installation, inventory accuracy (including
-field modifications), TLS compatibility and private-site pairing in a client
+field modifications), TLS compatibility and receiver pairing in a client
 session before enabling for normal use or publishing a stable Release.
 
 Relevant game modules include `gui/shared/gui_items/Vehicle.py`,

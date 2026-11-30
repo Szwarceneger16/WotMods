@@ -280,11 +280,12 @@ class MissionTests(unittest.TestCase):
         self.assertNotIn('Fossa', data)
         self.assertNotIn('Traceback', data)
 
-    def test_missing_and_invalid_config_start_local_probe_only(self):
+    def test_mission_probe_requires_explicit_local_opt_in(self):
         example = (ROOT / 'GRZ_Hangar_Sync.json.example').read_bytes()
         enabled = json.dumps(dict(json.loads(example), enabled=True, display_name='My Garage')).encode()
+        local_only = json.dumps(dict(json.loads(example), mission_diagnostics=True)).encode()
         for raw in (None, example, enabled, b'{}',
-                    b'{"enabled":true,"mission_diagnostics":false}', b'broken'):
+                    b'{"enabled":true,"mission_diagnostics":false}', b'broken', local_only):
             with self.subTest(raw=raw), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / mod.CONFIG_FILE
                 if raw is not None:
@@ -298,13 +299,16 @@ class MissionTests(unittest.TestCase):
                      mock.patch.object(mod.SyncRuntime, 'start') as send:
                     try:
                         mod.init()
-                        game.callback.assert_called_once()
+                        self.assertEqual(game.callback.call_count, int(raw == local_only))
                         capture.assert_not_called()
                         send.assert_not_called()
                         self.assertIsNone(mod._state)
                     finally:
                         mod.fini()
-                game.cancelCallback.assert_called_once_with(7)
+                if raw == local_only:
+                    game.cancelCallback.assert_called_once_with(7)
+                else:
+                    game.cancelCallback.assert_not_called()
 
     def test_cache_warms_and_one_missing_controller_keeps_other_data(self):
         with self.game_modules():
@@ -326,10 +330,10 @@ class MissionTests(unittest.TestCase):
         with mock.patch.object(mod, 'MAX_PAYLOAD_BYTES', 100), self.assertLogs(mod.LOG):
             self.assertEqual(mod.encode_snapshot(with_missions), (garage_payload, garage_digest))
 
-    def test_template_requires_opt_in_for_mission_upload(self):
+    def test_template_requires_opt_in_for_missions_and_local_diagnostics(self):
         config = mod.parse_config((ROOT / 'GRZ_Hangar_Sync.json.example').read_bytes())
         self.assertFalse(config['include_missions'])
-        self.assertTrue(config['mission_diagnostics'])
+        self.assertFalse(config['mission_diagnostics'])
         with self.assertRaises(mod.ConfigError):
             mod.parse_config(json.dumps(dict(config, mission_diagnostics='false')))
 

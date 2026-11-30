@@ -2,13 +2,17 @@ name: Validate Hangar Sync PR
 
 on:
   pull_request:
-    branches: [main, feature/sessionstats-battle-details-timeline]
+    branches: [main]
     paths:
       - 'mods/hangarsync/**'
       - 'scripts/hangarsync/**'
       - 'tests/test_hangarsync_*.py'
+      - 'tests/test_hangar_release_installers.py'
       - '.github/workflows/hangarsync-ci.yml'
-      - '.github/workflows/hangarsync-build.yml'
+      - '.github/workflows/wotmods-release.yml'
+      - 'scripts/build_release_module.sh'
+      - 'scripts/release_installers.py'
+      - 'scripts/release_modules.json'
       - 'scripts/sessionstats/python27.sh'
       - 'scripts/privacy_audit.py'
       - '.github/workflows/wot-updates.yml'
@@ -39,11 +43,15 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Compile verified CPython 2.7.18
-        # This shared compiler helper does not build or run Session Stats.
-        run: bash scripts/sessionstats/python27.sh
+      - name: Test, build and audit the candidate with the shared builder
+        env:
+          WOT_CLIENT_VERSION: ${{ needs.updates.outputs.client_version }}
+        run: |
+          set -euo pipefail
+          client="${WOT_CLIENT_VERSION:-$(python3 -c 'from scripts.release_installers import CLIENT; print(CLIENT)')}"
+          version="$(cat mods/hangarsync/VERSION)"
+          bash scripts/build_release_module.sh hangarsync "$version" "$client"
       - name: Check Hangar Sync workflow and privacy boundaries
-        run: python3 -m unittest discover -s tests -p 'test_hangarsync_*.py' -v
-      - name: Test, build, audit and reproduce Hangar Sync
-        # Candidate packages are checked locally and never uploaded for installation.
-        run: bash scripts/hangarsync/validate.sh
+        run: |
+          python3 -m unittest discover -s tests -p 'test_hangarsync_*.py' -v
+          python3 -m unittest discover -s tests -p 'test_hangar_release_installers.py' -v

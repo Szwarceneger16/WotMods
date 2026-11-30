@@ -145,14 +145,14 @@ def smoke(package_path):
         if main._state is not None or main._mission_probe is not None:
             raise AssertionError('Module import started a game runtime')
         expected_config = {
-            'enabled': False, 'endpoint_url': '', 'device_token': '', 'sites_access_token': '',
+            'enabled': False, 'endpoint_url': '', 'device_token': '', 'access_token': '',
+            'access_token_header': 'Authorization', 'include_session_stats': False,
             'region': 'EU', 'display_name': '', 'allowed_players': [], 'include_crew': False,
-            'interval_seconds': 120, 'include_missions': False, 'mission_diagnostics': True,
+            'interval_seconds': 120, 'include_missions': False, 'mission_diagnostics': False,
         }
         disabled = main.parse_config(json.dumps(expected_config))
         # init's file/log adapters are replaced with controlled public inputs;
         # privacy/disabled-state behavior still executes the packaged function.
-        disabled['mission_diagnostics'] = False
         main.start_diagnostics = lambda *args, **kwargs: True
         main.config_path = lambda: 'synthetic-disabled-config'
         main.load_config = lambda path: disabled
