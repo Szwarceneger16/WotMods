@@ -5,11 +5,12 @@ import sys
 import types
 import unittest
 
+from reticle_runtime_fixture import RuntimePollingCases, RuntimeScenario
 from test_native_scene import MODULES, Value
 
 HAS_RANGEFINDER = any(native.__package__ == 'grz_rangefinder' for _, native, _ in MODULES)
 if HAS_RANGEFINDER:
-    from grz_rangefinder import runtime, stock_rangefinder
+    from grz_rangefinder import core, runtime, stock_rangefinder
 
 
 class Event(object):
@@ -52,6 +53,12 @@ class Panel(object):
         self.calls.append(('clear', immediate))
 
 
+@unittest.skipUnless(HAS_RANGEFINDER, 'The distance runtime belongs to Rangefinder')
+class RangefinderRuntimeTest(RuntimePollingCases, unittest.TestCase):
+    def make_polling_scenario(self, enabled):
+        return RuntimeScenario(runtime.Runtime, dict(core.DEFAULTS, enabled=enabled))
+
+
 @unittest.skipUnless(HAS_RANGEFINDER, 'The live stock option belongs to Rangefinder')
 class StockDistanceTest(unittest.TestCase):
     def setUp(self):
@@ -75,6 +82,42 @@ class StockDistanceTest(unittest.TestCase):
         visibility.start(lambda: self.app, lambda: self.states.append(visibility.status))
         self.addCleanup(visibility.restore)
         self.visibility = visibility
+
+    def _replacement_scenario(self, mode):
+        config = dict(core.DEFAULTS, hide_stock_rangefinder=True)
+        scenario = RuntimeScenario(runtime.Runtime, config, app=self.app)
+        scenario.mode = mode
+        self.addCleanup(scenario.runtime._stock_rangefinder.restore)
+        scenario.tick()
+        scenario.tick()
+        return scenario
+
+    def test_direct_fire_reading_survives_a_missing_stock_panel(self):
+        for mode in ('arcade', 'sniper'):
+            scenario = self._replacement_scenario(mode)
+            for _ in range(10):
+                scenario.tick()
+            self.assertEqual('panel_not_ready', scenario.runtime._stock_rangefinder.status)
+            self.assertIsNone(scenario.runtime._stock_retry_at)
+            self.assertEqual(42, scenario.runtime.overlay.distance, mode)
+
+    def test_artillery_replaces_the_stock_distance_only_when_bound_and_measured(self):
+        for mode in ('strategic', 'arty'):
+            self.app.panel = None
+            scenario = self._replacement_scenario(mode)
+            self.assertEqual('panel_not_ready', scenario.runtime._stock_rangefinder.status)
+            self.assertIsNone(scenario.runtime.overlay.distance)
+
+            panel = self.app.panel = Panel(63)
+            scenario.tick()
+            self.assertEqual('hidden', scenario.runtime._stock_rangefinder.status)
+            self.assertEqual(42, scenario.runtime.overlay.distance, mode)
+
+            scenario.distance = None
+            scenario.tick()
+            self.assertEqual('inactive', scenario.runtime._stock_rangefinder.status)
+            self.assertIsNone(scenario.runtime.overlay.distance)
+            self.assertEqual([('clear', True), ('show', '63 m')], panel.calls)
 
     def test_intercepts_presentation_and_restores_current_stock_value(self):
         panel = self.app.panel = Panel(300)

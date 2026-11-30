@@ -779,13 +779,17 @@ class Runtime(object):
             awake = self._sample.get('reason') != 'own_vehicle_not_alive' or self._sample_time is None
             ui_requested = (enabled and awake) or ctrl or settings_open
             visible = bool(ui_requested and not settings_open and self._hud_visible())
-            measure = enabled and visible and arena is not None
+            # Use a battle sample so the visibility check targets the battle HUD.
+            measure = (enabled and visible and arena is not None and
+                       self._sample.get('context') == 'battle')
             context_changed = False
             interval = self._measurement_interval()
             if not (measure or ctrl):
                 interval = DISABLED_IDLE_SECONDS
+            periodic_poll = (ctrl or self._last_context == 'unavailable' or
+                             (arena is not None and (enabled or settings_open)))
             sample_due = (self._sample_time is None or
-                          ((arena is not None or ctrl or self._last_context == 'unavailable') and
+                          (periodic_poll and
                            (now < self._sample_time or now + 1e-6 >= self._sample_time + interval)))
             if sample_due or (measure and not self._sample_measured):
                 replace_reading = self.store.data['hide_stock_rangefinder']
@@ -828,8 +832,8 @@ class Runtime(object):
             self._sync_stock(bool(eligible and enabled and replace_reading and
                                   distance_available and not self.overlay.failed))
             stock_hidden = self._stock_rangefinder.status == 'hidden'
-            show_reading = ((stock_hidden and distance_available) if replace_reading
-                            else not arty)
+            show_reading = (distance_available and (stock_hidden or not arty)
+                            if replace_reading else not arty)
             if eligible and (active or (enabled and show_reading)):
                 self.overlay.update(self._sample, self._display_config(), self.language(), True,
                                     settings_open, controls_visible=active, reading_visible=show_reading)
