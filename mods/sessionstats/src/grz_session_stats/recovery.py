@@ -36,8 +36,8 @@ def valid_id(value):
             value = value.decode('ascii')
         except UnicodeError:
             return False
-    return (isinstance(value, text_type) and 1 <= len(value) <= 32 and
-            all(char in '0123456789' for char in value) and int(value) > 0)
+    return (isinstance(value, text_type) and 1 <= len(value) <= 20 and value[0] != '0' and
+            all(char in '0123456789' for char in value) and int(value) < 2**64)
 
 
 def clean_entry(entry):

@@ -7,7 +7,7 @@ import unittest
 
 import test_core as fixtures
 from grz_session_stats.core import StatsService
-from grz_session_stats.normalize import result_complete, report_diagnostics
+from grz_session_stats.normalize import result_is_complete, report_diagnostics
 from grz_session_stats.storage import canonical_bytes, MAX_TRANSACTION_BYTES
 
 
@@ -60,8 +60,8 @@ class RecoveryCompletenessTests(unittest.TestCase):
         complete = fixtures.result()
         for money in complete['currencies'].values():
             money['net'] = 0
-        self.assertFalse(result_complete(complete, result_seen=False))
-        self.assertTrue(result_complete(complete))
+        self.assertEqual(report_diagnostics(complete, result_seen=False)['report_status'], 'never_received')
+        self.assertTrue(result_is_complete(complete))
 
     def test_startup_repairs_legacy_stale_flag_once_without_reassigning_history(self):
         self.service.record_result(fixtures.result())
@@ -81,6 +81,21 @@ class RecoveryCompletenessTests(unittest.TestCase):
         self.assertEqual(reloaded._state['battles']['1']['revision'], revision)
         self.assertEqual(reloaded.pending_arena_ids(), [])
 
+    def test_legacy_complete_flag_without_confirmed_xp_can_be_recovered(self):
+        self.service.record_result(fixtures.result())
+        legacy = copy.deepcopy(self.service._state)
+        battle = legacy['battles']['1']
+        battle['xp_base'] = None
+        self.service.store.save(legacy)
+        self.clock.value = 200
+        restored = StatsService(self.directory, 'EU:1', 'launch-two', fixtures.EXPECTED, self.clock)
+        self.assertEqual(restored.pending_arena_ids(), ['1'])
+        record = restored._state['battles']['1']
+        self.assertIsNone(record['xp_base'])
+        self.assertEqual(record['_launch_id'], battle['_launch_id'])
+        self.assertEqual(record['_manual_id'], battle['_manual_id'])
+        self.assertEqual(report_diagnostics(record)['reason'], 'missing_xp')
+
     def test_late_partial_fill_retains_newer_xp_bonus_and_facts(self):
         self.service.record_result(fixtures.result(complete=False, xp_received=4500,
                                                   xp_bonus_applied=True, free_xp=None))
@@ -92,7 +107,7 @@ class RecoveryCompletenessTests(unittest.TestCase):
         self.assertEqual(stored['free_xp'], 75)
         self.assertTrue(stored['complete'])
 
-    def test_large_legacy_repair_is_batched_below_the_journal_limit(self):
+    def test_large_legacy_history_is_reconciled_without_rewriting_every_record(self):
         self.service.record_result(fixtures.result())
         legacy = copy.deepcopy(self.service._state)
         template = legacy['battles']['1']
@@ -108,7 +123,7 @@ class RecoveryCompletenessTests(unittest.TestCase):
         self.assertIsNone(restored.last_error)
         self.assertEqual(len(restored._state['battles']), 130)
         self.assertEqual(restored.pending_arena_ids(), [])
-        self.assertGreater(restored.store.sequence, sequence + 2)
+        self.assertLessEqual(restored.store.sequence, sequence + 2)
         for record in restored._state['battles'].values():
             self.assertTrue(record['complete'])
             self.assertEqual(record['_launch_id'], template['_launch_id'])

@@ -5,6 +5,8 @@ module.exports=async({browser,nativeHost,check})=>{
   await require('./ui-summary-extrema.cjs')({browser,nativeHost,check});
   const page=await nativeHost(browser,{initialViewport:{width:1800,height:1300},viewport:{width:1800,height:1300,scale:1}});
   const catalogs=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/languages.json'),'utf8')).languages;
+  const partialCardHelp=[catalogs.en['help.stats.compact'].replace('{0}','27').replace('{1}','27'),
+    catalogs.en['explain.wn8'],catalogs.en['help.credits.incomplete_brief']].join('\n');
   const performance=['xp_base','xp_received','battle_wn8'];
   const financial=['credits_income_base','credits_income_received','credits_net_base','credits_net_received','credits_costs'];
   const metrics=performance.concat(financial);
@@ -15,21 +17,29 @@ module.exports=async({browser,nativeHost,check})=>{
       const payload=JSON.parse(JSON.stringify(__extremaBase)),scope=payload.scopes.launch;
       payload.window_size=[options.width||1200,1050];scope.data_revision='permanent-extrema-'+revision;
       if(options.scale)payload.viewport={width:3600,height:2600,scale:options.scale};
+      if(options.width===550)payload.viewport.width=550*(payload.viewport.scale||1)+20;
       // Native logical size is account-owned and intentionally survives snapshots.
       // Give each width case a fresh owner so its requested size is actually used.
       if(options.width)payload.account_key='DEMO:extrema-layout-'+revision;
       scope.ordering[group]={metric,statistic,direction:'desc',chronology:'newest'};
       function fill(stats,owner){
-        const references={};
+        const references={},total=Math.max(stats.battles||0,stats.observed_battles||0);
         metrics.forEach(key=>{
           const min=key.indexOf('credits_net')===0?-500:0,max=options.maximum||12345;
-          stats[key]={count:3,min,max,avg:100,sum:300};
+          const count=key==='credits_income_base'||key==='credits_net_base'?total:3;
+          stats[key]={count,min,max,avg:100,sum:100*count};
           references[key]={};
           ['min','max'].forEach(extreme=>{references[key][extreme]={
             id:owner+'-'+key+'-'+extreme,name:'<b>Synthetic tank</b>',map:'Synthetic off-page map',
             map_id:'synthetic-map',started_at:1793514000,outcome:'win',wn8:500,
             metric:key,statistic:extreme,value:extreme==='min'?min:max};});
         });
+        // Enabled base-source fixtures need a complete displayed base total.
+        // Explicit partial-history cases below replace this availability.
+        const credits=stats.currencies.credits;
+        for(const [metric,field]of [['credits_income_base','income_base'],['credits_net_base','net_base']]){
+          credits[field]=stats[metric].sum;credits[field+'_count']=total;
+        }
         return references;
       }
       scope.extrema_battles=fill(scope.summary,'summary');
@@ -40,6 +50,10 @@ module.exports=async({browser,nativeHost,check})=>{
         // A legacy selected reference must never create a second header action.
         item.sort_battle={...item.extrema_battles.xp_base.max,id:'obsolete-selected-winner'};
         item.battle_list={page:0,pages:3,total:30,page_size:10,items:[{id:'different-visible-history',name:'Other tank',map:'Other map',outcome:'win'}]};
+        if(options.twoVehicles&&grouping==='vehicles'){
+          const other=JSON.parse(JSON.stringify(item));other.id=String(item.id)+'-second';
+          scope.vehicles.push(other);scope.pagination.vehicles.total=2;
+        }
       }
       if(options.invalid){
         const item=scope[group][0];
@@ -65,8 +79,8 @@ module.exports=async({browser,nativeHost,check})=>{
           await action.count()===1&&await action.evaluate((node,{group,metric,statistic})=>{
             const cell=node.parentNode,text=Array.from(cell.childNodes).filter(child=>child!==node).map(child=>child.textContent).join('').replace(/\s/g,''),box=node.getBoundingClientRect(),style=getComputedStyle(cell);
             return node.getAttribute('data-battle-id')===group+'-'+metric+'-'+statistic&&
-              text===(statistic==='min'?'0':'12345')&&Math.abs(box.height-18)<=0.5&&Math.abs(box.width-16)<=0.5&&
-              style.textAlign==='right'&&cell.classList.contains('ss-extreme-cell')&&node.textContent===''&&
+              text===(statistic==='min'?'0':'12345')&&Math.abs(box.height-14)<=0.5&&Math.abs(box.width-14)<=0.5&&
+              style.textAlign==='center'&&cell.classList.contains('ss-extreme-cell')&&node.textContent===''&&
               node.getAttribute('aria-label').includes('Show battle')&&
               node.getAttribute('data-ss-help').includes('Synthetic off-page map')&&
               node.getAttribute('data-ss-help').includes('<b>Synthetic tank</b>')&&
@@ -103,14 +117,27 @@ module.exports=async({browser,nativeHost,check})=>{
     }
     for(const metric of financial)for(const statistic of ['min','avg','max','sum']){
       await publish('maps',metric,statistic);
-      const active=page.locator('#ss-groups .ss-credit-extreme-actions .ss-sort-active-value');
-      check('Financial '+metric+'/'+statistic+' highlights its action or All quantity without changing permanent links',
-        await active.count()===(statistic==='min'||statistic==='max'?1:0)&&
-        (statistic!=='min'&&statistic!=='max'||await active.getAttribute('data-ss-extreme')===statistic)&&
-        (statistic!=='min'&&statistic!=='max'||await active.getAttribute('data-ss-help').then(text=>
-          text.includes('Synthetic off-page map')&&text.includes('2026')))&&
+      const active=statistic==='sum'?page.locator('#ss-groups .ss-money-value[data-ss-metric="'+metric+'"] .ss-cell-value.ss-sort-active-value'):
+        page.locator('#ss-groups .ss-group-sort-host .ss-group-sort-value.ss-sort-active-value');
+      check('Financial '+metric+'/'+statistic+' paints just the sort result and retains its permanent links',
+        await active.count()===1&&await active.evaluate(node=>{
+          const card=node.closest('.ss-group'), border=card.querySelector('.ss-wn8-card-border')||card;
+          return getComputedStyle(node).boxShadow.includes(getComputedStyle(border).borderTopColor);
+        })&&
+        await page.locator('#ss-groups .ss-credit-extreme-actions .ss-sort-active-value').count()===0&&
         await page.locator('#ss-groups .ss-credit-extreme-actions .ss-metric-battle-link').count()===10);
     }
+    await publish('vehicles','credits_net_received','max',{twoVehicles:true});
+    const repeated=link('groups','credits_net_received','max');
+    check('Max credit sorting paints one comparator per vehicle even when actions share the same battle',
+      await page.locator('#ss-groups .ss-group-sort-host .ss-sort-active-value').count()===2&&
+      await repeated.count()===2&&await repeated.evaluateAll(nodes=>nodes[0].getAttribute('data-battle-id')===nodes[1].getAttribute('data-battle-id')&&
+        nodes.every(node=>!node.classList.contains('ss-sort-active-value')&&!node.classList.contains('ss-source-returned'))));
+    await repeated.first().focus();
+    check('Focus on a permanent Max action has its own neutral cue',await repeated.first().evaluate(node=>{
+      const style=getComputedStyle(node);
+      return style.outlineColor==='rgb(196, 199, 172)'&&style.outlineWidth==='1px';
+    }));
     await publish('maps');
     for(const metric of financial)for(const statistic of ['min','max']){
       await link('summary',metric,statistic).click();
@@ -178,15 +205,15 @@ module.exports=async({browser,nativeHost,check})=>{
             const range=document.createRange();range.selectNode(original[0]);const ink=range.getBoundingClientRect(),box=cell.getBoundingClientRect(),hit=button.getBoundingClientRect();
             const visual=getComputedStyle(cell),overlay=getComputedStyle(button),cue=cell.querySelector('.ss-extreme-link-cue'),corner=cue.getBoundingClientRect();
             return actual===expected&&ink.width>3&&ink.height>=14&&ink.left>=box.left-1&&ink.right<=box.right+1&&
-              Math.abs(hit.width-16)<=0.5&&Math.abs(hit.height-18)<=0.5&&overlay.backgroundImage==='none'&&overlay.backgroundColor==='rgba(0, 0, 0, 0)'&&
+              Math.abs(hit.width-14)<=0.5&&Math.abs(hit.height-14)<=0.5&&overlay.backgroundImage==='none'&&overlay.backgroundColor==='rgba(0, 0, 0, 0)'&&
               parseFloat(overlay.borderWidth)===0&&overlay.outlineStyle==='none'&&overlay.boxShadow==='none'&&
               visual.boxShadow==='none'&&visual.display==='flex'&&visual.flexWrap==='nowrap'&&getComputedStyle(cue).display==='block'&&
               getComputedStyle(paint).display==='block'&&getComputedStyle(paint).whiteSpace==='nowrap'&&
               cue.parentNode===button&&getComputedStyle(cue).position==='relative'&&overlay.position==='relative'&&overlay.flexShrink==='0'&&
               parseFloat(getComputedStyle(cue).borderWidth)===0&&getComputedStyle(cue).outlineStyle==='none'&&
               getComputedStyle(cue).backgroundColor!=='rgba(0, 0, 0, 0)'&&parseFloat(getComputedStyle(cue).borderRadius)>0&&
-              Math.abs(corner.width-16)<=0.5&&Math.abs(corner.height-18)<=0.5&&
-              corner.left>=ink.right+2&&corner.left<=ink.right+4&&corner.right<=box.right-1&&
+              Math.abs(corner.width-14)<=0.5&&Math.abs(corner.height-14)<=0.5&&
+              corner.left>=ink.right+4.5&&corner.left<=ink.right+5.5&&corner.right<=box.right-1&&
               Math.abs((corner.top+corner.bottom)-(ink.top+ink.bottom))<=2&&
               (row.getAttribute('data-ss-metric')!=='battle_wn8'||statistic!=='min'||
                 original[0].classList.contains('ss-wn8-low-ink')&&getComputedStyle(cell).color==='rgb(0, 0, 0)');
@@ -204,11 +231,12 @@ module.exports=async({browser,nativeHost,check})=>{
           const label=button.querySelector('.ss-control-label.ss-metric-action-label'),style=getComputedStyle(label),box=label.getBoundingClientRect();
           const range=document.createRange();range.selectNodeContents(label);const ink=range.getBoundingClientRect();
           const action=getComputedStyle(button),hit=button.getBoundingClientRect(),host=button.parentNode.getBoundingClientRect();
-          const inset=parseFloat(action.borderLeftWidth)+parseFloat(action.borderRightWidth)+parseFloat(action.paddingLeft)+parseFloat(action.paddingRight);
+          const inset=parseFloat(action.borderLeftWidth)+parseFloat(action.borderRightWidth)+parseFloat(action.paddingLeft)+parseFloat(action.paddingRight),
+            expectedPadding=button.closest('.ss-aggregate')?3:4;
           return label.textContent===messages['metric.'+button.getAttribute('data-ss-extreme')]&&style.display==='block'&&
             parseFloat(style.fontSize)===11&&parseFloat(style.lineHeight)===16&&box.width>15&&ink.width>3&&ink.height>=11&&
             action.flexBasis==='auto'&&action.maxWidth==='none'&&Math.abs(hit.width-ink.width-inset)<=1.5&&
-            parseFloat(action.paddingLeft)===4&&parseFloat(action.paddingRight)===4&&
+            parseFloat(action.paddingLeft)===expectedPadding&&parseFloat(action.paddingRight)===expectedPadding&&
             Math.abs(box.width-(hit.width-inset))<=0.5&&ink.left>=box.left-0.5&&ink.right<=box.right+0.5&&
             ink.top>=box.top-0.5&&ink.bottom<=box.bottom+0.5&&action.borderStyle==='solid'&&action.backgroundImage!=='none';
         });
@@ -246,14 +274,21 @@ module.exports=async({browser,nativeHost,check})=>{
             paint=cell.querySelector('.ss-extreme-number'),original=cell.__originalNativeValue,range=document.createRange();range.selectNode(original[0]);
           const style=getComputedStyle(cell),action=getComputedStyle(button),ink=range.getBoundingClientRect(),after=cue.getBoundingClientRect(),hit=button.getBoundingClientRect(),bounds=cell.getBoundingClientRect();
           const canvas=document.createRange();canvas.selectNodeContents(cue);const painted=canvas.getBoundingClientRect();
-          const line=parseFloat(style.lineHeight)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom);
+          const line=parseFloat(style.lineHeight)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom),
+            paintBounds=paint.getBoundingClientRect(),rowBounds=cell.closest('.ss-metric-row').getBoundingClientRect();
+          // Translated row captions may wrap while the figure and arrow stay
+          // on one centered line. The cell must still fill its own table row.
+          const contained=[ink,after,paintBounds,hit,painted].every(box=>box.left>=bounds.left-scale&&box.right<=bounds.right+scale&&
+            box.top>=bounds.top-scale&&box.bottom<=bounds.bottom+scale);
           if(!paint||paint!==cell.firstChild||paint.nextSibling!==button||cue.parentNode!==button||button.textContent!==''||original.some(node=>node.parentNode!==paint)||
             style.display!=='flex'||style.flexWrap!=='nowrap'||getComputedStyle(paint).whiteSpace!=='nowrap'||action.position!=='relative'||action.flexShrink!=='0'||
-            after.left<ink.right+2*scale||after.left>ink.right+4*scale||after.right>bounds.right-scale||
-            Math.abs((after.top+after.bottom-ink.top-ink.bottom)/scale)>4||bounds.height>line+scale||
-            Math.abs(hit.width-16*scale)>0.5||Math.abs(hit.height-18*scale)>0.5||!arrow||painted.width<15*scale||painted.height<17*scale||
+            after.left<ink.right+4.5*scale||after.left>ink.right+5.5*scale||after.right>bounds.right-scale||
+            Math.abs((after.top+after.bottom-ink.top-ink.bottom)/scale)>4||
+            ink.height>line+scale||after.height>line+scale||paintBounds.height>line+scale||
+            Math.abs(bounds.height-rowBounds.height)>scale||!contained||
+            Math.abs(hit.width-14*scale)>0.5||Math.abs(hit.height-14*scale)>0.5||hit.height>bounds.height-4*scale||!arrow||painted.width<13*scale||painted.height<13*scale||
             painted.left<bounds.left-1||painted.right>bounds.right+1)
-            failures.push({value:original.map(node=>node.textContent).join(''),gap:(after.left-ink.right)/scale,height:bounds.height/scale,line:line/scale});
+            failures.push({value:original.map(node=>node.textContent).join(''),gap:(after.left-ink.right)/scale,height:bounds.height/scale,rowHeight:rowBounds.height/scale,inkHeight:ink.height/scale,paintHeight:paintBounds.height/scale,cueHeight:after.height/scale,line:line/scale,contained});
         }
         return {cells:cells.length,failures};
       },scale);
@@ -318,7 +353,7 @@ module.exports=async({browser,nativeHost,check})=>{
           !result.caption.includes('*')&&result.triangle===1&&result.nativeIcon==='url("img://gui/maps/icons/library/alertIcon.png")'&&
           result.hoverHelp&&result.directHelp.includes('Data available for '+count+' of 27 recorded battles.')&&
           result.accessible.includes('Data available for '+count+' of 27 recorded battles.')&&
-          result.help.includes('Data available for '+count+' of 27 recorded battles.')&&!/\d+\/\d+/.test(result.caption));
+          result.help===partialCardHelp&&!/\d+\/\d+/.test(result.caption));
         if(count===3&&statistic==='max'){
           const icon=page.locator('#ss-groups .ss-sort-partial-icon');
           check('The partial statistic uses the same decorative native warning triangle at 14px',await icon.evaluate(node=>{

@@ -80,11 +80,12 @@ module.exports = async ({browser,nativeHost,check}) => {
     const groups=Array.from(document.querySelectorAll('#ss-groups .ss-group')).map(group=>{
       const free=group.querySelector('.ss-free-xp'), details=group.querySelector('.ss-details'),
         received=group.querySelector('.ss-battle-measure[data-ss-metric="xp_received"]'),
-        baseCredits=group.querySelector('.ss-money-value[data-ss-metric="credits_income_base"]').closest('.ss-money-row'),
-        receivedCredits=group.querySelector('.ss-money-value[data-ss-metric="credits_income_received"]').closest('.ss-money-row');
+        baseCredits=group.querySelector('.ss-credit-income-column .ss-money-value[data-ss-credit-row="base"]'),
+        receivedCredits=group.querySelector('.ss-credit-income-column .ss-money-value[data-ss-credit-row="received"]');
       const box=node=>{const r=node.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
-      const rows=Array.from(group.querySelectorAll('.ss-battle-measure,.ss-money-row')).map(row=>({
-        ...box(row),credit:row===baseCredits||row===receivedCredits}));
+      const rows=Array.from(group.querySelectorAll('.ss-battle-measure,.ss-money-row:not(.ss-credit-pair),.ss-credit-income-column > .ss-money-value')).map(row=>({
+        ...box(row),credit:row===baseCredits||row===receivedCredits,
+        inlineCaptionHeight:row.querySelector('.ss-credit-inline-label')?.getBoundingClientRect().height||0}));
       const geometry={name:group.querySelector('.ss-group-title').textContent,card:box(group),
         header:box(group.querySelector('.ss-group-header')),identity:box(group.querySelector('.ss-group-name')),
         outcome:box(group.querySelector('.ss-battle-outcome')),map:box(group.querySelector('.ss-battle-map-thumb')),
@@ -100,7 +101,7 @@ module.exports = async ({browser,nativeHost,check}) => {
       // Only those two credit rows may exceed the old 30px row budget.
       geometry.passed=geometry.header.height<=64 && geometry.free.bottom<=geometry.details.top+1 &&
         geometry.rows.filter(row=>row.credit).length===2 &&
-        geometry.rows.every(row=>row.height<=(row.credit?48:30)) && geometry.xpRows===3 &&
+        geometry.rows.every(row=>row.height-row.inlineCaptionHeight<=(row.credit?48:30)) && geometry.xpRows===3 &&
         geometry.card.height-geometry.addedMetricHeight-geometry.addedBaseCreditHeight-geometry.receivedCreditWrapHeight<=165;
       return geometry;
     });
@@ -133,7 +134,12 @@ module.exports = async ({browser,nativeHost,check}) => {
       const selectors=['.ss-group-thumb:not(.ss-battle-map-thumb)','.ss-group-name','.ss-battle-outcome','.ss-battle-map-visual','.ss-more-button'];
       const nodes=selectors.map(selector=>({selector,node:group.querySelector(selector)}));
       const boxes=nodes.map(({selector,node})=>{const r=node&&node.getBoundingClientRect();return {selector,left:r&&r.left,top:r&&r.top,right:r&&r.right,bottom:r&&r.bottom,width:r&&r.width,height:r&&r.height};});
-      for(const box of boxes)if(!(box.width>0&&box.height>0)||box.left<panel.left-1||box.right>panel.right+1||box.top<header.top-1||box.bottom>header.bottom+1){failures.push({kind:'visual-bounds',box});}
+      for(const box of boxes){
+        const docked=box.selector==='.ss-more-button'&&group.classList.contains('ss-card-border-more'),card=group.getBoundingClientRect();
+        const vertical=docked?Math.abs(box.top-card.top+9)<=1&&Math.abs(box.height-20)<=1&&
+          Math.abs(card.right-box.right-7)<=1&&box.bottom<=header.top+1:box.top>=header.top-1&&box.bottom<=header.bottom+1;
+        if(!(box.width>0&&box.height>0)||box.left<panel.left-1||box.right>panel.right+1||!vertical){failures.push({kind:'visual-bounds',box,docked});}
+      }
       for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
         const a=boxes[i],b=boxes[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1){failures.push({kind:'overlap',a,b});}
       }
@@ -145,7 +151,7 @@ module.exports = async ({browser,nativeHost,check}) => {
     }
     return {passed:panel.width===550&&groups.length===3&&failures.length===0,panelWidth:panel.width,groups,failures};
   });
-  check('Vehicle, readable outcome, map and actions fit without overlap at the real 550px native minimum'+
+  check('Vehicle, readable outcome, map and actions fit without overlap at a viewport-capped 550px window'+
     (minimumGeometry.passed?'':': '+JSON.stringify(minimumGeometry)),minimumGeometry.passed);
   const languages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/languages.json'),'utf8')).languages;
   const mapNames={en:["Himmelsdorf","Empire's Border","Mannerheim Line"],pl:['Himmelsdorf','Granica imperium','Linia Mannerheima'],
@@ -179,12 +185,13 @@ module.exports = async ({browser,nativeHost,check}) => {
       }
       const received=card.querySelector('.ss-battle-measure[data-ss-metric="xp_received"]');
       const addedMetricHeight=received?(box(received).height+parseFloat(getComputedStyle(received).marginTop))/scale:0;
-      const baseCredits=card.querySelector('.ss-money-value[data-ss-metric="credits_income_base"]').closest('.ss-money-row'),
-        receivedCredits=card.querySelector('.ss-money-value[data-ss-metric="credits_income_received"]').closest('.ss-money-row');
+      const baseCredits=card.querySelector('.ss-credit-income-column .ss-money-value[data-ss-credit-row="base"]'),
+        receivedCredits=card.querySelector('.ss-credit-income-column .ss-money-value[data-ss-credit-row="received"]');
       const addedBaseCreditHeight=box(baseCredits).height/scale,
         receivedCreditWrapHeight=Math.max(0,box(receivedCredits).height/scale-30);
-      for(const row of card.querySelectorAll('.ss-money-row')){
-        if(box(row).height/scale>(row===baseCredits||row===receivedCredits?48:30))issues.push('row-height');
+      for(const row of card.querySelectorAll('.ss-money-row:not(.ss-credit-pair),.ss-credit-income-column > .ss-money-value')){
+        const inlineCaptionHeight=row.querySelector('.ss-credit-inline-label')?.getBoundingClientRect().height||0;
+        if((box(row).height-inlineCaptionHeight)/scale>(row===baseCredits||row===receivedCredits?48:30))issues.push('row-height');
       }
       if(!received||card.querySelectorAll('.ss-battle-measure').length!==3||
         Math.abs(r.width/scale-cardWidth)>1||h.height/scale>64||

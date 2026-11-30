@@ -10,7 +10,7 @@ module.exports=async ({browser,nativeHost,check})=>{
       await page.evaluate(({scale,language,messages})=>{
         const payload=JSON.parse(model.payload),scope=payload.scopes.launch;
         payload.account_key='synthetic-sort-'+language+'-'+scale;payload.window_size=[550,1000];
-        payload.viewport={width:3840,height:2300,scale};payload.localization={language,messages};
+        payload.viewport={width:550*scale+20,height:2300,scale};payload.localization={language,messages};
         payload.scopes.timeline=JSON.parse(JSON.stringify(payload.scopes.manual));payload.scopes.timeline.time_points=[];
         scope.period_id='synthetic-sort-period';
         for(const group of ['vehicles','maps','tiers']) {
@@ -59,12 +59,19 @@ module.exports=async ({browser,nativeHost,check})=>{
           return {text:messages['sort.value_per_battle'].replace(/\{([0-9])\}/g,(_,index)=>[statLabel,messages['sort.credits_net_received'],amount][index]),amount};
         });
         const audit=await page.locator('.ss-group-sort-value').evaluateAll((nodes,scale)=>nodes.map(node=>{
-          const box=node.getBoundingClientRect(),card=node.closest('.ss-group').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(node);
-          return {text:node.getAttribute('aria-label')||node.textContent,visible:node.querySelector('.ss-group-sort-number').textContent,inHeader:!!node.closest('.ss-group-header .ss-group-sort-host'),font:parseFloat(getComputedStyle(node).fontSize)/scale,
-            fits:box.width>0 && box.left>=card.left-1 && box.right<=card.right+1 && [...range.getClientRects()].every(text=>text.left>=box.left-1 && text.right<=box.right+1)};
+          const box=node.getBoundingClientRect(),card=node.closest('.ss-group').getBoundingClientRect();
+          const caption=node.querySelector('.ss-group-sort-caption-text'),number=node.querySelector('.ss-group-sort-number');
+          const captionBox=caption.getBoundingClientRect(),captionStyle=getComputedStyle(caption),range=document.createRange();
+          range.selectNodeContents(number);
+          const figure=range.getBoundingClientRect(),inside=part=>part.left>=box.left-1 && part.right<=box.right+1;
+          return {text:node.getAttribute('aria-label'),help:node.getAttribute('data-ss-help'),visible:number.textContent,
+            inHeader:!!node.closest('.ss-group-header .ss-group-sort-host'),font:parseFloat(getComputedStyle(node).fontSize)/scale,
+            fits:box.width>0 && box.width/scale<=101 && box.left>=card.left-1 && box.right<=card.right+1 && inside(captionBox) && inside(figure),
+            captionClamped:captionStyle.whiteSpace==='nowrap' && captionStyle.textOverflow==='ellipsis' && captionStyle.overflowX==='hidden'};
         }),scale);
         check('Net sort displays the full per-battle '+statistic+' value rather than its aggregate total for '+group+' '+caption+': '+JSON.stringify(audit),
-          audit.length===4 && audit.every((item,index)=>item.text===expected[index].text && item.visible===expected[index].amount && item.inHeader && item.font>=11 && item.fits));
+          audit.length===4 && audit.every((item,index)=>item.text===expected[index].text && item.help===item.text &&
+            item.visible===expected[index].amount && item.inHeader && item.font>=11 && item.fits && item.captionClamped));
         check('An active aggregate metric restores Statistic access: '+group+' '+caption,
           await page.locator('#ss-sort-statistic .ss-select-trigger').isEnabled() && await page.locator('#ss-sort-statistic .ss-select-trigger').getAttribute('aria-disabled')==='false');
       }
@@ -73,7 +80,8 @@ module.exports=async ({browser,nativeHost,check})=>{
       check('Other sort metrics remove the net-credit caption: '+caption,await page.locator('.ss-group-sort-value').count()===0);
       check('XP sorting selects the matching existing XP series and marks its selected cell: '+caption,
         await page.locator('.ss-group .ss-performance [data-ss-metric="xp_received"]').first().locator('.ss-metric-name').textContent()===messages['xp.received']&&
-        await page.locator('.ss-group [data-ss-sort-active="xp_received"]').count()===8);
+        await page.locator('.ss-group .ss-metric-row[data-ss-metric="xp_received"] > [data-ss-sort-active="xp_received"]').count()===4&&
+        await page.locator('.ss-group .ss-metric-head [data-ss-sort-active]').count()===0);
       const combined=await page.locator('.ss-group-wn8-kpi').evaluateAll(nodes=>nodes.map(node=>({
         label:node.querySelector('.ss-kpi-label').textContent,kind:node.getAttribute('data-wn8-kind'),hint:node.title
       })));
@@ -111,9 +119,9 @@ module.exports=async ({browser,nativeHost,check})=>{
             });model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();},statistic);await frames(page);
           check('Changing WN8 '+statistic+' marks the existing selected distribution cell',
             await page.locator('.ss-group').first().locator('[data-ss-metric="battle_wn8"]').locator('[data-ss-sort-active="battle_wn8"]').evaluate(node=>
-              !node.classList.contains('ss-extreme-cell')||getComputedStyle(node).boxShadow==='none'&&
-              node.querySelectorAll('.ss-extreme-link-cue').length===1&&
-              !['transparent','rgba(0, 0, 0, 0)'].includes(getComputedStyle(node.querySelector('.ss-extreme-link-cue')).backgroundColor)));
+              getComputedStyle(node).boxShadow.includes(getComputedStyle(node.closest('.ss-group').querySelector('.ss-wn8-card-border')).borderTopColor)&&
+              (!node.classList.contains('ss-extreme-cell')||node.querySelectorAll('.ss-extreme-link-cue').length===1&&
+              !['transparent','rgba(0, 0, 0, 0)'].includes(getComputedStyle(node.querySelector('.ss-extreme-link-cue')).backgroundColor))));
           const expectedLabel=messages['sort.metric_stat'].replace(/\{([0-9])\}/g,(_,index)=>[messages['metric.'+statistic],messages['metric.wn8']][index]);
           check('Selected '+statistic+' is visible without a duplicate WN8 caption',
             await page.locator('.ss-group-wn8-kpi .ss-kpi-label').first().textContent()===expectedLabel&&

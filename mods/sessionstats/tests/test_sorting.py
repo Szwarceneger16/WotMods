@@ -3,12 +3,13 @@
 from __future__ import unicode_literals
 
 import copy
-from test_native_pagination import NativePaginationTests
+import unittest
+from test_native_pagination import NativePaginationFixture
 from test_core import result
 from grz_session_stats.projection import DEFAULT_ORDER
 
 
-class SortingTests(NativePaginationTests):
+class SortingTests(NativePaginationFixture, unittest.TestCase):
     def sort(self, scope='manual', group='battles', **options):
         command = self.command(scope, group, action='sort')
         command.update(DEFAULT_ORDER)
@@ -21,7 +22,7 @@ class SortingTests(NativePaginationTests):
         for i in range(45):
             row = result(str(i), started_at=110+i, xp_base=45-i, xp_received=i*2,
                          damage=(i+1)*1000, vehicle_id=1, ended_at=190, reconcile=True)
-            row['currencies']['credits']['net'] = i-20
+            row['currencies']['credits']['income'] = i
             self.assertTrue(service.record_result(row))
         for metric, expected_low, expected_high in [('xp_base','44','0'), ('xp_received','0','44'),
                                                   ('credits_net','0','44'), ('battle_wn8','0','44')]:
@@ -208,5 +209,4 @@ class SortingTests(NativePaginationTests):
 
 
 if __name__ == '__main__':
-    import unittest
     unittest.main()

@@ -7,7 +7,7 @@ import math
 import uuid
 from collections import Counter
 
-from .core import (_number, _text, _OUTCOMES, _CURRENCIES, _BREAKDOWN,
+from .core import (_number, _text, _base_credit_complete, _OUTCOMES, _CURRENCIES, _BREAKDOWN,
                    _CREDIT_METRICS, _CREDIT_ALIASES, aggregate_stats, wn8_from_totals)
 from .localization import message
 from .loading import complete
@@ -207,7 +207,7 @@ class Totals(object):
                 self.actual[key].change(actual[key], direction)
                 self.expected[key].change(expected[key], direction)
 
-    def snapshot(self):
+    def snapshot(self, include_currency_series=False):
         result = dict(self.counts)
         count = result['battles']
         result['win_rate'] = result['wins'] * 100.0 / count if count else None
@@ -217,8 +217,12 @@ class Totals(object):
         for metric, field in _CREDIT_METRICS:
             result[metric] = self.money['credits'][field].snapshot()
         result['currencies'] = {}
+        if include_currency_series:
+            result['currency_series'] = {}
         for currency, fields in self.money.items():
             values = {'breakdown': {}, 'breakdown_counts': {}}
+            if include_currency_series:
+                result['currency_series'][currency] = {}
             for key, series in fields.items():
                 if key in _BREAKDOWN:
                     values['breakdown'][key] = series.sum()
@@ -226,8 +230,10 @@ class Totals(object):
                 else:
                     values[key] = series.sum()
                     values[key + '_count'] = series.count
+                    if include_currency_series:
+                        result['currency_series'][currency][key] = series.snapshot()
                     if key in ('income_base', 'net_base'):
-                        values[key + '_complete'] = bool(series.count) and series.count == result['observed_battles']
+                        values[key + '_complete'] = _base_credit_complete(series.count, count)
                         if not values[key + '_complete']:
                             values[key] = None
             result['currencies'][currency] = values
@@ -444,7 +450,7 @@ class ScopeIndex(object):
         field = dict(_CREDIT_METRICS).get(metric)
         series = group.totals.money['credits'][field] if field else group.totals.series.get(metric)
         if (field in ('income_base', 'net_base') and options['statistic'] == 'sum' and
-                (not series.count or series.count != group.totals.counts['observed_battles'])):
+                not _base_credit_complete(series.count, group.totals.counts['battles'])):
             return None
         return series.snapshot().get(options['statistic']) if series else None
 
@@ -501,6 +507,25 @@ class ScopeIndex(object):
             position = next(index for index, key in enumerate(ordered) if key[1] == identifier)
         return position // PAGE_SIZE
 
+    def group_page(self, kind, identifier, options=None):
+        if identifier not in self.groups[kind]:
+            return None
+        if not valid_order(options, kind):
+            options = TIER_ORDER if kind == 'tiers' else DEFAULT_ORDER
+        return next(position // PAGE_SIZE for position, group in enumerate(self._ordered(kind, options))
+                    if group.identifier == identifier)
+
+    def group_battle_page(self, kind, identifier, battle_id, options=None):
+        group = self.groups[kind].get(identifier)
+        record = group.records.get(battle_id) if group is not None else None
+        if record is None:
+            return None
+        options = options if valid_order(options, kind) else DEFAULT_ORDER
+        position = bisect.bisect_left(group.battle_order, (record.get('started_at') or 0, battle_id))
+        if options['chronology'] not in ('oldest', 'last_asc'):
+            position = len(group.battle_order) - 1 - position
+        return position // MAP_BATTLE_PAGE_SIZE
+
     def map_battles(self, identifier, page, options=None):
         return self._group_battles('maps', identifier, page, options)
 
@@ -554,7 +579,7 @@ class ScopeIndex(object):
             rows.append({'id': record['arena_id'],
                          'name': (record.get('vehicle_name') or message('unknown.vehicle'))[:256],
                          'map': (record.get('map_name') or message('unknown.map'))[:256],
-                         'map_id': record.get('map_id'),
+                         'vehicle_id': record.get('vehicle_id'), 'map_id': record.get('map_id'),
                          'started_at': record.get('started_at'), 'outcome': record.get('outcome'), 'wn8': item[1]})
         return {'items': rows, 'page': page, 'pages': pages, 'total': total, 'page_size': MAP_BATTLE_PAGE_SIZE,
                 'chronology': options['chronology']}
@@ -562,7 +587,7 @@ class ScopeIndex(object):
     def snapshot(self, label, started_at, pages=None, orders=None, map_pages=None, vehicle_pages=None):
         pages, orders = pages or {}, orders or {}
         result = {'label': label, 'started_at': started_at, 'pending': self.pending,
-                  'summary': self.totals.snapshot(), 'pagination': {}, 'ordering': {},
+                  'summary': self.totals.snapshot(include_currency_series=True), 'pagination': {}, 'ordering': {},
                   'extrema_battles': self._extrema_battles(),
                   'period_id': self.identifier, 'data_revision': self.data_revision}
         for kind in ('vehicles', 'maps', 'battles', 'tiers'):

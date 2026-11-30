@@ -1,6 +1,6 @@
 /* An owned native rail remains visible, usable and bounded at both UI scales. */
 const assert=require('assert'),fs=require('fs'),path=require('path'),vm=require('vm');
-const shipped=()=>fs.readFileSync(path.join(__dirname,'../ui/session_stats.js'),'utf8');
+const shipped=()=>fs.readFileSync(path.join(__dirname,'../ui/session_stats.js'),'utf8').replace(/\r\n/g,'\n');
 function sourceFunction(source,name){const start=source.indexOf('    function '+name+'('),line=source.indexOf('\n',start);
   const end=source.slice(start,line).endsWith('}')?line:source.indexOf('\n    }\n',start)+7;
   assert(start>=0&&end>start,'Exercise actual shipped '+name);return source.slice(start,end);}
@@ -36,7 +36,7 @@ function assertScrollbarSource(source=shipped()){
     cancelBattleNavigation(){state.battleJump=null;},cancelUITimer(){},nativeDiagnostic(){},invoke(action,args){if(action==='resize')nativeSizes.push([args.width,args.height]);}};
   vm.createContext(context);
   const names=['windowSizeBounds','setLogicalSize','resizePanelDimensions','resizeNative','cancelPageJump','onScrollIntent','battleLayoutOffset','normalFlowScrollMaximum','scrollbarMetrics','syncScrollbar','queueScrollEdges','scrollFromScrollbar',
-    'beginScrollbar','moveScrollbar','endScrollbar','scrollbarKey','scrollbarWheel','bindScrollbar'];
+    'pointerUp','otherButtonReleased','matchesDragPointer','primaryButtonMissing','beginScrollbar','moveScrollbar','endScrollbar','scrollbarKey','scrollbarWheel','bindScrollbar'];
   vm.runInContext(names.map(name=>sourceFunction(source,name)).join('\n'),context);
   context.syncScrollbar();assert.strictEqual(rail.style.display,'block');assert.strictEqual(rail.attributes['aria-valuenow'],'0');
   assert(Math.abs(parseFloat(thumb.style.height)-78.8)<0.01,'Thumb represents the visible loaded fraction');
@@ -54,7 +54,13 @@ function assertScrollbarSource(source=shipped()){
   const beforeRelease=events.filter(event=>event==='edges').length;flush();
   assert.strictEqual(events.filter(event=>event==='edges').length,beforeRelease,'Page replacement waits while a native rail press is held');
   assert.strictEqual(captureReads,0,'The native capture/release bridge is never read');assert.strictEqual(focusCalls,0,'Native rail presses avoid synchronous host focus');
-  context.endScrollbar();state.pageJump={};state.battleJump={};state.feed.navigationPage=3;state.feed.navigationDeadline=999;
+  context.endScrollbar({type:'mouseup',button:0});
+  assert(state.scrollbarDrag,'Compatibility mouseup cannot retire a numbered pointer owner');
+  context.endScrollbar({type:'pointerup',pointerId:41,button:0});
+  assert(state.scrollbarDrag,'A different pointer cannot retire the numbered owner either');
+  context.endScrollbar({type:'pointerup',pointerId:40,button:0});
+  assert.strictEqual(state.scrollbarDrag,null,'The matching pointer releases its gesture');
+  state.pageJump={};state.battleJump={};state.feed.navigationPage=3;state.feed.navigationDeadline=999;
   context.beginScrollbar({button:0,target:thumb,clientY:thumb.getBoundingClientRect().top+5});
   assert.strictEqual(state.pageJump,null,'Pressing the scrollbar thumb retires automatic page alignment before the first movement');
   assert.strictEqual(state.battleJump,null,'Pressing the scrollbar thumb also retires a more specific battle destination');
@@ -114,11 +120,16 @@ function assertScrollbarSource(source=shipped()){
   state.nativeScale=1.5;context.resizeNative();
   assert.deepStrictEqual(nativeSizes[nativeSizes.length-1],[1050,880],'A fractional scale change keeps the physical height within the same parent cap');
   root.getBoundingClientRect=oldRootRect;state.nativeScale=1;state.payload.viewport={width:1800,height:1200};
-  context.setLogicalSize(1,1,'se');assert.strictEqual(state.logicalSize.width,550);assert.strictEqual(state.logicalSize.height,730);
+  context.setLogicalSize(1,1,'se');assert.strictEqual(state.logicalSize.width,625);assert.strictEqual(state.logicalSize.height,730);
   state.nativeScale=2;state.payload.viewport={width:1000,height:1000};size=context.resizePanelDimensions();
   assert.strictEqual(size.width,490);assert.strictEqual(size.height,490,'A smaller scaled viewport overrides minimum display size safely');
   state.nativeScale=1;state.payload.viewport={width:1,height:1};window.innerWidth=1;window.innerHeight=1;
   size=context.resizePanelDimensions();assert.strictEqual(size.height,730,'An unknown first native viewport is not a smaller game window');
+  state.nativeScale=2;state.payload.viewport={width:3600,height:2400};
+  state.logicalSize={width:550,height:730};root.getBoundingClientRect=()=>({top:0,width:1100,height:1460});
+  context.resizeNative();
+  assert.deepStrictEqual(nativeSizes[nativeSizes.length-1],[1250,1460],'A saved legacy width expands to the new minimum at 200 percent');
+  assert.strictEqual(state.logicalSize.width,550,'Applying the new minimum leaves the legacy preference untouched');
 }
 const frames=page=>page.evaluate(()=>new Promise(resolve=>{let left=10;function next(){if(--left)requestAnimationFrame(next);else resolve();}requestAnimationFrame(next);}));
 module.exports=async({browser,nativeHost,check})=>{
@@ -158,7 +169,7 @@ module.exports=async({browser,nativeHost,check})=>{
       await page.mouse.move(panel.x+40*scale,panel.y+40*scale);await page.mouse.up();await frames(page);
       const minimum=await page.locator('#grz-session-stats').boundingBox();
       check('Mouse resizing cannot shrink the window below the compact screenshot dimensions'+label,
-        Math.abs(minimum.width-550*scale)<=1&&Math.abs(minimum.height-730*scale)<=1);
+        Math.abs(minimum.width-625*scale)<=1&&Math.abs(minimum.height-730*scale)<=1);
       const saves=await page.evaluate(()=>__grzCommands.filter(command=>command.action==='window_settings').length);
       const small={width:500*scale+20,height:600*scale+20,scale};await page.setViewportSize({width:small.width,height:small.height});
       await page.evaluate(viewport=>{const payload=JSON.parse(model.payload);payload.viewport=viewport;model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();},small);await frames(page);
@@ -168,7 +179,7 @@ module.exports=async({browser,nativeHost,check})=>{
       await page.setViewportSize({width:viewport.width,height:viewport.height});await page.evaluate(viewport=>{const payload=JSON.parse(model.payload);
         payload.viewport=viewport;model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();},viewport);await frames(page);
       check('Growing the viewport restores the minimum without rewriting preferences'+label,await page.evaluate(({scale,saves})=>{
-        const box=document.getElementById('grz-session-stats').getBoundingClientRect();return Math.abs(box.width-550*scale)<=1&&Math.abs(box.height-730*scale)<=1&&
+        const box=document.getElementById('grz-session-stats').getBoundingClientRect();return Math.abs(box.width-625*scale)<=1&&Math.abs(box.height-730*scale)<=1&&
           __grzCommands.filter(command=>command.action==='window_settings').length===saves;
       },{scale,saves}));
       await page.locator('#ss-maximize').click();await frames(page);

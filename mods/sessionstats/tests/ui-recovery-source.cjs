@@ -22,6 +22,7 @@ module.exports=function(){
     scopes:{launch:{period_id:'launch-fixture',summary:{battles:2,partial_results:1,missing_results:1},battles:[]}}});
   const state={scope:'launch',group:'battles',payload:makePayload(),groupCards:[card],list:[],cardPages:[]};
   const commands=[],context={root,state,nodes:{summary},english,helpTarget:null,helpPending:null,hideHelp(){},helpTooltip:new Node('div'),
+    unwrap:value=>value,
     t:(key,args)=>{let text=english[key];assert.strictEqual(typeof text,'string','Known translation '+key);(args||[]).forEach((arg,index)=>text=text.split('{'+index+'}').join(String(arg)));return text;},
     number:value=>typeof value==='number'?String(value):'—',integer:String,
     date:value=>typeof value==='number'?'DATE:'+value:'—',
@@ -31,7 +32,8 @@ module.exports=function(){
     sameContext:saved=>saved.account_key===state.payload.account_key&&saved.period_id===state.payload.scopes.launch.period_id,
     invoke:(action,args)=>{commands.push({action,...args});return true;}};
   context.helpTooltip.id='help';vm.createContext(context);
-  vm.runInContext(['recoverySummary','recoveryData','recoveryLabel','recoveryHelp','updateBattleRecovery','recoveryOnlyUpdate'].map(actual).join('\n'),context);
+  vm.runInContext(['recoverySummary','recoveryData','recoveryLabel','recoveryHelp','updateBattleRecovery',
+    'canReuseAppearance','recoveryOnlyUpdate'].map(actual).join('\n'),context);
   const row={id:'101',outcome:null,recovery:{report_state:'never_received',status:'unavailable',reason:'never_received',
     attempts:4,last_attempt:1700000000,next_attempt:1700000300,code:-10,source:'cache',retry_allowed:true}};
   state.payload.scopes.launch.battles=[row];state.list=[row];state.cardPages=[{items:[row]}];
@@ -44,6 +46,8 @@ module.exports=function(){
   const updated=JSON.parse(JSON.stringify(state.payload));updated.generated_at+=5;
   updated.scopes.launch.battles[0].recovery.status='in_flight';updated.scopes.launch.battles[0].recovery.retry_allowed=false;
   assert.strictEqual(context.recoveryOnlyUpdate(updated),true);
+  const sameRecovery=JSON.parse(JSON.stringify(updated));sameRecovery.generated_at+=1;
+  assert.strictEqual(context.recoveryOnlyUpdate(sameRecovery),false);
   assert.strictEqual(card.querySelector('.ss-recovery-status'),status);assert.strictEqual(card.querySelector('.ss-recovery-retry'),button);
   assert.strictEqual(status.textContent,'Fetching report');assert.strictEqual(button.disabled,true);
   button.onclick();assert.strictEqual(commands.length,1);

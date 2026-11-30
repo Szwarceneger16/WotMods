@@ -198,14 +198,35 @@ module.exports = async function ({browser, nativeHost, check}) {
   const name = page.locator('#ss-time-point-name');
   check('The time-point name starts with the current date and time',
     /^\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/.test(await name.inputValue()));
+  async function deliverTimePoint(point, saved) {
+    await page.evaluate(({point,saved})=>{
+      const payload=JSON.parse(model.payload),timeline=payload.scopes.timeline;
+      if(point) timeline.time_points.push([point,1700200000]);
+      if(saved!==undefined) {
+        const command=__grzCommands.filter(x=>x.action==='time_point').at(-1);
+        timeline.time_point_result={request_id:command.request_id,saved};
+      }
+      model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();
+    },{point,saved});
+  }
   await name.fill('Before Frontline <test>');
-  await page.evaluate(() => __grzEvents['viewEnv.onDataChanged']());
-  check('Refreshing battle data preserves an edited time-point name',
+  await deliverTimePoint('peer-point');
+  check('An added time point from another client preserves the edited name',
     await name.inputValue() === 'Before Frontline <test>');
   await name.press('Enter');
   check('Enter saves the exact custom time-point name', await page.evaluate(() =>
     __grzCommands.some(x => x.action === 'time_point' && x.name === 'Before Frontline <test>' &&
-      x.account_key === 'fixture-account')));
+      x.account_key === 'fixture-account' && !!x.request_id)));
+  await deliverTimePoint(null,false);
+  check('A rejected save preserves the name for a retry',await name.inputValue()==='Before Frontline <test>');
+  await name.press('Enter');
+  await name.fill('New draft');
+  await deliverTimePoint('first-local',true);
+  check('An acknowledgement for a previous edit preserves the newer draft',await name.inputValue()==='New draft');
+  await name.press('Enter');
+  await deliverTimePoint('second-local',true);
+  check('Acknowledging the submitted draft restores the default name',
+    /^\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/.test(await name.inputValue()));
   const timePoint = page.locator('#ss-time-point');
   const buttonShadow = await timePoint.evaluate(button => getComputedStyle(button).boxShadow);
   await timePoint.hover();
@@ -390,7 +411,7 @@ module.exports = async function ({browser, nativeHost, check}) {
 
   for(const testCase of [{window:700,card:500,label:'500px battle card'},
     {window:320,viewport:340,label:'320px window constrained by a small game viewport'}]) {
-    // The 550rem floor yields to the real game area. A saved narrow preference
+    // The 625rem floor yields to the real game area. A saved narrow preference
     // on a wide viewport must no longer manufacture an inaccessible 320px UI.
     const gameWidth=testCase.viewport || 1600;
     const narrowMore=await nativeHost(browser,{
@@ -581,7 +602,7 @@ module.exports = async function ({browser, nativeHost, check}) {
 
   for(const edge of ['nw','ne','sw','se','n','e','s','w']) {
     const resize=await nativeHost(browser, {
-      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},
+      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},realTimers:true,
     });
     const horizontal=/[ew]/.test(edge),vertical=/[ns]/.test(edge);
     const x=edge.includes('w') ? 6 : edge.includes('e') ? 694 : 350;
@@ -637,11 +658,11 @@ module.exports = async function ({browser, nativeHost, check}) {
 
   for(const edge of ['e','w','n','s']) {
     const small=await nativeHost(browser, {
-      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},
+      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},realTimers:true,
     });
     const horizontal=/[ew]/.test(edge),native=edge==='w' || edge==='s';
     const requestedWidth=horizontal ? 700 : 430,requestedHeight=horizontal ? 330 : 620;
-    const width=Math.max(550,requestedWidth),height=Math.max(730,requestedHeight);
+    const width=Math.max(625,requestedWidth),height=Math.max(730,requestedHeight);
     await small.evaluate(({width,height}) => {
       const payload=JSON.parse(model.payload);payload.window_size=[width,height];
       model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();
@@ -678,19 +699,27 @@ module.exports = async function ({browser, nativeHost, check}) {
   }
 
   const captured = await nativeHost(browser, {
-    initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},
+    initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},realTimers:true,
   });
   await captured.locator('#ss-resize-grip').dispatchEvent('pointerdown',{
     button:0,pointerId:91,clientX:694,clientY:724,
   });
-  await captured.evaluate(() => {
+  const livePreview = await captured.evaluate(() => new Promise(resolve => {
     window.__gestureToken = __grzCommands.filter(command => command.action === 'resize_begin').pop().token;
-    GRZSessionStats.update({resize_gesture:{token:__gestureToken,width:860,height:810,active:true}});
-  });
-  await captured.waitForFunction(() => __nativeSize[0] === 860 && __nativeSize[1] === 810);
+    const panel = document.getElementById('grz-session-stats'), groups = document.getElementById('ss-groups');
+    const stale = panel.getBoundingClientRect();
+    panel.getBoundingClientRect = () => stale;
+    GRZSessionStats.update({resize_gesture:{token:__gestureToken,width:1400,height:810,active:true}});
+    setTimeout(() => resolve({size:__nativeSize,wide:groups.classList.contains('ss-two-columns')}),0);
+  }));
+  check('An in-bounds stale DOM rectangle cannot delay the native shell until the card layout',
+    livePreview.size[0] === 1400 && livePreview.size[1] === 810 && !livePreview.wide);
+  await captured.waitForFunction(() => document.getElementById('ss-groups').classList.contains('ss-two-columns'));
+  check('Pausing while the pointer is still held applies the deferred card layout',
+    await captured.evaluate(() => __nativeSize[0] === 1400 && !__grzCommands.some(command => command.action === 'resize_end')));
   await captured.evaluate(() => {
-    document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:91,bubbles:true}));
-    window.dispatchEvent(new Event('blur'));
+    delete document.getElementById('grz-session-stats').getBoundingClientRect;
+    document.dispatchEvent(new PointerEvent('pointerout',{pointerId:91,buttons:1,bubbles:true}));
     GRZSessionStats.update({resize_gesture:{token:__gestureToken,width:940,height:890,active:true}});
   });
   await captured.waitForFunction(() => __nativeSize[0] === 940 && __nativeSize[1] === 890);

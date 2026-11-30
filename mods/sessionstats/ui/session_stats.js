@@ -8,22 +8,24 @@
         dialog: false, bound: false, nativeSession: false, binding: null, retry: null, retryDelay: 100, actionError: null,
         nativeWidth: 0, nativeHeight: 0, nativeScale: 1, diagnostics: {}, dragging: false,
         scrollSpeed: 1, appearanceNode: null, appearanceCSS: '', destroyed: false,
-        orders: {}, openSelect: null, list: [], loadedCount: 40, renderedCount: 0,
+        orders: {}, openSelect: null, summaryFinanceStatistic: 'sum', summaryFinanceControl: null,
+        list: [], loadedCount: 40, renderedCount: 0,
         timelineSignature: null, customRangeKey: null, customDates: {}, openMaps: {}, mapContext: null,
         pendingBattle: null, battleJump: null, battleJumpTimer: null, highlightedBattle: null, navigationSequence: 0,
         battleReturn: null, battleReturnTimer: null, returnedSource: null, returnedSourceTimer: null,
-        targetFocusTransfer: false,
+        targetFocusTransfer: false, targetResizePress: false, targetTab: null,
         targetTimer: null, targetSequence: 0, feed: null, renderedFeed: null,
         feedSequence: 0, feedForceStart: null, pageJump: null, pageJumpTimer: null, filterShift: 0, orderIntent: null,
+        orderClient: null, orderSequence: 0,
         openBattles: {}, resize: null, logicalSize: null,
         cardFlowToken: 0, cardFlowQueued: false, cardFlowAttempts: 0, cardFlowTimer: null,
-        windowPrefs: null, windowSaved: null, windowPending: null, windowChanges: {},
+        windowPrefs: null, windowSaved: null, windowPending: null, windowChanges: {}, windowStatusBeforeError: null,
         windowSequence: 0, windowTimer: null, windowTimerToken: 0, backgroundDrag: null,
-        viewKey: null, scrollTarget: null, scrollbarDrag: null, scrollbarWork: null,
-        resizeSequence: 0, timePointAccount: null, timePointCount: null, timePointEdited: false,
+        viewKey: null, scrollTarget: null, scrollbarDrag: null, scrollbarWork: null, resizeFeedGuard: null,
+        resizeSequence: 0, timePointAccount: null, timePointRequest: null, timePointSequence: 0, timePointEdited: false,
         resizeQueued: false, resizeTimer: null, resizeLast: 0, resizeMeasureToken: 0 };
     // BEGIN GENERATED ENGLISH
-    var english = {"battle.return": "Back to source", "battle.selected": "Selected battle", "cancel": "Cancel", "close": "Close", "close.symbol": "\u00d7", "core.account": "This save belongs to another account or region. Overwrite refused.", "core.battle": "Invalid battle record. Overwrite refused.", "core.boundaries": "Invalid session boundaries. Overwrite refused.", "core.closed": "This launch identifier is already closed. Reload data in a new process.", "core.create": "Could not create a session.", "core.current": "Invalid current period. Overwrite refused.", "core.invalid_id": "Invalid battle identifier.", "core.ledger": "Invalid ledger structure. Overwrite refused.", "core.load": "Could not safely load or initialize statistics. Data remains read-only.", "core.loading": "Loading history. New battle results are being saved.", "core.loading_timer": "History loading could not be scheduled. Restart the client; pending results remain saved.", "core.membership": "Some results have no known period: a reliable battle start time is missing.", "core.missing_id": "Missing battle identifier.", "core.more_notices": "Additional data notices are retained in local history.", "core.periods": "Saved periods are missing. Overwrite refused.", "core.reset_time": "Invalid reset time.", "core.result": "Invalid result record.", "core.time": "Invalid time.", "core.wn8": "No valid WN8 table. Other statistics remain available.", "coverage.battles": "{0} battles", "coverage.legend": "x/y: battles with this value / recorded battles.", "coverage.missing": "Incomplete statistics: results for {0} of {1} recorded battles. Percentages, averages and totals use received data.", "coverage.partial": "Incomplete data in {0} results. Missing values are marked beside each statistic.", "coverage.value": "Data available for {0} of {1} recorded battles.", "coverage.wn8.battle": "Insufficient data to calculate this battle\u2019s WN8.", "coverage.wn8.period": "Period WN8: data for {0} battles.", "error.action": "Could not complete the action. Try again.", "error.connection": "No connection to the game.", "error.snapshot": "Could not read statistics data.", "explain.costs": "Costs include settled battle expenses.", "explain.wn8": "Average battle WN8 may differ from period WN8.", "finance.battle": "Battle finances", "finance.bonds": "Bonds", "finance.costs": "Costs", "finance.credits": "Credits", "finance.credits_base": "Credits (base)", "finance.credits_income_base": "Base income", "finance.credits_income_received": "Received income", "finance.credits_net_base": "Base net", "finance.credits_net_received": "Received net", "finance.credits_received": "Credits (received)", "finance.currency": "Currency", "finance.gold": "Gold", "finance.income": "Income", "finance.net": "Net", "finance.period": "Battle finances", "footer.idle": "Session statistics: battles, win rate and WN8", "footer.processing": "Processing results", "footer.waiting": "Waiting for results: {0}", "format.date": "{0}.{1}.{2}, {3}:{4}", "format.date.short": "{0}.{1}, {2}:{3}", "format.decimal": ".", "format.missing": "\u2014", "format.thousands": "\u00a0", "groups.battles": "Battles", "groups.battles.aria": "Battle results", "groups.battles.count": "{0} battles", "groups.battles.total": "{0} battles", "groups.empty": "No recorded battles in this period. Results appear after a battle ends.", "groups.label": "Group results", "groups.maps": "Maps", "groups.maps.aria": "Results by map", "groups.maps.count": "{0} maps", "groups.maps.total": "{0} maps", "groups.tiers": "Tiers", "groups.tiers.aria": "Results by tier", "groups.tiers.count": "{0} tiers", "groups.tiers.total": "{0} tiers", "groups.vehicles": "Vehicles", "groups.vehicles.aria": "Results by vehicle", "groups.vehicles.count": "{0} vehicles", "groups.vehicles.total": "{0} vehicles", "health.log": "game.log (dedicated log unavailable)", "health.notice": "Session statistics: the compatibility check detected an unsupported or incomplete data format, or a result read error. Some statistics may be incomplete. Fields: {0}. Details: {1}", "health.warning": "A result format or read problem was detected during this launch. See the mod log.", "help.credits.base_received": "Base credits are the reported original earnings before bonuses. Base net subtracts actual battle costs. Received credits are the settled earnings after bonuses and deductions. Base income and net totals are unavailable until all recorded battles have those amounts. Min/Max still open the known source results; a warning triangle marks statistics based on partial data. Historical received earnings are retained. Missing base earnings can be added when a full report becomes available.", "help.info": "Information", "help.wn8.combined": "Like an account\u2019s overall WN8, but limited to the battles in this group. Rating of this whole set of battles: damage, kills, spotting, defence and wins are combined and compared with the expected results for the vehicles used. The Average below instead averages the WN8 ratings calculated separately for each battle.", "installation.save": "Installation history could not be saved; previous data was preserved.", "installation.unavailable": "Shared installation statistics are unavailable; account statistics remain active.", "language.auto": "Automatic", "language.de": "Deutsch", "language.en": "English", "language.es": "Espa\u00f1ol", "language.fr": "Fran\u00e7ais", "language.label": "Language", "language.pl": "Polski", "language.ru": "\u0420\u0443\u0441\u0441\u043a\u0438\u0439", "language.save_error": "Could not save the language. Your configuration was preserved.", "language.uk": "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430", "log.close": "Could not close the mod log ({0}).", "log.prepare": "Could not prepare a log entry ({0}).", "log.start": "Could not start the mod log ({0}).", "log.write": "Could not write the mod log ({0}).", "maps.battles": "Battles on this map", "maps.empty": "No battles available", "maps.loading": "Loading battles\u2026", "maps.open_battle": "Show battle", "maps.preview": "{0} \u2014 map preview", "metric.avg": "Average", "metric.battle_wn8": "WN8", "metric.battles": "Battles", "metric.combined_wn8": "Combined WN8", "metric.confirmed": "Results received", "metric.draws": "Draws", "metric.losses": "Losses", "metric.max": "Max", "metric.min": "Min", "metric.period_wn8": "Period WN8", "metric.win_rate": "Win rate", "metric.wins": "Wins", "metric.wn8": "WN8", "mode.random": "Random battles", "more.active": "Active in this battle", "more.bonus.additional": "Applied post-battle bonus: \u00d7{0} XP", "more.bonus.applied": "Post-battle XP bonus applied", "more.bonus.clan.credits": "Clan reserve: +{0} credits", "more.bonus.clan.crew_xp": "Clan reserve: +{0} Crew XP", "more.bonus.clan.free_xp": "Clan reserve: +{0} Free XP", "more.bonus.clan.xp": "Clan reserve: +{0} XP", "more.bonus.daily": "First victory: \u00d7{0} XP", "more.bonus.event.bonds": "Mission or event reward: +{0} bonds", "more.bonus.event.credits": "Event: +{0} credits", "more.bonus.event.free_xp": "Event: +{0} Free XP", "more.bonus.event.xp": "Event: +{0} XP", "more.bonus.platoon.xp": "Platoon: +{0} XP", "more.bonus.plus.credits": "WoT Plus: +{0} credits", "more.bonus.plus.crew_xp": "WoT Plus: +{0} Crew XP", "more.bonus.plus.free_xp": "WoT Plus: +{0} Free XP", "more.bonus.plus.xp": "WoT Plus: +{0} XP", "more.bonus.premium.credits": "Premium account: +{0} credits", "more.bonus.premium.crew_xp": "Premium account: +{0} Crew XP", "more.bonus.premium.free_xp": "Premium account: +{0} Free XP", "more.bonus.premium.xp": "Premium account: +{0} XP", "more.bonus.premium_vehicle.xp": "Premium vehicle: +{0} XP", "more.bonus.reserve.credits": "Personal reserve: +{0} credits", "more.bonus.reserve.crew_xp": "Personal reserve: +{0} Crew XP", "more.bonus.reserve.free_xp": "Personal reserve: +{0} Free XP", "more.bonus.reserve.xp": "Personal reserve: +{0} XP", "more.bonuses": "Bonuses", "more.button": "More", "more.column.crew_xp": "Crew XP", "more.column.free_xp": "Free XP", "more.column.xp": "XP", "more.empty": "No mission or bonus details are available for this battle.", "more.kind.battle_matters": "Battle Matters", "more.kind.crucible": "Crucible", "more.kind.daily": "Daily mission", "more.kind.daily_bonus": "Bonus daily mission", "more.kind.daily_epic": "Epic daily reward", "more.kind.other": "Mission", "more.kind.personal": "Personal mission", "more.kind.premium": "Premium mission", "more.kind.weekly": "Weekly mission", "more.less": "Less", "more.mission.completed": "Completed", "more.mission.failed": "Failed \u00b7 shield used", "more.mission.honors": "Completed with honors", "more.mission.observed": "No confirmed result", "more.mission.progress": "Progress recorded", "more.mission.reset": "Streak reset", "more.missions": "Missions", "more.pass": "Battle Pass", "more.pass.battle": "Battle result: +{0}", "more.pass.missions": "Missions: +{0}", "more.pass.total": "{0} points earned", "more.pass.vehicle": "Vehicle limit bonus: +{0}", "more.progress": "Battle counter: {0} \u2192 {1}", "more.progress.change": "{0}: {1}", "more.progress.none": "No progress recorded", "more.progress.range": "{0}: {1} \u2192 {2} ({3})", "more.progress.target": "{0}: {1}/{2}", "more.progress.unavailable": "Battle progress unavailable", "more.progress.unit.battles": "Battles", "more.progress.unit.counter": "Progress", "more.progress.unit.damage": "Damage", "more.progress.unit.kills": "Vehicles destroyed", "more.progress.unit.seconds": "Seconds", "more.progress.unit.vehicles": "Vehicles", "more.progress.unit.xp": "XP", "more.progress.vehicles": "Unique vehicles: {0} \u2192 {1}", "more.stage": "Stage {0}", "more.suicide": "The game recorded a suicide violation.", "normalize.costs": "Inconsistent consumable/directive cost breakdown.", "normalize.factor": "Incomplete credits: the deduction multiplier is missing.", "normalize.finance": "Some financial data is not yet available.", "normalize.map": "Map name is unavailable in this client version.", "normalize.platoon": "Incomplete credits: platoon deductions are missing.", "normalize.reserve": "Deferred credits do not increase this balance.", "normalize.vehicle": "Vehicle name is unavailable in this client version.", "outcome.draw": "Draw", "outcome.loss": "Defeat", "outcome.unknown": "Unknown result", "outcome.win": "Victory", "page.error": "Could not load this page.", "page.loading": "Loading page\u2026", "page.next": "Next", "page.previous": "Previous", "page.retry": "Retry", "page.status": "Page {0} of {1}", "page.top": "Back to top", "performance.battle": "Battle performance", "performance.period": "Battle performance", "period.installation": "All accounts \u00b7 Since {0}", "period.since": "Since {0}", "preview.label": "Preview \u00b7 synthetic data", "preview.open": "Open panel", "preview.restore": "Restore example", "recovery.code": "Client code: {0}", "recovery.details": "Attempts: {0} \u00b7 Last attempt: {1} \u00b7 Next attempt: {2}", "recovery.legend": "Complete, partial with a known outcome, and unknown are separate groups in this period. Fetching is a current-account activity count and may overlap these groups.", "recovery.limit": "Recovery requires a report from WoT. Server availability and retention are not guaranteed. Missing results are never estimated.", "recovery.reason.account": "The response does not confirm this account.", "recovery.reason.arena": "The response has no valid battle identifier.", "recovery.reason.excluded": "The response is outside supported random battles.", "recovery.reason.identity_mismatch": "The response does not match the requested battle.", "recovery.reason.malformed_structure": "The report structure could not be read.", "recovery.reason.missing_combat": "Some combat data is missing.", "recovery.reason.missing_finance": "Some financial data is missing.", "recovery.reason.missing_xp": "Some XP data is missing.", "recovery.reason.outcome_missing": "The outcome could not be confirmed.", "recovery.reason.request_failed": "The report request could not be started.", "recovery.reason.team_missing": "The player\u2019s team is missing.", "recovery.reason.vehicle": "The response does not confirm the recorded vehicle.", "recovery.reason.winner_missing": "The winning team is missing.", "recovery.report.complete": "Complete report.", "recovery.report.never_received": "No report received.", "recovery.report.outcome_missing": "A report was received without a confirmed outcome.", "recovery.report.partial_report": "The outcome is known; some report fields are missing.", "recovery.retry": "Retry result", "recovery.source": "Last data source: {0}", "recovery.source.cache": "Native cache", "recovery.source.event": "Result event", "recovery.source.late": "Late response", "recovery.source.observer": "Observed client read", "recovery.source.processed": "Processed result", "recovery.status.complete": "Complete", "recovery.status.cooldown": "Client cooldown", "recovery.status.disconnected": "Disconnected", "recovery.status.in_flight": "Fetching report", "recovery.status.not_ready": "Waiting for garage", "recovery.status.not_returned": "No response", "recovery.status.outcome_missing": "Outcome missing", "recovery.status.partial": "Partial report", "recovery.status.queued": "Queued", "recovery.status.rate_limited": "Server rate limit", "recovery.status.rejected": "Report not recognized", "recovery.status.unavailable": "Report unavailable", "recovery.summary": "Complete {0} \u00b7 Partial {1} \u00b7 Unknown {2} \u00b7 Fetching (account) {3}", "refresh": "Refresh", "reset": "Reset period", "reset.instance.body": "A new shared period starts for this installation and persists across game restarts. Account histories and their manual resets remain unchanged.", "reset.instance.title": "Reset \u201cInstallation\u201d?", "reset.manual.body": "A new period starts now for the current account. Other accounts keep their history.", "reset.manual.title": "Reset \u201cSince reset\u201d?", "runtime.account_wait": "Waiting for account data.", "runtime.backlog": "Incomplete earlier battle results: {0}. History is preserved; recovery continues in the background. You can also select Refresh.", "runtime.begin": "Could not read a battle beginning; some results may remain pending.", "runtime.bonus": "Post-battle bonus XP cannot be read; received XP may be incomplete.", "runtime.bonus_refresh": "Automatic bonus XP refresh is unavailable; select Refresh after using a bonus.", "runtime.bonus_timer": "Bonus XP refresh is unavailable; select Refresh after using a bonus.", "runtime.cache": "Pending results cannot be read; missing battles remain pending.", "runtime.data_dir": "Local user data directory was not found.", "runtime.diagnostics": "Some mod diagnostics are unavailable; check game.log.", "runtime.direct": "Direct result events are unavailable; some results may be delayed.", "runtime.events": "Some client events could not be handled; statistics may be incomplete.", "runtime.garage": "Session statistics will be available after the account loads in the garage.", "runtime.hotkey": "Keyboard shortcut is unavailable; use the garage statistics button.", "runtime.late": "Could not complete a late result; the battle remains pending.", "runtime.log_failed": "Cannot write the dedicated mod log. Diagnostics remain in game.log.", "runtime.log_notice": "Session statistics: cannot write the dedicated mod log. Check access to the data directory; details remain in game.log.", "runtime.log_unavailable": "Dedicated mod log is unavailable.", "runtime.observer": "Additional client result reads are unavailable; events and recovery queue remain active.", "runtime.open_files": "Could not open session statistics. Check mod files and game.log.", "runtime.open_log": "Could not open session statistics. Details were recorded in game.log.", "runtime.panel": "Statistics panel is unavailable; result collection remains active.", "runtime.panel_update": "Could not update the panel; saved results remain available.", "runtime.pending": "Could not read a pending result; the battle remains pending.", "runtime.polling": "Periodic backlog reads are unavailable; client result events remain active.", "runtime.posted": "Processed result notifications are unavailable; bonus XP may require Refresh.", "runtime.processed": "Could not read a processed result; the raw result remains available.", "runtime.results": "Could not read some battle results; statistics may be incomplete.", "runtime.saved": "Could not open saved statistics.", "runtime.thumbnails": "Thumbnails are unavailable in this client version; results remain available.", "runtime.tick": "Periodic result reading failed; statistics may be incomplete.", "runtime.wn8_invalid": "Bundled WN8 table is invalid.", "runtime.wn8_load": "Could not load the WN8 table; other statistics remain available.", "runtime.wn8_missing": "Bundled WN8 expected values table is missing.", "scope.group": "Session period", "scope.instance": "Installation", "scope.instance.title": "All accounts in this installation; saved until manual reset", "scope.launch": "Since launch", "scope.launch.short": "Since launch", "scope.launch.title": "Since game launch \u2014 current account", "scope.manual": "Since reset", "scope.manual.title": "Since manual reset \u2014 current account", "scope.timeline": "Timeline", "scope.timeline.title": "Filter this account\u2019s battle history between saved time points", "sort.active_value": "Sorting value: {0}", "sort.asc": "Ascending", "sort.avg": "Avg", "sort.battles": "Battles", "sort.card_base_xp": "Base XP", "sort.card_first": "First battle", "sort.card_last": "Last battle", "sort.card_received_xp": "Rec. XP", "sort.card_source": "Source battle", "sort.chronology": "Battle date", "sort.credits": "Credits income (net)", "sort.credits.caption": "Credits income (net)", "sort.credits_costs": "Credits costs", "sort.credits_gross": "Credits income (gross)", "sort.credits_gross.caption": "Credits income (gross)", "sort.credits_income_base": "Credits income (base)", "sort.credits_income_base.caption": "Cr. income (base)", "sort.credits_income_received": "Credits income (received)", "sort.credits_income_received.caption": "Cr. income (received)", "sort.credits_net_base": "Credits income (net, base)", "sort.credits_net_base.caption": "Net credits (base)", "sort.credits_net_received": "Credits income (net, received)", "sort.credits_net_received.caption": "Net credits (received)", "sort.desc": "Descending", "sort.direction": "Order", "sort.extreme_battle": "Battle for {0}", "sort.field_coverage": "This field is available in {0} of {1} received results.", "sort.first_newest": "First battle \u2193", "sort.first_newest.description": "First battle: newest first", "sort.first_oldest": "First battle \u2191", "sort.first_oldest.description": "First battle: oldest first", "sort.incomplete": "Results may be unreliable: incomplete data.", "sort.label": "Sort results", "sort.last_newest": "Last battle \u2193", "sort.last_newest.description": "Last battle: newest first", "sort.last_oldest": "Last battle \u2191", "sort.last_oldest.description": "Last battle: oldest first", "sort.metric": "Sort by", "sort.metric_stat": "{0} {1}", "sort.newest": "Newest first", "sort.off": "Off", "sort.oldest": "Oldest first", "sort.on": "On", "sort.partial": "Available results only. With one available result, Min, Average and Max are equal.", "sort.statistic": "Statistic", "sort.sum": "All", "sort.sum.description": "Sum of the available values", "sort.tier_asc": "Tier: lowest first", "sort.tier_desc": "Tier: highest first", "sort.value_battles": "Recorded battles: {0}", "sort.value_per_battle": "{0} {1} / battle: {2}", "sort.value_total": "Total {0}: {1}", "sort.value_wn8": "{0} battle WN8: {1}", "sort.win_rate": "Win rate", "sort.xp_base": "Base XP", "sort.xp_received": "Received XP", "stats.period": "Whole period", "stats.region": "Statistics and results", "status.incomplete": "Incomplete data: results {0} / {1}", "status.notes": "Data notices: {0}", "status.pending": "Pending: {0}", "status.settled": "{0} completed battles", "storage.busy": "Data is in use by another process or the file lock is unavailable.", "storage.changed": "Another process changed the data. Reload it before saving.", "storage.collision": "Save generation conflict; previous data is preserved.", "storage.corrupt": "No valid save was found. Corrupted files were not overwritten.", "storage.failed": "Could not save statistics durably. The previous valid save is preserved.", "storage.format": "Unsupported storage format. Data remains read-only.", "storage.no_lock": "System file locking is unavailable; process protection and generation conflict detection remain active. Use one client to write this data.", "storage.readonly": "Saving is blocked: data is read-only.", "storage.recovered": "Recovered the previous valid save; the latest save was corrupted. Some recent results may need to be retrieved again.", "storage.schema": "Unsupported storage schema. Data remains read-only.", "storage.unsupported_write": "Cannot write an unsupported schema.", "timeline.beginning": "Beginning of history", "timeline.calendar": "Choose date and time", "timeline.calendar_clock_help": "Choose hours or minutes above. Click or drag the clock hand; arrow keys adjust one step.", "timeline.calendar_hour": "Hour", "timeline.calendar_minute": "Minute", "timeline.calendar_month": "Month", "timeline.calendar_months": "January|February|March|April|May|June|July|August|September|October|November|December", "timeline.calendar_next": "Next month", "timeline.calendar_previous": "Previous month", "timeline.calendar_weekdays": "Mon|Tue|Wed|Thu|Fri|Sat|Sun", "timeline.calendar_year": "Year", "timeline.create": "Create time point", "timeline.create_error": "Could not save a time point.", "timeline.custom": "Custom date", "timeline.custom_apply": "Apply", "timeline.custom_enter": "Enter to apply", "timeline.custom_future": "Choose a date and time no later than now.", "timeline.custom_hint": "DD.MM.YYYY HH:mm \u00b7 Enter to apply", "timeline.custom_invalid": "Enter a valid date and time.", "timeline.custom_order": "From must be earlier than To.", "timeline.custom_placeholder": "dd.mm.yyyy HH:mm", "timeline.from": "From", "timeline.name": "Time point name", "timeline.now": "Now", "timeline.point_menu": "Choose a time point", "timeline.to": "To", "title": "Session statistics", "unknown": "Unknown", "unknown.map": "Unknown map", "unknown.map_id": "Map {0}", "unknown.tier": "Unknown tier", "unknown.vehicle": "Unknown vehicle", "unknown.vehicle_id": "Vehicle {0}", "vehicle.AT_SPG": "Tank destroyer", "vehicle.SPG": "SPG", "vehicle.heavyTank": "Heavy tank", "vehicle.lightTank": "Light tank", "vehicle.mediumTank": "Medium tank", "vehicle.role.role_ATSPG_assault.description": "Armored tank destroyers for frontline attacks and close-range support.", "vehicle.role.role_ATSPG_assault.name": "Assault tank destroyer", "vehicle.role.role_ATSPG_sniper.description": "Tank destroyers suited to concealed positions and accurate long-range fire.", "vehicle.role.role_ATSPG_sniper.name": "Sniper tank destroyer", "vehicle.role.role_ATSPG_support.description": "Tank destroyers that support allies with powerful guns from behind the front line.", "vehicle.role.role_ATSPG_support.name": "Support tank destroyer", "vehicle.role.role_ATSPG_universal.description": "Tank destroyers that combine firepower with flexible positioning.", "vehicle.role.role_ATSPG_universal.name": "Versatile tank destroyer", "vehicle.role.role_HT_assault.description": "Armored heavy vehicles for close-range combat and holding positions.", "vehicle.role.role_HT_assault.name": "Assault heavy tank", "vehicle.role.role_HT_break.description": "Heavy vehicles that use armor and firepower to force a breakthrough.", "vehicle.role.role_HT_break.name": "Breakthrough heavy tank", "vehicle.role.role_HT_support.description": "Heavy vehicles that support allied pushes with concentrated fire.", "vehicle.role.role_HT_support.name": "Support heavy tank", "vehicle.role.role_HT_universal.description": "Heavy vehicles that balance protection, mobility and firepower.", "vehicle.role.role_HT_universal.name": "Versatile heavy tank", "vehicle.role.role_LT_scout.description": "Light vehicles focused on concealment, enemy detection and reconnaissance.", "vehicle.role.role_LT_scout.name": "Scout light tank", "vehicle.role.role_LT_support.description": "Light vehicles focused on fire support and opportunistic reconnaissance.", "vehicle.role.role_LT_support.name": "Support light tank", "vehicle.role.role_LT_universal.description": "Light vehicles that combine reconnaissance with damage support.", "vehicle.role.role_LT_universal.name": "Versatile light tank", "vehicle.role.role_MT_assault.description": "Protected medium vehicles for close-range support and flanking attacks.", "vehicle.role.role_MT_assault.name": "Assault medium tank", "vehicle.role.role_MT_sniper.description": "Medium vehicles suited to accurate fire from a distance.", "vehicle.role.role_MT_sniper.name": "Sniper medium tank", "vehicle.role.role_MT_support.description": "Medium vehicles that support allied attacks with concentrated fire.", "vehicle.role.role_MT_support.name": "Support medium tank", "vehicle.role.role_MT_universal.description": "Adaptable medium vehicles for supporting allies and changing flanks.", "vehicle.role.role_MT_universal.name": "Versatile medium tank", "vehicle.role.role_SPG.description": "Artillery provides long-range fire support from the rear.", "vehicle.role.role_SPG.name": "SPG", "vehicles.battles": "Battles in this vehicle", "visual.map": "Map", "visual.vehicle": "Vehicle", "waiting.data": "Waiting for data", "waiting.game": "Waiting for game data.", "waiting.results": "Waiting for battle results\u2026", "window.background": "Transparency", "window.background_transparency": "Background transparency", "window.maximize": "Maximize window", "window.resize": "Resize window (drag or use arrow keys)", "window.restore": "Restore window", "window.save_error": "Could not save window settings. Your configuration was preserved.", "xp.base": "Base XP", "xp.base_total": "Total base XP:", "xp.free": "Free XP:", "xp.group": "Experience type", "xp.received": "Received XP", "xp.received_total": "Total received XP:"};
+    var english = {"battle.return": "Back to source", "battle.selected": "Selected battle", "cancel": "Cancel", "close": "Close", "close.symbol": "\u00d7", "core.account": "This save belongs to another account or region. Overwrite refused.", "core.battle": "Invalid battle record. Overwrite refused.", "core.boundaries": "Invalid session boundaries. Overwrite refused.", "core.closed": "This launch identifier is already closed. Reload data in a new process.", "core.create": "Could not create a session.", "core.current": "Invalid current period. Overwrite refused.", "core.invalid_id": "Invalid battle identifier.", "core.ledger": "Invalid ledger structure. Overwrite refused.", "core.load": "Could not safely load or initialize statistics. Data remains read-only.", "core.loading": "Loading history. New battle results are being saved.", "core.loading_timer": "History loading could not be scheduled. Restart the client; pending results remain saved.", "core.membership": "Some results have no known period: a reliable battle start time is missing.", "core.missing_id": "Missing battle identifier.", "core.more_notices": "Additional data notices are retained in local history.", "core.periods": "Saved periods are missing. Overwrite refused.", "core.reset_time": "Invalid reset time.", "core.result": "Invalid result record.", "core.time": "Invalid time.", "core.wn8": "No valid WN8 table. Other statistics remain available.", "coverage.battles": "{0} battles", "coverage.legend": "x/y: battles with this value / recorded battles.", "coverage.missing": "Incomplete statistics: results for {0} of {1} recorded battles. Percentages, averages and totals use received data.", "coverage.partial": "Incomplete data in {0} results. Missing values are marked beside each statistic.", "coverage.value": "Data available for {0} of {1} recorded battles.", "coverage.wn8.battle": "Insufficient data to calculate this battle\u2019s WN8.", "coverage.wn8.period": "Period WN8: data for {0} battles.", "error.action": "Could not complete the action. Try again.", "error.connection": "No connection to the game.", "error.snapshot": "Could not read statistics data.", "explain.costs": "Costs include settled battle expenses. Base and received credits share the same actual costs.", "explain.wn8": "Average battle WN8 may differ from period WN8.", "finance.battle": "Battle finances", "finance.bonds": "Bonds", "finance.costs": "Costs", "finance.credits": "Credits", "finance.credits_base": "Credits (base)", "finance.credits_income_base": "Base income", "finance.credits_income_received": "Received income", "finance.credits_net_base": "Base net", "finance.credits_net_received": "Received net", "finance.credits_received": "Credits (received)", "finance.currency": "Currency", "finance.gold": "Gold", "finance.income": "Income", "finance.net": "Net", "finance.period": "Battle finances", "finance.statistic": "Statistic", "finance.statistic_all": "All", "finance.statistic_avg": "Avg", "finance.statistic_help": "{0}: data from {1} of {2} recorded battles.", "finance.statistic_max": "Max", "finance.statistic_min": "Min", "footer.idle": "Session statistics: battles, win rate and WN8", "footer.processing": "Processing results", "footer.waiting": "Waiting for results: {0}", "format.date": "{0}.{1}.{2}, {3}:{4}", "format.date.short": "{0}.{1}, {2}:{3}", "format.decimal": ".", "format.missing": "\u2014", "format.thousands": "\u00a0", "groups.battles": "Battles", "groups.battles.aria": "Battle results", "groups.battles.count": "{0} battles", "groups.battles.total": "{0} battles", "groups.empty": "No recorded battles in this period. Results appear after a battle ends.", "groups.label": "Group results", "groups.maps": "Maps", "groups.maps.aria": "Results by map", "groups.maps.count": "{0} maps", "groups.maps.total": "{0} maps", "groups.tiers": "Tiers", "groups.tiers.aria": "Results by tier", "groups.tiers.count": "{0} tiers", "groups.tiers.total": "{0} tiers", "groups.vehicles": "Vehicles", "groups.vehicles.aria": "Results by vehicle", "groups.vehicles.count": "{0} vehicles", "groups.vehicles.total": "{0} vehicles", "health.log": "game.log (dedicated log unavailable)", "health.notice": "Session statistics: the compatibility check detected an unsupported or incomplete data format, or a result read error. Some statistics may be incomplete. Fields: {0}. Details: {1}", "health.warning": "A result format or read problem was detected during this launch. See the mod log.", "help.credits.base_received": "Base: before bonuses; received: settled earnings.", "help.credits.incomplete_brief": "Base credits incomplete; Min/Max unavailable.", "help.info": "Information", "help.stats.compact": "Results: {0}/{1}.", "help.wn8.combined": "Like an account\u2019s overall WN8, but limited to the battles in this group. Rating of this whole set of battles: damage, kills, spotting, defence and wins are combined and compared with the expected results for the vehicles used. The Average below instead averages the WN8 ratings calculated separately for each battle.", "installation.save": "Installation history could not be saved; previous data was preserved.", "installation.unavailable": "Shared installation statistics are unavailable; account statistics remain active.", "language.auto": "Automatic", "language.de": "Deutsch", "language.en": "English", "language.es": "Espa\u00f1ol", "language.fr": "Fran\u00e7ais", "language.label": "Language", "language.pl": "Polski", "language.ru": "\u0420\u0443\u0441\u0441\u043a\u0438\u0439", "language.save_error": "Could not save the language. Your configuration was preserved.", "language.uk": "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430", "log.close": "Could not close the mod log ({0}).", "log.prepare": "Could not prepare a log entry ({0}).", "log.start": "Could not start the mod log ({0}).", "log.write": "Could not write the mod log ({0}).", "maps.battles": "Battles on this map", "maps.empty": "No battles available", "maps.loading": "Loading battles\u2026", "maps.open_battle": "Show battle", "maps.preview": "{0} \u2014 map preview", "metric.avg": "Average", "metric.battle_wn8": "WN8", "metric.battles": "Battles", "metric.combined_wn8": "Combined WN8", "metric.confirmed": "Results received", "metric.draws": "Draws", "metric.losses": "Losses", "metric.max": "Max", "metric.min": "Min", "metric.period_wn8": "Period WN8", "metric.win_rate": "Win rate", "metric.wins": "Wins", "metric.wn8": "WN8", "mode.random": "Random battles", "more.active": "Active in this battle", "more.bonus.additional": "Applied post-battle bonus: \u00d7{0} XP", "more.bonus.applied": "Post-battle XP bonus applied", "more.bonus.clan.credits": "Clan reserve: +{0} credits", "more.bonus.clan.crew_xp": "Clan reserve: +{0} Crew XP", "more.bonus.clan.free_xp": "Clan reserve: +{0} Free XP", "more.bonus.clan.xp": "Clan reserve: +{0} XP", "more.bonus.daily": "First victory: \u00d7{0} XP", "more.bonus.event.bonds": "Mission or event reward: +{0} bonds", "more.bonus.event.credits": "Event: +{0} credits", "more.bonus.event.free_xp": "Event: +{0} Free XP", "more.bonus.event.xp": "Event: +{0} XP", "more.bonus.platoon.xp": "Platoon: +{0} XP", "more.bonus.plus.credits": "WoT Plus: +{0} credits", "more.bonus.plus.crew_xp": "WoT Plus: +{0} Crew XP", "more.bonus.plus.free_xp": "WoT Plus: +{0} Free XP", "more.bonus.plus.xp": "WoT Plus: +{0} XP", "more.bonus.premium.credits": "Premium account: +{0} credits", "more.bonus.premium.crew_xp": "Premium account: +{0} Crew XP", "more.bonus.premium.free_xp": "Premium account: +{0} Free XP", "more.bonus.premium.xp": "Premium account: +{0} XP", "more.bonus.premium_vehicle.xp": "Premium vehicle: +{0} XP", "more.bonus.reserve.credits": "Personal reserve: +{0} credits", "more.bonus.reserve.crew_xp": "Personal reserve: +{0} Crew XP", "more.bonus.reserve.free_xp": "Personal reserve: +{0} Free XP", "more.bonus.reserve.xp": "Personal reserve: +{0} XP", "more.bonuses": "Bonuses", "more.button": "More", "more.column.crew_xp": "Crew XP", "more.column.free_xp": "Free XP", "more.column.xp": "XP", "more.empty": "No mission or bonus details are available for this battle.", "more.kind.battle_matters": "Battle Matters", "more.kind.crucible": "Crucible", "more.kind.daily": "Daily mission", "more.kind.daily_bonus": "Bonus daily mission", "more.kind.daily_epic": "Epic daily reward", "more.kind.other": "Mission", "more.kind.personal": "Personal mission", "more.kind.premium": "Premium mission", "more.kind.weekly": "Weekly mission", "more.less": "Less", "more.mission.completed": "Completed", "more.mission.failed": "Failed \u00b7 shield used", "more.mission.honors": "Completed with honors", "more.mission.observed": "No confirmed result", "more.mission.progress": "Progress recorded", "more.mission.reset": "Streak reset", "more.missions": "Missions", "more.pass": "Battle Pass", "more.pass.battle": "Battle result: +{0}", "more.pass.missions": "Missions: +{0}", "more.pass.total": "{0} points earned", "more.pass.vehicle": "Vehicle limit bonus: +{0}", "more.progress": "Battle counter: {0} \u2192 {1}", "more.progress.change": "{0}: {1}", "more.progress.none": "No progress recorded", "more.progress.range": "{0}: {1} \u2192 {2} ({3})", "more.progress.target": "{0}: {1}/{2}", "more.progress.unavailable": "Battle progress unavailable", "more.progress.unit.battles": "Battles", "more.progress.unit.counter": "Progress", "more.progress.unit.damage": "Damage", "more.progress.unit.kills": "Vehicles destroyed", "more.progress.unit.seconds": "Seconds", "more.progress.unit.vehicles": "Vehicles", "more.progress.unit.xp": "XP", "more.progress.vehicles": "Unique vehicles: {0} \u2192 {1}", "more.stage": "Stage {0}", "more.suicide": "The game recorded a suicide violation.", "normalize.costs": "Inconsistent consumable/directive cost breakdown.", "normalize.factor": "Incomplete credits: the deduction multiplier is missing.", "normalize.finance": "Some financial data is not yet available.", "normalize.map": "Map name is unavailable in this client version.", "normalize.platoon": "Incomplete credits: platoon deductions are missing.", "normalize.reserve": "Deferred credits do not increase this balance.", "normalize.vehicle": "Vehicle name is unavailable in this client version.", "outcome.draw": "Draw", "outcome.loss": "Defeat", "outcome.unknown": "Unknown result", "outcome.win": "Victory", "page.error": "Could not load this page.", "page.loading": "Loading page\u2026", "page.next": "Next", "page.previous": "Previous", "page.retry": "Retry", "page.status": "Page {0} of {1}", "page.top": "Back to top", "performance.battle": "Battle performance", "performance.period": "Battle performance", "period.installation": "All accounts \u00b7 Since {0}", "period.since": "Since {0}", "preview.label": "Preview \u00b7 synthetic data", "preview.open": "Open panel", "preview.restore": "Restore example", "recovery.code": "Client code: {0}", "recovery.details": "Attempts: {0} \u00b7 Last attempt: {1} \u00b7 Next attempt: {2}", "recovery.legend": "Complete, partial with a known outcome, and unknown are separate groups in this period. Fetching is a current-account activity count and may overlap these groups.", "recovery.limit": "Recovery requires a report from WoT. Server availability and retention are not guaranteed. Missing results are never estimated.", "recovery.reason.account": "The response does not confirm this account.", "recovery.reason.arena": "The response has no valid battle identifier.", "recovery.reason.excluded": "The response is outside supported random battles.", "recovery.reason.identity_mismatch": "The response does not match the requested battle.", "recovery.reason.malformed_structure": "The report structure could not be read.", "recovery.reason.missing_combat": "Some combat data is missing.", "recovery.reason.missing_finance": "Some financial data is missing.", "recovery.reason.missing_xp": "Some XP data is missing.", "recovery.reason.outcome_missing": "The outcome could not be confirmed.", "recovery.reason.request_failed": "The report request could not be started.", "recovery.reason.team_missing": "The player\u2019s team is missing.", "recovery.reason.vehicle": "The response does not confirm the recorded vehicle.", "recovery.reason.winner_missing": "The winning team is missing.", "recovery.report.complete": "Complete report.", "recovery.report.never_received": "No report received.", "recovery.report.outcome_missing": "A report was received without a confirmed outcome.", "recovery.report.partial_report": "The outcome is known; some report fields are missing.", "recovery.retry": "Retry result", "recovery.source": "Last data source: {0}", "recovery.source.cache": "Native cache", "recovery.source.event": "Result event", "recovery.source.late": "Late response", "recovery.source.observer": "Observed client read", "recovery.source.processed": "Processed result", "recovery.status.complete": "Complete", "recovery.status.cooldown": "Client cooldown", "recovery.status.disconnected": "Disconnected", "recovery.status.in_flight": "Fetching report", "recovery.status.not_ready": "Waiting for garage", "recovery.status.not_returned": "No response", "recovery.status.outcome_missing": "Outcome missing", "recovery.status.partial": "Partial report", "recovery.status.queued": "Queued", "recovery.status.rate_limited": "Server rate limit", "recovery.status.rejected": "Report not recognized", "recovery.status.unavailable": "Report unavailable", "recovery.summary": "Complete {0} \u00b7 Partial {1} \u00b7 Unknown {2} \u00b7 Fetching (account) {3}", "refresh": "Refresh", "reset": "Reset period", "reset.instance.body": "A new shared period starts for this installation and persists across game restarts. Account histories and their manual resets remain unchanged.", "reset.instance.title": "Reset \u201cInstallation\u201d?", "reset.manual.body": "A new period starts now for the current account. Other accounts keep their history.", "reset.manual.title": "Reset \u201cSince reset\u201d?", "runtime.account_wait": "Waiting for account data.", "runtime.backlog": "Incomplete earlier battle results: {0}. History is preserved; recovery continues in the background. You can also select Refresh.", "runtime.begin": "Could not read a battle beginning; some results may remain pending.", "runtime.bonus": "Post-battle bonus XP cannot be read; received XP may be incomplete.", "runtime.bonus_refresh": "Automatic bonus XP refresh is unavailable; select Refresh after using a bonus.", "runtime.bonus_timer": "Bonus XP refresh is unavailable; select Refresh after using a bonus.", "runtime.cache": "Pending results cannot be read; missing battles remain pending.", "runtime.data_dir": "Local user data directory was not found.", "runtime.diagnostics": "Some mod diagnostics are unavailable; check game.log.", "runtime.direct": "Direct result events are unavailable; some results may be delayed.", "runtime.events": "Some client events could not be handled; statistics may be incomplete.", "runtime.garage": "Session statistics will be available after the account loads in the garage.", "runtime.hotkey": "Keyboard shortcut is unavailable; use the garage statistics button.", "runtime.late": "Could not complete a late result; the battle remains pending.", "runtime.log_failed": "Cannot write the dedicated mod log. Diagnostics remain in game.log.", "runtime.log_notice": "Session statistics: cannot write the dedicated mod log. Check access to the data directory; details remain in game.log.", "runtime.log_unavailable": "Dedicated mod log is unavailable.", "runtime.observer": "Additional client result reads are unavailable; events and recovery queue remain active.", "runtime.open_files": "Could not open session statistics. Check mod files and game.log.", "runtime.open_log": "Could not open session statistics. Details were recorded in game.log.", "runtime.panel": "Statistics panel is unavailable; result collection remains active.", "runtime.panel_update": "Could not update the panel; saved results remain available.", "runtime.pending": "Could not read a pending result; the battle remains pending.", "runtime.polling": "Periodic backlog reads are unavailable; client result events remain active.", "runtime.posted": "Processed result notifications are unavailable; bonus XP may require Refresh.", "runtime.processed": "Could not read a processed result; the raw result remains available.", "runtime.results": "Could not read some battle results; statistics may be incomplete.", "runtime.saved": "Could not open saved statistics.", "runtime.thumbnails": "Thumbnails are unavailable in this client version; results remain available.", "runtime.tick": "Periodic result reading failed; statistics may be incomplete.", "runtime.wn8_invalid": "Bundled WN8 table is invalid.", "runtime.wn8_load": "Could not load the WN8 table; other statistics remain available.", "runtime.wn8_missing": "Bundled WN8 expected values table is missing.", "scope.group": "Session period", "scope.instance": "Installation", "scope.instance.title": "All accounts in this installation; saved until manual reset", "scope.launch": "Since launch", "scope.launch.short": "Since launch", "scope.launch.title": "Since game launch \u2014 current account", "scope.manual": "Since reset", "scope.manual.title": "Since manual reset \u2014 current account", "scope.timeline": "Timeline", "scope.timeline.title": "Filter this account\u2019s battle history between saved time points", "sort.active_value": "Sorting value: {0}", "sort.asc": "Ascending", "sort.avg": "Avg", "sort.base_extrema_unavailable": "{0}: incomplete base data ({1}/{2}); Min/Max unavailable.", "sort.battles": "Battles", "sort.card_base_xp": "Base XP", "sort.card_first": "First battle", "sort.card_last": "Last battle", "sort.card_received_xp": "Rec. XP", "sort.card_source": "Source battle", "sort.chronology": "Battle date", "sort.credits": "Credits income (net)", "sort.credits.caption": "Credits income (net)", "sort.credits_costs": "Credits costs", "sort.credits_gross": "Credits income (gross)", "sort.credits_gross.caption": "Credits income (gross)", "sort.credits_income_base": "Credits income (base)", "sort.credits_income_base.caption": "Cr. income (base)", "sort.credits_income_received": "Credits income (received)", "sort.credits_income_received.caption": "Cr. income (received)", "sort.credits_net_base": "Credits income (net, base)", "sort.credits_net_base.caption": "Net credits (base)", "sort.credits_net_received": "Credits income (net, received)", "sort.credits_net_received.caption": "Net credits (received)", "sort.desc": "Descending", "sort.direction": "Order", "sort.extreme_battle": "Battle for {0}", "sort.field_coverage": "This field is available in {0} of {1} received results.", "sort.first_newest": "First battle \u2193", "sort.first_newest.description": "First battle: newest first", "sort.first_oldest": "First battle \u2191", "sort.first_oldest.description": "First battle: oldest first", "sort.incomplete": "Results may be unreliable: incomplete data.", "sort.label": "Sort results", "sort.last_newest": "Last battle \u2193", "sort.last_newest.description": "Last battle: newest first", "sort.last_oldest": "Last battle \u2191", "sort.last_oldest.description": "Last battle: oldest first", "sort.metric": "Sort by", "sort.metric_stat": "{0} {1}", "sort.newest": "Newest first", "sort.off": "Off", "sort.oldest": "Oldest first", "sort.on": "On", "sort.partial": "Available results only. With one available result, Min, Average and Max are equal.", "sort.statistic": "Statistic", "sort.sum": "All", "sort.sum.description": "Sum of the available values", "sort.tier_asc": "Tier: lowest first", "sort.tier_desc": "Tier: highest first", "sort.value_battles": "Recorded battles: {0}", "sort.value_per_battle": "{0} {1} / battle: {2}", "sort.value_total": "Total {0}: {1}", "sort.value_wn8": "{0} battle WN8: {1}", "sort.win_rate": "Win rate", "sort.xp_base": "Base XP", "sort.xp_received": "Received XP", "stats.period": "Whole period", "stats.region": "Statistics and results", "status.incomplete": "Incomplete data: results {0} / {1}", "status.notes": "Data notices: {0}", "status.pending": "Pending: {0}", "status.settled": "{0} completed battles", "storage.busy": "Data is in use by another process or the file lock is unavailable.", "storage.changed": "Another process changed the data. Reload it before saving.", "storage.collision": "Save generation conflict; previous data is preserved.", "storage.corrupt": "No valid save was found. Corrupted files were not overwritten.", "storage.failed": "Could not save statistics durably. The previous valid save is preserved.", "storage.format": "Unsupported storage format. Data remains read-only.", "storage.no_lock": "System file locking is unavailable; process protection and generation conflict detection remain active. Use one client to write this data.", "storage.readonly": "Saving is blocked: data is read-only.", "storage.recovered": "Recovered the previous valid save; the latest save was corrupted. Some recent results may need to be retrieved again.", "storage.schema": "Unsupported storage schema. Data remains read-only.", "storage.unsupported_write": "Cannot write an unsupported schema.", "timeline.beginning": "Beginning of history", "timeline.calendar": "Choose date and time", "timeline.calendar_clock_help": "Choose hours or minutes above. Click or drag the clock hand; arrow keys adjust one step.", "timeline.calendar_hour": "Hour", "timeline.calendar_minute": "Minute", "timeline.calendar_month": "Month", "timeline.calendar_months": "January|February|March|April|May|June|July|August|September|October|November|December", "timeline.calendar_next": "Next month", "timeline.calendar_previous": "Previous month", "timeline.calendar_weekdays": "Mon|Tue|Wed|Thu|Fri|Sat|Sun", "timeline.calendar_year": "Year", "timeline.create": "Create time point", "timeline.create_error": "Could not save a time point.", "timeline.custom": "Custom date", "timeline.custom_apply": "Apply", "timeline.custom_enter": "Enter to apply", "timeline.custom_future": "Choose a date and time no later than now.", "timeline.custom_hint": "DD.MM.YYYY HH:mm \u00b7 Enter to apply", "timeline.custom_invalid": "Enter a valid date and time.", "timeline.custom_order": "From must be earlier than To.", "timeline.custom_placeholder": "dd.mm.yyyy HH:mm", "timeline.from": "From", "timeline.name": "Time point name", "timeline.now": "Now", "timeline.point_menu": "Choose a time point", "timeline.to": "To", "title": "Session statistics", "unknown": "Unknown", "unknown.map": "Unknown map", "unknown.map_id": "Map {0}", "unknown.tier": "Unknown tier", "unknown.vehicle": "Unknown vehicle", "unknown.vehicle_id": "Vehicle {0}", "vehicle.AT_SPG": "Tank destroyer", "vehicle.SPG": "SPG", "vehicle.heavyTank": "Heavy tank", "vehicle.lightTank": "Light tank", "vehicle.mediumTank": "Medium tank", "vehicle.role.role_ATSPG_assault.description": "Armored tank destroyers for frontline attacks and close-range support.", "vehicle.role.role_ATSPG_assault.name": "Assault tank destroyer", "vehicle.role.role_ATSPG_sniper.description": "Tank destroyers suited to concealed positions and accurate long-range fire.", "vehicle.role.role_ATSPG_sniper.name": "Sniper tank destroyer", "vehicle.role.role_ATSPG_support.description": "Tank destroyers that support allies with powerful guns from behind the front line.", "vehicle.role.role_ATSPG_support.name": "Support tank destroyer", "vehicle.role.role_ATSPG_universal.description": "Tank destroyers that combine firepower with flexible positioning.", "vehicle.role.role_ATSPG_universal.name": "Versatile tank destroyer", "vehicle.role.role_HT_assault.description": "Armored heavy vehicles for close-range combat and holding positions.", "vehicle.role.role_HT_assault.name": "Assault heavy tank", "vehicle.role.role_HT_break.description": "Heavy vehicles that use armor and firepower to force a breakthrough.", "vehicle.role.role_HT_break.name": "Breakthrough heavy tank", "vehicle.role.role_HT_support.description": "Heavy vehicles that support allied pushes with concentrated fire.", "vehicle.role.role_HT_support.name": "Support heavy tank", "vehicle.role.role_HT_universal.description": "Heavy vehicles that balance protection, mobility and firepower.", "vehicle.role.role_HT_universal.name": "Versatile heavy tank", "vehicle.role.role_LT_scout.description": "Light vehicles focused on concealment, enemy detection and reconnaissance.", "vehicle.role.role_LT_scout.name": "Scout light tank", "vehicle.role.role_LT_support.description": "Light vehicles focused on fire support and opportunistic reconnaissance.", "vehicle.role.role_LT_support.name": "Support light tank", "vehicle.role.role_LT_universal.description": "Light vehicles that combine reconnaissance with damage support.", "vehicle.role.role_LT_universal.name": "Versatile light tank", "vehicle.role.role_MT_assault.description": "Protected medium vehicles for close-range support and flanking attacks.", "vehicle.role.role_MT_assault.name": "Assault medium tank", "vehicle.role.role_MT_sniper.description": "Medium vehicles suited to accurate fire from a distance.", "vehicle.role.role_MT_sniper.name": "Sniper medium tank", "vehicle.role.role_MT_support.description": "Medium vehicles that support allied attacks with concentrated fire.", "vehicle.role.role_MT_support.name": "Support medium tank", "vehicle.role.role_MT_universal.description": "Adaptable medium vehicles for supporting allies and changing flanks.", "vehicle.role.role_MT_universal.name": "Versatile medium tank", "vehicle.role.role_SPG.description": "Artillery provides long-range fire support from the rear.", "vehicle.role.role_SPG.name": "SPG", "vehicles.battles": "Battles in this vehicle", "visual.map": "Map", "visual.vehicle": "Vehicle", "waiting.data": "Waiting for data", "waiting.game": "Waiting for game data.", "waiting.results": "Waiting for battle results\u2026", "window.background": "Transparency", "window.background_transparency": "Background transparency", "window.maximize": "Maximize window", "window.resize": "Resize window (drag or use arrow keys)", "window.restore": "Restore window", "window.save_error": "Could not save window settings. Your configuration was preserved.", "xp.base": "Base XP", "xp.base_total": "Total base XP:", "xp.free": "Free XP:", "xp.group": "Experience type", "xp.received": "Received XP", "xp.received_total": "Total received XP:"};
     // END GENERATED ENGLISH
     var translations = english;
     function t(key, args) {
@@ -78,7 +80,8 @@
     function append(parent, child) { parent.appendChild(child); return child; }
     function clear(node) { while (node.firstChild) { node.removeChild(node.firstChild); } }
     var helpTarget = null, helpPending = null, helpTimer = null, helpPointer = null;
-    var helpTooltip = append(root, element('div', 'ss-help-tooltip'));
+    var helpTooltipAnchor = append(root, element('div', 'ss-help-tooltip-anchor'));
+    var helpTooltip = append(helpTooltipAnchor, element('div', 'ss-help-tooltip'));
     helpTooltip.id = 'ss-help-tooltip';
     helpTooltip.setAttribute('role', 'tooltip');
     helpTooltip.style.display = 'none';
@@ -94,6 +97,7 @@
         helpTooltip.style.display = 'none';
     }
     function clearHelp(node) {
+        node._ssBriefHelp = null;
         var button = node._ssHelpButton;
         if (button) {
             if (helpTarget === button || helpPending === button) { hideHelp(); }
@@ -130,6 +134,10 @@
             button.setAttribute('aria-controls', helpTooltip.id);
             button.setAttribute('aria-expanded', 'false');
             owner._ssHelpButton = button;
+        }
+        if (owner._ssBriefHelp) {
+            button.setAttribute('data-ss-help', owner._ssBriefHelp);
+            return;
         }
         var previous = button.getAttribute('data-ss-help') || '';
         if (previous.split('\n').indexOf(text) < 0) {
@@ -171,18 +179,23 @@
         helpTooltip.style.display = 'block';
         var bounds = root.getBoundingClientRect(), anchor = target.getBoundingClientRect();
         var scale = state.nativeScale, inset = 10 * scale, gap = 12 * scale;
-        var width = Math.max(1, Math.min(320 * scale, bounds.width - inset * 2));
-        // Gameface can defer a newly shown element's measurements. Constrain
-        // this box using known panel bounds without measuring the tooltip.
+        // Bound the positioning container, then let the visible box take the
+        // width of its text. This does not need a fresh Gameface measurement.
         var anchorTop = Math.max(inset, Math.min(anchor.top - bounds.top, bounds.height - inset));
         var anchorBottom = Math.max(inset, Math.min(anchor.bottom - bounds.top, bounds.height - inset));
         var below = bounds.height - anchorBottom - gap - inset, above = anchorTop - gap - inset;
-        var left = Math.max(inset, Math.min(anchor.left - bounds.left, bounds.width - width - inset));
-        helpTooltip.style.width = width + 'px';
+        var rightEdge = bounds.width - inset;
+        var anchorLeft = Math.max(inset, Math.min(anchor.left - bounds.left, rightEdge));
+        var anchorRight = Math.max(inset, Math.min(anchor.right - bounds.left, rightEdge));
+        var roomRight = rightEdge - anchorLeft, roomLeft = anchorRight - inset;
+        var rightAligned = roomRight < 320 * scale && roomLeft > roomRight;
+        var width = Math.max(1, Math.min(320 * scale, rightAligned ? roomLeft : roomRight));
+        helpTooltipAnchor.style.width = width + 'px';
+        helpTooltipAnchor.style.left = (rightAligned ? anchorRight - width : anchorLeft) + 'px';
+        helpTooltipAnchor.style.alignItems = rightAligned ? 'flex-end' : 'flex-start';
         helpTooltip.style.maxHeight = Math.max(1, Math.max(above, below)) + 'px';
-        helpTooltip.style.left = left + 'px';
-        helpTooltip.style.top = below >= above ? anchorBottom + gap + 'px' : 'auto';
-        helpTooltip.style.bottom = below >= above ? 'auto' : bounds.height - anchorTop + gap + 'px';
+        helpTooltipAnchor.style.top = below >= above ? anchorBottom + gap + 'px' : 'auto';
+        helpTooltipAnchor.style.bottom = below >= above ? 'auto' : bounds.height - anchorTop + gap + 'px';
     }
     function waitForHelp(event) {
         var target = helpAncestor(event.target);
@@ -340,22 +353,35 @@
             try { window.clearTimeout(timer); } catch (error) { /* The generation guard retires stale callbacks. */ }
         }
     }
+    function retireWindowPending() {
+        var pending = state.windowPending;
+        state.windowPending = null;
+        if (pending) { cancelUITimer(pending.timer); }
+    }
     function resetWindowSettings() {
         cancelWindowCommit();
         finishBackgroundDrag(null, false);
-        state.windowPending = null;
+        retireWindowPending();
         state.windowChanges = {};
         state.windowSaved = null;
         state.windowPrefs = null;
+        state.windowStatusBeforeError = null;
     }
     function windowSaveFailed() {
         var previous = state.windowPrefs;
-        state.windowPending = null;
-        state.windowChanges = {};
-        state.windowPrefs = copyWindowSettings(state.windowSaved);
+        retireWindowPending();
+        // Roll back the rejected write, preserving newer unsent user changes.
+        state.windowPrefs = mergeWindowSettings(state.windowSaved, state.windowChanges);
         showWindowSettings(previous);
-        setActionError(t('window.save_error'));
+        var error = t('window.save_error');
+        if (state.actionError !== error) {
+            state.windowStatusBeforeError = {error:state.actionError, text:nodes.status.textContent};
+        }
+        setActionError(error);
         queueResize();
+        if (Object.keys(state.windowChanges).length && !state.backgroundDrag && state.windowTimer === null) {
+            scheduleWindowCommit(0);
+        }
     }
     function commitWindowSettings() {
         cancelWindowCommit();
@@ -366,21 +392,41 @@
             return;
         }
         var account = state.payload && state.payload.account_key;
-        if (!account) { windowSaveFailed(); return; }
+        if (!account) {
+            state.windowChanges = {};
+            windowSaveFailed();
+            return;
+        }
         var changes = state.windowChanges;
         state.windowChanges = {};
         var request = 'window-' + Date.now().toString(36) + '-' + (++state.windowSequence);
-        state.windowPending = {id:request, changes:changes};
+        var pending = {id:request, changes:changes, timer:null};
+        state.windowPending = pending;
+        pending.timer = window.setTimeout(function () {
+            if (state.destroyed || state.windowPending !== pending) { return; }
+            windowSaveFailed();
+            // Read the model even if the original lightweight reply was lost.
+            invoke('viewport');
+        }, 10000);
         var args = {account_key:account, request_id:request};
         Object.keys(changes).forEach(function (key) { args[key] = changes[key]; });
-        if (!invoke('window_settings', args)) { windowSaveFailed(); }
+        if (!invoke('window_settings', args) && state.windowPending === pending) { windowSaveFailed(); }
     }
-    function previewWindowSettings(changes, commit) {
+    function scheduleWindowCommit(delay) {
+        cancelWindowCommit();
+        var token = state.windowTimerToken;
+        state.windowTimer = window.setTimeout(function () {
+            if (state.destroyed || token !== state.windowTimerToken) { return; }
+            state.windowTimer = null;
+            commitWindowSettings();
+        }, delay);
+    }
+    function previewWindowSettings(changes, commit, sizeAlreadyApplied) {
         var previous = state.windowPrefs || windowDefaults();
         state.windowPrefs = mergeWindowSettings(previous, changes);
         Object.keys(changes).forEach(function (key) { state.windowChanges[key] = changes[key]; });
-        showWindowSettings(previous);
-        queueResize();
+        showWindowSettings(sizeAlreadyApplied ? null : previous);
+        if (!sizeAlreadyApplied) { queueResize(); }
         if (commit) { commitWindowSettings(); }
     }
     function applyWindowSettings(raw, acknowledgement) {
@@ -394,7 +440,12 @@
         var pending = state.windowPending;
         if (pending && ack && unwrap(ack.request_id) === pending.id) {
             if (unwrap(ack.saved) !== true) { windowSaveFailed(); return; }
-            state.windowPending = null;
+            retireWindowPending();
+            if (state.windowStatusBeforeError && state.actionError === t('window.save_error')) {
+                setActionError(state.windowStatusBeforeError.error);
+                setStatus(state.windowStatusBeforeError.text);
+            }
+            state.windowStatusBeforeError = null;
         }
         var changes = state.windowChanges;
         if (state.windowPending) {
@@ -418,6 +469,8 @@
             changes.restored_width = Math.round(size.width);
             changes.restored_height = Math.round(size.height);
         }
+        suspendResizePrefetch();
+        retainBattleTargetAfterResize();
         previewWindowSettings(changes, true);
     }
     function backgroundPosition(event) {
@@ -429,7 +482,8 @@
         previewWindowSettings({background_transparency:value}, false);
     }
     function beginBackgroundDrag(event) {
-        if (event.button !== 0 || state.destroyed || state.resize || state.dragging || state.dialog || state.backgroundDrag) { return; }
+        if (event.button !== 0 || state.destroyed || state.resize || state.dragging || state.dialog ||
+                state.backgroundDrag || state.scrollbarDrag) { return; }
         consumeResizeInput(event);
         cancelWindowCommit();
         var slider = nodes['background-transparency'];
@@ -440,16 +494,32 @@
         }
         backgroundPosition(event);
     }
+    function pointerUp(event) {
+        return event && (event.type === 'mouseup' || event.type === 'pointerup');
+    }
+    function otherButtonReleased(event) {
+        return pointerUp(event) && hasNumber(event.button) && event.button !== 0;
+    }
+    function matchesDragPointer(drag, event) {
+        // Pointer events and their compatibility mouse events are delivered
+        // together. Only the stream that started a gesture can move or release it.
+        return !event || event.type === 'blur' || drag.pointer === event.pointerId;
+    }
+    function primaryButtonMissing(event) {
+        return (event.type === 'mousemove' || event.type === 'pointermove') &&
+            hasNumber(event.buttons) && !(event.buttons & 1);
+    }
     function moveBackgroundDrag(event) {
         var drag = state.backgroundDrag;
-        if (!drag || (event.pointerId !== undefined && drag.pointer !== event.pointerId)) { return; }
+        if (!drag || !matchesDragPointer(drag, event)) { return; }
+        if (primaryButtonMissing(event)) { finishBackgroundDrag(); return; }
         consumeResizeInput(event);
         backgroundPosition(event);
     }
     function finishBackgroundDrag(event, commit) {
         var drag = state.backgroundDrag;
-        if (!drag || (event && event.pointerId !== undefined && drag.pointer !== event.pointerId)) { return; }
-        if (event && (event.type === 'mouseup' || event.type === 'pointerup')) { moveBackgroundDrag(event); }
+        if (!drag || !matchesDragPointer(drag, event) || otherButtonReleased(event)) { return; }
+        if (pointerUp(event)) { moveBackgroundDrag(event); }
         state.backgroundDrag = null;
         var slider = nodes['background-transparency'];
         if (drag.pointer !== undefined && slider && typeof slider.releasePointerCapture === 'function') {
@@ -472,13 +542,7 @@
         if (change) { value = (change > 0 ? Math.floor(value / 5) : Math.ceil(value / 5)) * 5 + change; }
         consumeResizeInput(event);
         previewWindowSettings({background_transparency:Math.max(0, Math.min(100, value))}, false);
-        cancelWindowCommit();
-        var token = state.windowTimerToken;
-        state.windowTimer = window.setTimeout(function () {
-            if (state.destroyed || token !== state.windowTimerToken) { return; }
-            state.windowTimer = null;
-            commitWindowSettings();
-        }, 200);
+        scheduleWindowCommit(200);
     }
     if (nodes.maximize) { nodes.maximize.onclick = toggleMaximize; }
     if (nodes['background-transparency']) {
@@ -487,6 +551,7 @@
         document.addEventListener(sliderEvents ? 'pointermove' : 'mousemove', moveBackgroundDrag);
         document.addEventListener(sliderEvents ? 'pointerup' : 'mouseup', finishBackgroundDrag);
         document.addEventListener('pointercancel', finishBackgroundDrag);
+        nodes['background-transparency'].addEventListener('lostpointercapture', finishBackgroundDrag);
         nodes['background-transparency'].addEventListener('keydown', backgroundKey);
         window.addEventListener('blur', finishBackgroundDrag);
     }
@@ -606,7 +671,7 @@
     function quantityClass(value) {
         return !hasNumber(value) ? ' ss-unknown' : (value > 0 ? ' ss-positive' : (value < 0 ? ' ss-negative' : ''));
     }
-    // WoT-Life's published WN8 thresholds and swatches, applied to text only.
+    // WoT-Life's published WN8 thresholds and swatches.
     function wn8Color(value) {
         if (typeof value !== 'number' || !isFinite(value) || value < 0) { return null; }
         value = Math.round(value);
@@ -668,16 +733,21 @@
         if (!color) {
             if (border && border.parentNode) { border.parentNode.removeChild(border); }
             card.removeAttribute('data-wn8-border-value');
-            return card;
+            return null;
         }
         if (!border) {
             border = append(card, element('span', 'ss-wn8-card-border'));
             border.setAttribute('aria-hidden', 'true');
         }
-        border.style.borderColor = 'rgba(' + parseInt(color.slice(1, 3), 16) + ',' +
-            parseInt(color.slice(3, 5), 16) + ',' + parseInt(color.slice(5, 7), 16) + ',0.22)';
+        var rgb = parseInt(color.slice(1, 3), 16) + ',' + parseInt(color.slice(3, 5), 16) + ',' +
+            parseInt(color.slice(5, 7), 16);
+        var borderColor = 'rgba(' + rgb + ',0.62)';
+        border.style.borderColor = borderColor;
+        // A bright close halo fades into two softer, centered shadows.
+        border.style.boxShadow = '0 0 4rem rgba(' + rgb + ',0.78), ' +
+            '0 0 12rem rgba(' + rgb + ',0.32), 0 0 20rem rgba(' + rgb + ',0.12)';
         card.setAttribute('data-wn8-border-value', String(Math.round(value)));
-        return card;
+        return borderColor;
     }
     function headlineStat(parent, label, value, wn8, compact, rating) {
         var holder = append(parent, element('div', compact ? 'ss-group-kpi' : 'ss-kpi'));
@@ -699,7 +769,7 @@
         if (digits > 6) { value.style.fontSize = (digits > 9 ? 10 : digits > 8 ? 12 : 14) + 'rem'; }
         return holder;
     }
-    function measureRow(parent, label, data, wn8, total, metric) {
+    function measureRow(parent, label, data, wn8, total, metric, intrinsic) {
         var row = append(parent, element('div', 'ss-metric-row'));
         if (metric) { row.setAttribute('data-ss-metric', metric); }
         var name = append(row, element('div', 'ss-metric-name'));
@@ -708,6 +778,15 @@
         ['min', 'avg', 'max'].forEach(function (field) {
             var output = append(row, element('div', 'ss-metric-number', wn8 ? integer(data[field]) : number(data[field])));
             if (wn8) { paintWN8(output, data[field]); }
+            if (intrinsic) {
+                var text = output.querySelector('.ss-wn8-low-ink');
+                if (text) { text.className += ' ss-table-text'; }
+                else {
+                    text = element('span', 'ss-table-text');
+                    while (output.firstChild) { text.appendChild(output.firstChild); }
+                    append(output, text);
+                }
+            }
         });
     }
     function battleMeasure(parent, label, value, wn8, metric) {
@@ -717,13 +796,106 @@
         var output = append(row, element('strong', 'ss-battle-value' + (wn8 ? ' ss-wn8' : ''),
             wn8 ? integer(value) : number(value)));
         if (wn8) { paintWN8Caption(name, value); paintWN8(output, value); }
+        var text = output.querySelector('.ss-wn8-low-ink');
+        if (text) { text.className += ' ss-table-text'; }
+        else {
+            text = element('span', 'ss-table-text');
+            while (output.firstChild) { text.appendChild(output.firstChild); }
+            append(output, text);
+        }
     }
-    function moneyCell(parent, data, field, total, metric, item, global, battle, label) {
-        var value = data[field];
+    function summaryFinanceStatistic() {
+        return ['sum', 'min', 'avg', 'max'].indexOf(state.summaryFinanceStatistic) >= 0 ? state.summaryFinanceStatistic : 'sum';
+    }
+    function summaryFinanceStatisticLabel(statistic) {
+        return t('finance.statistic_' + (statistic === 'sum' ? 'all' : statistic));
+    }
+    function summaryFinanceSample(data, statistic) {
+        var count = hasNumber(data.count) ? data.count : 0;
+        if (statistic === 'sum') { return {value:data.value, count:count}; }
+        var stats = data.item && data.item.stats || {}, currencies = stats.currency_series || {};
+        var availability = baseCreditAvailability(stats, data.metric);
+        if (availability && !availability.complete) { return {value:null, count:availability.count}; }
+        var distribution = currencies[data.currency] && currencies[data.currency][data.field];
+        if ((!distribution || !hasNumber(distribution.count)) && data.metric) { distribution = stats[data.metric]; }
+        if (distribution && hasNumber(distribution.count)) {
+            count = distribution.count;
+            var value = count > 0 && hasNumber(distribution[statistic]) ? distribution[statistic] : null;
+            if (statistic === 'avg' && count > 0 && !hasNumber(value) && hasNumber(distribution.sum)) {
+                value = distribution.sum / count;
+            }
+            return {value:hasNumber(value) ? value : null, count:count};
+        }
+        // Older payloads expose currency sums/counts, but no per-battle extrema.
+        return {value:statistic === 'avg' && count > 0 && hasNumber(data.value) ? data.value / count : null, count:count};
+    }
+    function renderSummaryFinanceCell(cell) {
+        var data = cell._ssSummaryFinance;
+        if (!data) { return; }
+        var statistic = summaryFinanceStatistic(), sample = summaryFinanceSample(data, statistic);
+        var figure = cell.querySelector('.ss-cell-value'), value = sample.value;
+        if (statistic === 'avg' && hasNumber(value) && Math.abs(value) < 0.5) { value = 0; }
+        figure.textContent = data.field === 'costs' ? cost(value) :
+            (data.field === 'net' || data.field === 'net_base' ? signed(value) : number(value));
+        cell.className = cell.className.replace(/\s+ss-(positive|negative|unknown)\b/g, '');
+        if (data.field === 'net' || data.field === 'net_base') { cell.className += quantityClass(value); }
+        else if (!hasNumber(value)) { cell.className += ' ss-unknown'; }
+        cell.setAttribute('data-ss-finance-statistic', statistic);
+        cell.setAttribute('data-ss-finance-count', String(sample.count));
+        cell.setAttribute('data-ss-finance-total', String(data.total));
+        if (statistic === 'sum') {
+            figure.classList.remove('ss-hover-help');
+            ['data-ss-help', 'aria-label', 'aria-controls', 'aria-expanded', 'aria-describedby', 'tabindex'].forEach(function (name) {
+                figure.removeAttribute(name);
+            });
+        } else {
+            var description = t('finance.statistic_help', [summaryFinanceStatisticLabel(statistic), number(sample.count), number(data.total)]);
+            figure.classList.add('ss-hover-help');
+            figure.setAttribute('data-ss-help', description); figure.setAttribute('aria-label', figure.textContent + ': ' + description);
+            figure.setAttribute('aria-controls', helpTooltip.id); figure.setAttribute('aria-expanded', 'false');
+            figure.setAttribute('tabindex', '0');
+        }
+    }
+    function renderSummaryFinanceControl(title) {
+        var holder = append(title, element('div', 'ss-select ss-summary-finance-statistic'));
+        holder.id = 'ss-summary-finance-statistic';
+        var choices = [['sum', 'finance.statistic_all'], ['min', 'finance.statistic_min'],
+            ['avg', 'finance.statistic_avg'], ['max', 'finance.statistic_max']];
+        var control = makeSelect('summary-finance-statistic', holder, choices, function (value) {
+            if (state.destroyed || !nodes.summary.contains(holder)) { return; }
+            state.summaryFinanceStatistic = value;
+            hideHelp(); refresh();
+            var economy = holder.closest ? holder.closest('.ss-economy') : null;
+            if (!economy) { economy = nodes.summary.querySelector('.ss-economy'); }
+            economy.setAttribute('data-ss-finance-statistic', summaryFinanceStatistic());
+            Array.prototype.forEach.call(economy.querySelectorAll('[data-ss-finance-field]'), renderSummaryFinanceCell);
+            layoutSummary();
+        });
+        function refresh() {
+            var statistic = summaryFinanceStatistic(), label = t('finance.period') + ': ' + t('finance.statistic');
+            holder.setAttribute('data-ss-finance-statistic', statistic);
+            control.trigger.setAttribute('aria-label', label);
+            control.trigger.setAttribute('title', t('finance.period') + ': ' + summaryFinanceStatisticLabel(statistic));
+            control.trigger.setAttribute('aria-valuetext', summaryFinanceStatisticLabel(statistic));
+            control.menu.setAttribute('aria-label', label);
+            choices.forEach(function (choice, index) {
+                var caption = t(choice[1]);
+                control.options[index].querySelector('.ss-control-label').textContent = caption;
+                control.options[index].setAttribute('aria-selected', String(choice[0] === statistic));
+                if (choice[0] === statistic) { control.label.textContent = caption; }
+            });
+        }
+        state.summaryFinanceControl = control;
+        refresh();
+    }
+    function moneyCell(parent, data, field, total, metric, item, global, battle, label, currency) {
+        var count = data[field + '_count'];
+        var value = hasNumber(count) && count <= 0 ? null : data[field];
         var output = field === 'costs' ? cost(value) : (field === 'net' ? signed(value) : number(value));
         var cell = append(parent, element('div', 'ss-money-value' +
             (field === 'net' ? quantityClass(value) : (!hasNumber(value) ? ' ss-unknown' : ''))));
-        append(cell, element('span', 'ss-cell-value', output));
+        var figure = append(cell, element('span', 'ss-cell-value', !global ? '' : output));
+        if (!global) { append(figure, element('span', 'ss-table-text', output)); }
         if (coverage(data[field + '_count'], total)) {
             explainCoverage(cell, data[field + '_count'], total, label + ' ' + t('finance.' + field));
         }
@@ -732,26 +904,177 @@
             if (!battle) {
                 cell.className += ' ss-credit-cell';
                 var actions = append(cell, element('span', 'ss-credit-extreme-actions'));
-                if (item && item.extrema_battles && item.extrema_battles[metric]) {
+                var availability = baseCreditAvailability(item && item.stats || {}, metric);
+                if ((availability && !availability.complete) ||
+                        (item && item.extrema_battles && item.extrema_battles[metric])) {
                     createMetricBattleLink(actions, item, metric, 'min', global, t('metric.min'));
                     createMetricBattleLink(actions, item, metric, 'max', global, t('metric.max'));
                 }
                 if (!actions.querySelector('.ss-metric-battle-link')) { cell.removeChild(actions); }
             }
         }
+        if (global) {
+            var summaryField = metric === 'credits_income_base' ? 'income_base' : metric === 'credits_net_base' ? 'net_base' : field;
+            cell._ssSummaryFinance = {item:item, currency:currency || 'credits', field:summaryField,
+                metric:metric, value:value, count:count, total:total};
+            cell.setAttribute('data-ss-finance-currency', currency || 'credits');
+            cell.setAttribute('data-ss-finance-field', summaryField);
+            renderSummaryFinanceCell(cell);
+        }
+        return cell;
     }
-    function moneyRow(parent, name, data, total, metrics, item, global, battle) {
+    function moneyRow(parent, name, data, total, metrics, item, global, battle, currency) {
         data = data || {};
         var row = append(parent, element('div', 'ss-money-row'));
         append(row, element('div', 'ss-money-label', name));
-        moneyCell(row, data, 'income', total, metrics && metrics.income, item, global, battle, name);
-        moneyCell(row, data, 'costs', total, metrics && metrics.costs, item, global, battle, name);
-        moneyCell(row, data, 'net', total, metrics && metrics.net, item, global, battle, name);
+        moneyCell(row, data, 'income', total, metrics && metrics.income, item, global, battle, name, currency);
+        moneyCell(row, data, 'costs', total, metrics && metrics.costs, item, global, battle, name, currency);
+        moneyCell(row, data, 'net', total, metrics && metrics.net, item, global, battle, name, currency);
+    }
+    function creditPair(parent, base, received, total, item, global, battle) {
+        var pair = append(parent, element('div', 'ss-money-row ss-credit-pair'));
+        var rows = [{key:'base', name:t('finance.credits_base'), data:base,
+            income:'credits_income_base', net:'credits_net_base'},
+            {key:'received', name:t('finance.credits_received'), data:received,
+                income:'credits_income_received', net:'credits_net_received'}];
+        var labels = append(pair, element('div', 'ss-credit-label-column'));
+        rows.forEach(function (row) {
+            var label = append(labels, element('div', 'ss-money-label ss-credit-row-label'));
+            append(label, element('span', 'ss-credit-label-text', row.name));
+            label.setAttribute('data-ss-credit-row', row.key);
+        });
+        var incomes = append(pair, element('div', 'ss-credit-column ss-credit-income-column'));
+        rows.forEach(function (row) {
+            var cell = moneyCell(incomes, row.data, 'income', total, row.income, item, global, battle, row.name);
+            cell.setAttribute('data-ss-credit-row', row.key);
+            var label = element('span', 'ss-credit-inline-label', row.name);
+            label.setAttribute('aria-hidden', 'true');
+            cell.insertBefore(label, cell.firstChild);
+        });
+        var costs = moneyCell(pair, received, 'costs', total, 'credits_costs', item, global, battle, t('finance.credits'));
+        costs.className += ' ss-credit-shared-cost';
+        if (!costs.getAttribute('aria-label')) { costs.setAttribute('aria-label', t('finance.credits') + ' ' + t('finance.costs')); }
+        var nets = append(pair, element('div', 'ss-credit-column ss-credit-net-column'));
+        rows.forEach(function (row) {
+            var cell = moneyCell(nets, row.data, 'net', total, row.net, item, global, battle, row.name);
+            cell.setAttribute('data-ss-credit-row', row.key);
+        });
+        return pair;
+    }
+    function assignFinanceBudget(economy, width, numberWidth, paired) {
+        economy.classList[paired ? 'add' : 'remove']('ss-finance-inset');
+        if (!width) {
+            economy.removeAttribute('data-ss-finance-content-width');
+            economy.removeAttribute('data-ss-finance-number-width');
+            return;
+        }
+        // The paired tables paint an 8rem gutter and a 1rem divider. The
+        // engine can omit both from its computed-style report during layout.
+        economy.setAttribute('data-ss-finance-content-width', String(Math.max(1, width - (paired ? 9 : 0))));
+        economy.setAttribute('data-ss-finance-number-width', String(numberWidth));
+    }
+    function layoutCreditPairs(owner) {
+        var scale = state.nativeScale || 1, measurements = [];
+        Array.prototype.forEach.call(owner.querySelectorAll('.ss-economy'), function (economy) {
+            var assigned = Number(economy.getAttribute('data-ss-finance-content-width')) || 0;
+            var head = economy.querySelector('.ss-money-head');
+            var width = assigned || (head && head.getBoundingClientRect().width / scale);
+            var numberWidth = Number(economy.getAttribute('data-ss-finance-number-width')) || 0;
+            var battle = economy.parentNode.classList.contains('ss-battle-details');
+            if (width > 0) { measurements.push({node:economy, width:width, assigned:assigned > 0, numberWidth:numberWidth,
+                battle:battle, compact:(battle && width <= 300) ||
+                    (numberWidth > 0 ? width - numberWidth * 3 < 64 : width <= 300)}); }
+        });
+        measurements.forEach(function (measurement) {
+            var active = measurement.node.classList.contains('ss-credit-compact');
+            if (active !== measurement.compact) {
+                measurement.node.classList[measurement.compact ? 'add' : 'remove']('ss-credit-compact');
+            }
+            var captionWidth = measurement.numberWidth > 0 && !measurement.compact ?
+                measurement.width - measurement.numberWidth * 3 : 0;
+            if (measurement.battle && !measurement.compact) {
+                captionWidth = Math.min(captionWidth, measurement.width *
+                    (measurement.node.classList.contains('ss-long-finance') ? 0.245 : 0.35));
+            }
+            if (measurement.assigned && !measurement.compact) {
+                // Captions may ellipsize; spare room also belongs to figures.
+                captionWidth = Math.min(captionWidth, Math.max(64, measurement.width * 0.35));
+            }
+            var numericWidth = measurement.assigned ? (measurement.width - captionWidth) / 3 : measurement.numberWidth;
+            function setColumn(cell, width) {
+                var value = measurement.assigned ? width + 'rem' : '';
+                cell.style.width = value;
+                cell.style.flex = measurement.assigned ? '0 0 ' + value : '';
+            }
+            var pair = measurement.node.querySelector('.ss-credit-pair');
+            var labels = pair.querySelector('.ss-credit-label-column');
+            setColumn(labels, captionWidth);
+            Array.prototype.forEach.call(pair.children, function (column) {
+                if (column.classList.contains('ss-credit-column') || column.classList.contains('ss-credit-shared-cost')) {
+                    setColumn(column, numericWidth);
+                }
+            });
+            // Gameface can return stale geometry after changing a flex lane.
+            // Keep every lane inside the assigned budget and visit direct rows;
+            // no compound selector or same-pass remeasurement owns these widths.
+            Array.prototype.forEach.call(measurement.node.children, function (row) {
+                if (!row.classList.contains('ss-money-head') &&
+                        (!row.classList.contains('ss-money-row') || row.classList.contains('ss-credit-pair'))) { return; }
+                Array.prototype.forEach.call(row.children, function (cell, index) {
+                    setColumn(cell, index ? numericWidth : measurement.compact ? measurement.width : captionWidth);
+                });
+            });
+        });
+        // Flex columns share the two natural row heights. Measure their real
+        // contents, not a previously stretched cell or an empty action lane.
+        var rows = [];
+        measurements.forEach(function (measurement) {
+            var pair = measurement.node.querySelector('.ss-credit-pair');
+            ['base', 'received'].forEach(function (key) {
+                var cells = [], captionHeight = 0, height = 0;
+                Array.prototype.forEach.call(pair.querySelectorAll('[data-ss-credit-row="' + key + '"]'), function (cell) {
+                    if (!(cell.getBoundingClientRect().width > 0)) { return; }
+                    var style = window.getComputedStyle(cell), content = 0, caption = 0, amount = null;
+                    Array.prototype.forEach.call(cell.children, function (child) {
+                        var box = child.getBoundingClientRect();
+                        if (!(box.width > 0) || !(box.height > 0)) { return; }
+                        var childStyle = window.getComputedStyle(child);
+                        var childHeight = box.height + (parseFloat(childStyle.marginTop) || 0) + (parseFloat(childStyle.marginBottom) || 0);
+                        if (child.classList.contains('ss-cell-value')) {
+                            amount = child;
+                            // A prior alignment margin is not intrinsic content.
+                            if (child.style.marginTop) { childHeight -= parseFloat(childStyle.marginTop) || 0; }
+                        }
+                        if (child.classList.contains('ss-credit-inline-label')) { caption = childHeight; }
+                        content += childHeight;
+                    });
+                    var naturalHeight = content + (parseFloat(style.paddingTop) || 0) +
+                        (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderTopWidth) || 0) +
+                        (parseFloat(style.borderBottomWidth) || 0);
+                    captionHeight = Math.max(captionHeight, caption);
+                    cells.push({node:cell, amount:amount, caption:caption, height:naturalHeight});
+                });
+                cells.forEach(function (cell) {
+                    cell.offset = cell.amount ? captionHeight - cell.caption : 0;
+                    height = Math.max(height, cell.height + cell.offset);
+                });
+                rows.push({cells:cells, height:Math.ceil(height / scale) + 'rem'});
+            });
+        });
+        rows.forEach(function (row) {
+            row.cells.forEach(function (cell) {
+                if (cell.node.style.height !== row.height) { cell.node.style.height = row.height; }
+                var offset = cell.offset / scale + 'rem';
+                if (cell.amount && cell.amount.style.marginTop !== offset) { cell.amount.style.marginTop = offset; }
+            });
+        });
     }
     function freeXP(parent, stats) {
         var free = append(parent, element('div', 'ss-free-xp'));
-        append(free, element('span', '', t('xp.free')));
-        append(free, element('strong', '', number(series(stats.free_xp).sum)));
+        var caption = t('xp.free'), amount = number(series(stats.free_xp).sum);
+        append(free, element('span', '', caption));
+        append(free, element('strong', '', amount));
+        free._ssAmountWidth = Math.max(26, amount.length * 7 + 4) + 'rem';
         var count = series(stats.free_xp).count, total = observedTotal(stats);
         if (coverage(count, total)) { explainCoverage(free, count, total, t('xp.free')); }
     }
@@ -784,9 +1107,49 @@
             help(parent, battle ? t('coverage.wn8.battle') : t('coverage.wn8.period', [partial]));
         }
     }
-    function hasBaseCredits(credits) {
-        return (hasNumber(credits.income_base_count) && credits.income_base_count > 0) ||
-            (hasNumber(credits.net_base_count) && credits.net_base_count > 0);
+    function baseCreditAvailability(stats, metric) {
+        var field = metric === 'credits_income_base' ? 'income_base' : metric === 'credits_net_base' ? 'net_base' : '';
+        if (!field) { return null; }
+        var credits = (stats.currencies || {}).credits || {}, data = metricSeries(stats, metric);
+        var count = hasNumber(credits[field + '_count']) ? credits[field + '_count'] :
+            (hasNumber(data.count) ? data.count : 0);
+        var total = hasNumber(stats.battles) ? stats.battles : observedTotal(stats);
+        var value = credits[field];
+        // Older snapshots blanked the amount while a battle was pending.
+        // Their original base distribution still contains the received sum.
+        if (!hasNumber(value) && (value === undefined || observedTotal(stats) > total) &&
+                data.count === count) {
+            value = data.sum;
+        }
+        var complete = count > 0 && count === total && hasNumber(value);
+        return {count:count, total:total, complete:complete, value:complete ? value : null};
+    }
+    function compactStatsHelp(holder, stats, global, battle) {
+        var total = observedTotal(stats);
+        var count = t('help.stats.compact', [number(stats.battles || 0), number(total)]);
+        var baseIncome = baseCreditAvailability(stats, 'credits_income_base');
+        var baseNet = baseCreditAvailability(stats, 'credits_net_base');
+        var incompleteBase = total > 0 && (!baseIncome.complete || !baseNet.complete);
+        var base = t(incompleteBase ? 'help.credits.incomplete_brief' : 'help.credits.base_received');
+        var common = [count];
+        if (!battle) { common.push(t('explain.wn8')); }
+        common.push(base);
+        function assign(node, lines) {
+            var owner = helpLocation(node).owner;
+            owner._ssBriefHelp = lines.join('\n');
+            help(node, owner._ssBriefHelp);
+        }
+        if (global) {
+            if (nodes.summary._ssHelpButton && nodes.summary.contains(nodes.summary._ssHelpButton)) {
+                assign(nodes.summary, common);
+            }
+            assign(holder.querySelector('.ss-performance'), [count, t('explain.wn8')]);
+            var finance = [count, base], reserve = t('normalize.reserve');
+            if (uniqueNotices((state.payload || {}).warnings).some(function (warning) {
+                return warning === reserve || warning === english['normalize.reserve'];
+            })) { finance.push(reserve); }
+            assign(holder.querySelector('.ss-economy'), finance);
+        } else { assign(holder, common); }
     }
     function details(parent, stats, global, battle, item) {
         stats = stats || {};
@@ -822,42 +1185,34 @@
                 var performanceTitle = append(countHeader, element('h3', 'ss-detail-title ss-summary-table-title'));
                 append(performanceTitle, element('span', 'ss-table-heading-text', t('performance.period')));
             }
-            append(header, element('div', 'ss-metric-number', t('metric.min')));
-            append(header, element('div', 'ss-metric-number', t('metric.avg')));
-            append(header, element('div', 'ss-metric-number', t('metric.max')));
-            measureRow(performance, t('xp.base'), baseXP, false, total, 'xp_base');
-            measureRow(performance, t('xp.received'), receivedXP, false, total, 'xp_received');
-            measureRow(performance, t('metric.battle_wn8'), battleWN8, true, total, 'battle_wn8');
+            ['min', 'avg', 'max'].forEach(function (field) {
+                var cell = append(header, element('div', 'ss-metric-number', global ? t('metric.' + field) : ''));
+                if (!global) { append(cell, element('span', 'ss-table-text', t('metric.' + field))); }
+            });
+            measureRow(performance, t('xp.base'), baseXP, false, total, 'xp_base', !global);
+            measureRow(performance, t('xp.received'), receivedXP, false, total, 'xp_received', !global);
+            measureRow(performance, t('metric.battle_wn8'), battleWN8, true, total, 'battle_wn8', !global);
         }
         if (!battle) { help(performance, t('explain.wn8')); }
         var economy = append(holder, element('div', 'ss-economy'));
         if (!global) { append(economy, element('h3', 'ss-detail-title', battle ? t('finance.battle') : t('finance.period'))); }
         var currencies = stats.currencies || {}, credits = currencies.credits || {};
         // The base view changes earnings, not the actual expenses incurred.
-        // Historical records keep their received earnings without an empty
-        // comparison row. A recorded zero is still a real base amount.
-        // A subtotal from newer records must never look like the whole period.
-        // Keep the row and its exact source actions; absent totals stay unknown.
-        var baseCredits = {income:credits.income_base_count === total ? credits.income_base : null,
-            costs:credits.costs, net:credits.net_base_count === total ? credits.net_base : null,
-            income_count:hasNumber(credits.income_base_count) ? credits.income_base_count : 0,
-            costs_count:credits.costs_count, net_count:hasNumber(credits.net_base_count) ? credits.net_base_count : 0};
-        var baseAvailable = hasBaseCredits(credits), currencyRows = [];
-        if (baseAvailable) {
-            currencyRows.push({name:t('finance.credits_base'), data:baseCredits,
-                metrics:{income:'credits_income_base', costs:'credits_costs', net:'credits_net_base'}});
-        }
-        var receivedMetrics = {income:'credits_income_received', net:'credits_net_received'};
-        if (!baseAvailable) { receivedMetrics.costs = 'credits_costs'; }
-        currencyRows.push({name:t('finance.credits_received'), data:credits, metrics:receivedMetrics},
-            {name:t('finance.bonds'), data:currencies.bonds || {}});
+        // Both earnings rows stay visible. Base totals remain unknown when
+        // a received report lacks the corresponding base field.
+        // Repair, ammunition and equipment are one shared settled expense.
+        var baseIncome = baseCreditAvailability(stats, 'credits_income_base');
+        var baseNet = baseCreditAvailability(stats, 'credits_net_base');
+        var baseCredits = {income:baseIncome.value, net:baseNet.value, income_count:baseIncome.count, net_count:baseNet.count};
+        var baseAvailable = baseIncome.count > 0 || baseNet.count > 0;
+        var currencyRows = [{currency:'bonds', name:t('finance.bonds'), data:currencies.bonds || {}}];
         var gold = currencies.gold || {};
         if ((hasNumber(gold.income) && gold.income !== 0) ||
                 (hasNumber(gold.costs) && gold.costs !== 0) ||
                 (hasNumber(gold.net) && gold.net !== 0)) {
-            currencyRows.push({name:t('finance.gold'), data:gold});
+            currencyRows.push({currency:'gold', name:t('finance.gold'), data:gold});
         }
-        if (!global && currencyRows.some(function (currency) {
+        if (!global && [{data:baseCredits}, {data:credits}].concat(currencyRows).some(function (currency) {
             return ['income', 'costs', 'net'].some(function (field) {
                 return hasNumber(currency.data[field]) && Math.abs(currency.data[field]) >= 10000000;
             });
@@ -867,13 +1222,15 @@
             (global ? ' ss-summary-table-heading' : ''), global ? '' : t('finance.currency')));
         if (global) {
             var financeTitle = append(currencyHeader, element('h3', 'ss-detail-title ss-summary-table-title'));
-            append(financeTitle, element('span', 'ss-table-heading-text', t('finance.period')));
+            renderSummaryFinanceControl(financeTitle);
+            economy.setAttribute('data-ss-finance-statistic', summaryFinanceStatistic());
         }
         append(moneyHeader, element('div', 'ss-money-value', t('finance.income')));
-        append(moneyHeader, element('div', 'ss-money-value', t('finance.costs')));
+        append(moneyHeader, element('div', 'ss-money-value ss-money-cost-heading', t('finance.costs')));
         append(moneyHeader, element('div', 'ss-money-value', t('finance.net')));
+        creditPair(economy, baseCredits, credits, total, item, global, battle);
         currencyRows.forEach(function (currency) {
-            moneyRow(economy, currency.name, currency.data, total, currency.metrics, item, global, battle);
+            moneyRow(economy, currency.name, currency.data, total, currency.metrics, item, global, battle, currency.currency);
         });
         help(economy, t('explain.costs'));
         help(economy, t('help.credits.base_received'));
@@ -884,6 +1241,11 @@
         uniqueNotices((state.payload || {}).warnings).forEach(function (warning) {
             if (warning === t('normalize.reserve') || warning === english['normalize.reserve']) { help(economy, warning); }
         });
+        compactStatsHelp(holder, stats, global, battle);
+        if (global) {
+            var financeInfo = economy.querySelector('.ss-info-button');
+            if (financeInfo) { financeInfo.setAttribute('aria-label', t('help.info') + ': ' + t('finance.period')); }
+        }
     }
     function layoutSummary() {
         var scale = state.nativeScale || 1, payload = state.payload || {}, viewport = payload.viewport || {};
@@ -894,8 +1256,10 @@
         var width = Math.max(0, Math.min(preferred, (available - (state.bound ? 20 : 0)) / scale) - 34);
         nodes.summary.className = 'ss-summary' + (width < 1110 ? ' ss-summary-wrap' : '') +
             (width < 650 ? ' ss-summary-stacked' : '') + (width < 350 ? ' ss-narrow-summary' : '');
+        layoutCreditPairs(nodes.summary);
     }
     function renderSummary(stats, scope) {
+        if (state.openSelect && state.openSelect === state.summaryFinanceControl) { closeSelect(false); }
         clear(nodes.summary);
         clearHelp(nodes.summary);
         var layout = append(nodes.summary, element('div', 'ss-summary-layout ss-details'));
@@ -955,10 +1319,11 @@
             var expected = (key === 'AT_SPG' ? 'AT-SPG' : key) + (elite === true ? '_elite' : '');
             return src.slice(src.lastIndexOf('/') + 1).replace(/\.(png|dds)$/, '') === expected ? src : null;
         }
-        if (kind === 'vehicle_role' && typeof key === 'string' && /^role_[A-Za-z0-9_]{1,64}$/.test(key) && key !== 'role_SPG' &&
-                src === 'img://gui/maps/icons/roleExp/roles/24x24/' + key + '.png') { return src; }
-        if (kind === 'vehicle_role' && typeof key === 'string' && /^role_[A-Za-z0-9_]{1,64}$/.test(key) && key !== 'role_SPG' &&
-                src === 'img://gui/maps/icons/roleExp/roles/24x24/' + key + '.dds') { return src; }
+        if (kind === 'vehicle_role' && typeof key === 'string' && /^role_[A-Za-z0-9_]{1,64}$/.test(key)) {
+            var folder = key === 'role_SPG' ? '22x22/' : '24x24/';
+            var base = 'img://gui/maps/icons/roleExp/roles/' + folder + key;
+            if (src === base + '.png' || src === base + '.dds') { return src; }
+        }
         return null;
     }
     function appendVehicleMetadata(parent, item, withTier) {
@@ -1015,9 +1380,9 @@
         var label = { win:t('outcome.win'), loss:t('outcome.loss'), draw:t('outcome.draw') }[outcome] || t('outcome.unknown');
         return label.toUpperCase();
     }
-    function appendOutcome(parent, item) {
+    function appendOutcome(parent, item, className) {
         var outcome = {win:'win', loss:'loss', draw:'draw'}[item.outcome] || 'unknown';
-        var badge = append(parent, element('span', 'ss-battle-outcome ss-outcome-' + outcome));
+        var badge = append(parent, element('span', (className || 'ss-battle-outcome') + ' ss-outcome-' + outcome));
         var visual = item.outcome_visual, src = visual && visual.src;
         var name = {win:'Victory', loss:'Defeat', draw:'Draw'}[outcome];
         var base = name && 'img://gui/maps/icons/library/BgBattleResultIcon' + name + '-1';
@@ -1178,11 +1543,13 @@
         var stats = item.stats || {};
         if (options.metric === 'battles') { return hasNumber(stats.observed_battles) ? stats.observed_battles : stats.battles; }
         if (options.metric === 'win_rate') { return stats.win_rate; }
+        if (options.statistic === 'sum') {
+            var base = baseCreditAvailability(stats, options.metric);
+            if (base) { return base.value; }
+        }
         var data = metricSeries(stats, options.metric);
         if (!hasNumber(data.count) || data.count <= 0) { return null; }
-        if (options.statistic === 'sum' && (options.metric === 'credits_income_base' || options.metric === 'credits_net_base') &&
-                data.count !== observedTotal(stats)) { return null; }
-        return options.statistic === 'sum' && data.count === 0 ? null : data[options.statistic];
+        return data[options.statistic];
     }
     function ordered(items, options) {
         var copy = items.slice(0);
@@ -1224,10 +1591,96 @@
         state.openSelect = null;
         if (restoreFocus) { focusControl(control.trigger); }
     }
+    function positionSelect() {
+        var control = state.openSelect;
+        if (!control || state.destroyed) { return; }
+        var holder = control.holder, menu = control.menu, scale = state.nativeScale || 1;
+        var inScroll = nodes.scroll.contains(holder), bounds = (inScroll ? nodes.scroll : root).getBoundingClientRect();
+        var anchor = control.trigger.getBoundingClientRect(), origin = holder.getBoundingClientRect();
+        var left = bounds.left + 4 * scale, right = bounds.right - (inScroll ? 20 : 4) * scale;
+        var top = bounds.top + 4 * scale, bottom = bounds.bottom - 4 * scale;
+        var filter = nodes['filter-panel'];
+        if (inScroll && !filter.contains(holder)) {
+            var separator = filter.getBoundingClientRect();
+            if (filter.classList.contains('is-pinned')) { top = Math.max(top, separator.bottom + 4 * scale); }
+            else if (separator.top > anchor.bottom) { bottom = Math.min(bottom, separator.top - 4 * scale); }
+        }
+        if (anchor.height > 0 && (anchor.bottom <= top || anchor.top >= bottom)) { closeSelect(false); return; }
+        if (!(right > left && bottom > top)) { return; }
+        var maxWidth = Math.min(260 * scale, right - left);
+        var maxHeight = control.timeline ? Math.min(200 * scale, bottom - top) : bottom - top;
+        menu.style.minWidth = Math.min(origin.width, maxWidth) + 'px';
+        menu.style.maxWidth = maxWidth + 'px';
+        menu.style.maxHeight = maxHeight + 'px';
+        menu.style.right = 'auto';
+        var rect = menu.getBoundingClientRect(), width = rect.width, height = rect.height;
+        if (!(width > 0 && height > 0)) { return; }
+        var x = control.alignRight ? origin.right - width : origin.left;
+        var above = anchor.top - top, below = bottom - anchor.bottom;
+        var y = height > below && (height <= above || above > below) ? anchor.top - height : anchor.bottom;
+        // An overlapping list is preferable to clipped choices when neither side
+        // fits. The original holder keeps ownership and applies the same scroll
+        // and pinned-filter translation to the trigger and menu.
+        menu.style.left = (Math.max(left, Math.min(x, right - width)) - origin.left) + 'px';
+        menu.style.top = (Math.max(top, Math.min(y, bottom - height)) - origin.top) + 'px';
+    }
+    function focusSelectOption(control, option) {
+        focusControl(option);
+        var menu = control.menu, bounds = menu.getBoundingClientRect(), box = option.getBoundingClientRect();
+        var viewportTop = bounds.top + (menu.clientTop || 0), viewportBottom = viewportTop + (menu.clientHeight || bounds.height);
+        if (box.top < viewportTop) { menu.scrollTop -= viewportTop - box.top; }
+        else if (box.bottom > viewportBottom) { menu.scrollTop += box.bottom - viewportBottom; }
+    }
+    function wheelSelect(control, event) {
+        if (state.openSelect !== control) { return; }
+        event.stopPropagation();
+        if (event.cancelable === false) { return; }
+        event.preventDefault();
+        var vertical = event.deltaY, horizontal = event.deltaX || 0, scale = state.nativeScale || 1;
+        if (!hasNumber(vertical) || event.shiftKey || Math.abs(vertical) <= Math.abs(horizontal)) { return; }
+        var menu = control.menu, movement = vertical;
+        if (event.deltaMode === 2) { movement = (state.bound ? -1 : 1) * vertical * menu.clientHeight; }
+        else if (state.bound) { movement = (vertical < 0 ? 36 : -36) * scale; }
+        else if (event.deltaMode === 1) { movement *= 18 * scale; }
+        menu.scrollTop = Math.max(0, Math.min(menu.scrollHeight - menu.clientHeight, menu.scrollTop + movement));
+    }
     function orderingUnavailable(scope, payload) {
         payload = payload || state.payload;
         return !scope || !!scope.loading || !!scope.load_error ||
             (state.scope !== 'instance' && (!!payload.loading || !!payload.load_error));
+    }
+    function clearOrderIntent() {
+        var intent = state.orderIntent;
+        state.orderIntent = null;
+        if (intent) { cancelUITimer(intent.timer); }
+    }
+    function orderRequestId() {
+        if (!state.orderClient) {
+            state.orderClient = 'sort-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-';
+        }
+        return state.orderClient + (++state.orderSequence);
+    }
+    function orderReplySequence(meta) {
+        var id = meta && meta.order_request_id;
+        return typeof id === 'string' && id.indexOf(state.orderClient) === 0 ?
+            Number(id.slice(state.orderClient.length)) : null;
+    }
+    function hasOlderOrderReply(snapshot) {
+        if (!state.payload || state.payload.account_key !== snapshot.account_key) { return false; }
+        var displayed = state.payload.scopes;
+        return Object.keys(displayed).some(function (name) {
+            var prior = displayed[name], next = snapshot.scopes[name];
+            if (prior && next && earlierDataRevision(next.order_epoch, prior.order_epoch)) { return true; }
+            // A new projection owner can legitimately have no known requests.
+            if (!state.orderClient || !prior || !next || !prior.order_epoch || prior.order_epoch !== next.order_epoch ||
+                    prior.period_id !== next.period_id || !prior.pagination || !next.pagination ||
+                    next.loading || next.load_error) { return false; }
+            return Object.keys(prior.pagination).some(function (group) {
+                if (!next.pagination[group]) { return false; }
+                var latest = orderReplySequence(prior.pagination[group]), received = orderReplySequence(next.pagination[group]);
+                return latest !== null && (received === null || received < latest);
+            });
+        });
     }
     function changeOrder(field, value) {
         if (state.destroyed || !state.payload || !state.payload.scopes) { return; }
@@ -1245,16 +1698,29 @@
         for (key in defaultOrder) { options[key] = current[key]; }
         options[field] = value;
         if (options.statistic === 'sum' && options.metric !== 'off' && !summableMetric(options.metric)) { options.statistic = 'avg'; }
-        if (options.metric !== 'off') { rememberedMetric(scope, options.metric); }
         state.loadedCount = 40;
         if (state.nativeSession && scope.pagination) {
-            retireFeed(); state.feedForceStart = 0;
-            state.orderIntent = {context:viewContext(), group:state.group, options:options};
+            var deferred = state.orderIntent && state.orderIntent.deferred;
+            clearOrderIntent();
+            state.actionError = null;
+            var intent = {context:viewContext(), group:state.group, options:options, id:orderRequestId(),
+                epoch:scope.order_epoch, timer:null, deferred:deferred};
+            state.orderIntent = intent;
+            intent.timer = window.setTimeout(function () {
+                if (state.orderIntent !== intent) { return; }
+                clearOrderIntent();
+                if (!sameContext(intent.context) || state.group !== intent.group) { return; }
+                if (intent.deferred) { update(intent.deferred); }
+                renderSelects(currentScope());
+                setActionError(t('error.action'));
+            }, 10000);
             renderSelects(scope);
             options.scope = scopeName(); options.group = state.group;
-            options.period_id = scope.period_id; options.account_key = state.payload.account_key;
-            if (!invoke('sort',options)) { state.orderIntent = null; renderSelects(scope); }
+            options.period_id = scope.period_id; options.account_key = state.payload.account_key; options.request_id = intent.id;
+            if (intent.epoch) { options.order_epoch = intent.epoch; }
+            if (!invoke('sort',options) && state.orderIntent === intent) { clearOrderIntent(); renderSelects(scope); }
         } else {
+            if (options.metric !== 'off') { rememberedMetric(scope, options.metric); }
             state.orders[orderKey(scope)] = options;
             render();
         }
@@ -1282,19 +1748,28 @@
         append(trigger,element('span','ss-select-arrow')).setAttribute('aria-hidden','true');
         var menu = append(holder,element('div','ss-select-options'));
         menu.id = 'ss-options-' + field; menu.setAttribute('role','listbox'); menu.style.display = 'none';
-        var control = {holder:holder,trigger:trigger,label:label,menu:menu,options:[],owner:null};
+        var control = {holder:holder,trigger:trigger,label:label,menu:menu,options:[],owner:null,
+            alignRight:field === 'direction' || field === 'language', timeline:field.indexOf('timeline-') === 0};
+        menu.addEventListener('wheel', function (event) { wheelSelect(control, event); });
         function available(option) { return option && option.style.display !== 'none' && !option.disabled && option.getAttribute('aria-disabled') !== 'true'; }
         function visibleOptions() { return control.options.filter(available); }
         function open(position) {
             if (state.destroyed || trigger.disabled || trigger.getAttribute('aria-disabled') === 'true') { return; }
+            if (control.beforeOpen) { control.beforeOpen(); }
             closeDatePicker(false); closeSelect(false); menu.style.display = 'block'; trigger.setAttribute('aria-expanded','true');
             if (control.input) { control.input.setAttribute('aria-expanded','true'); }
             state.openSelect = control;
+            menu.scrollTop = 0;
+            positionSelect();
+            if (state.openSelect !== control) { return; }
+            if (typeof window.requestAnimationFrame === 'function') {
+                window.requestAnimationFrame(function () { if (state.openSelect === control) { positionSelect(); } });
+            }
             var visible = visibleOptions(), selectedIndex = 0, index;
             for (index = 0; index < visible.length; index += 1) {
                 if (visible[index].getAttribute('aria-selected') === 'true') { selectedIndex = index; }
             }
-            if (visible.length) { focusControl(visible[position === undefined ? selectedIndex : Math.min(position, visible.length - 1)]); }
+            if (visible.length) { focusSelectOption(control, visible[position === undefined ? selectedIndex : Math.min(position, visible.length - 1)]); }
         }
         function choose(value, owner) {
             var option = null;
@@ -1313,7 +1788,7 @@
                 if (key === 'ArrowUp' || key === 38) { target = (index + visible.length - 1) % visible.length; }
                 if (key === 'Home' || key === 36) { target = 0; }
                 if (key === 'End' || key === 35) { target = visible.length - 1; }
-                if (target !== null) { event.preventDefault(); event.stopPropagation(); focusControl(visible[target]); }
+                if (target !== null) { event.preventDefault(); event.stopPropagation(); focusSelectOption(control, visible[target]); }
                 if (key === 'Enter' || key === 13 || key === ' ' || key === 32) { event.preventDefault(); choose(option[0], owner); }
                 if (key === 'Tab' || key === 9) { closeSelect(true); }
             };
@@ -1354,18 +1829,18 @@
         });
     }
     function renderSelects(scope) {
-        var options = getOrder(scope), field, index, remembered = rememberedMetric(scope, options.metric);
+        var options = getOrder(scope), field, index;
+        var remembered = state.orderIntent && options.metric !== 'off' ? options.metric : rememberedMetric(scope, options.metric);
         var statistic = document.querySelector('.ss-sort-statistic'), off = document.getElementById('ss-sort-off');
+        var sorting = document.getElementById('ss-sorting');
         var statisticMetric = options.metric === 'off' ? remembered : options.metric;
         var applicable = state.group !== 'battles' && statisticMetric !== 'battles' && statisticMetric !== 'win_rate';
         if (statistic) {
-            // Keep its logical slot so metric changes never recenter the row.
-            // Invisible, disabled controls do not suggest a statistic for rates/counts.
-            statistic.style.display = '';
-            statistic.style.visibility = applicable ? '' : 'hidden';
+            statistic.style.display = applicable ? '' : 'none';
             statistic.setAttribute('aria-hidden', String(!applicable));
             if (!applicable && state.openSelect === selects.statistic) { closeSelect(false); }
         }
+        if (sorting) { sorting.classList[applicable ? 'remove' : 'add']('ss-sort-without-statistic'); }
         if (off) {
             off.style.display = state.wideFilters ? 'flex' : 'none';
             off.disabled = orderingUnavailable(scope); off.setAttribute('aria-disabled', String(off.disabled));
@@ -1382,12 +1857,13 @@
             var control = selects[field], labelKey = field === 'chronology' ? 'sort.chronology' : 'sort.' + field;
             var disabled = orderingUnavailable(scope) ||
                 (field === 'chronology' && options.metric !== 'off') ||
-                (field === 'statistic' && (state.group === 'battles' || options.metric === 'battles' || options.metric === 'win_rate')) ||
+                (field === 'statistic' && !applicable) ||
                 (field === 'metric' && state.wideFilters && options.metric === 'off') ||
                 (options.metric === 'off' && (field === 'statistic' || field === 'direction'));
             if (control.setOwner) { control.setOwner({context:viewContext(), group:state.group}); }
             // Saved chronology is available again when metric sorting is off.
             control.trigger.disabled = disabled;
+            if (disabled && state.openSelect === control) { closeSelect(false); }
             control.trigger.setAttribute('aria-disabled', String(disabled));
             control.trigger.classList[disabled ? 'add' : 'remove']('ss-select-disabled');
             control.trigger.classList[field === 'metric' && options.metric === 'off' && !state.wideFilters ? 'add' : 'remove']('ss-sort-off-choice');
@@ -1455,7 +1931,7 @@
         var payload = state.payload, failed = !!state.actionError || !!(scope && scope.load_error) ||
             (state.scope !== 'instance' && !!(payload && payload.load_error));
         var busy = !!payload && !state.destroyed && !failed &&
-            (orderingUnavailable(scope) || !!state.orderIntent || !!(state.feed && state.feed.pending));
+            (orderingUnavailable(scope) || !!state.orderIntent || !!state.pendingBattle || !!(state.feed && state.feed.pending));
         // Keep one synchronous owner: errors, acknowledgements and teardown
         // clear the scrim without retaining another timer or layout callback.
         slot.style.visibility = busy ? 'visible' : 'hidden';
@@ -1481,9 +1957,13 @@
     }
     function applyFilterLayout(controls, width, wide) {
         var compact = width < 340, changed = state.wideFilters !== wide;
+        // Keep the sorting row stable even when Statistic is inapplicable.
+        // A full wrapped control set needs 150 + 340 + 294 rem plus margins.
+        var inline = !wide && width >= 808;
         if (controls.classList.contains('ss-filters-wide') !== wide) { controls.classList[wide ? 'add' : 'remove']('ss-filters-wide'); }
         if (controls.classList.contains('ss-filters-wrapped') === wide) { controls.classList[wide ? 'remove' : 'add']('ss-filters-wrapped'); }
         if (controls.classList.contains('ss-filters-compact') !== compact) { controls.classList[compact ? 'add' : 'remove']('ss-filters-compact'); }
+        if (controls.classList.contains('ss-filters-inline') !== inline) { controls.classList[inline ? 'add' : 'remove']('ss-filters-inline'); }
         var mode = wide ? 'wide' : 'wrapped';
         if (controls.getAttribute('data-filter-layout') !== mode) { controls.setAttribute('data-filter-layout', mode); }
         if (controls.getAttribute('data-filter-width') !== String(width)) { controls.setAttribute('data-filter-width', String(width)); }
@@ -1497,11 +1977,10 @@
         if (state.destroyed || !controls || !state.payload || !currentScope()) { return; }
         var width = filterLayoutWidth();
         if (!width) { return; }
-        // One invariant row budget, including Statistic even when hidden:
-        // metadata150 + pagination340 + sorting357 + gaps16 + activity28 +
-        // slack12 = 903rem. Neither the current metric nor a trial CSS layout
-        // can change the breakpoint. CSS reserves the same metadata slot.
-        var wide = width >= 903;
+        // Fit the largest control set: 150 meta + 340 pager + 357 sort +
+        // 16 gaps + 12 spare. A metric change can compact the row without
+        // moving controls between rows. The loading overlay has its own layer.
+        var wideWidth = 875, wide = width >= wideWidth;
         if (state.filterLayoutWidth !== width) {
             state.filterLayoutWidth = width;
             state.filterLayoutDue = Date.now() + 120;
@@ -1523,7 +2002,7 @@
             if (current !== state.filterLayoutWidth) {
                 state.filterLayoutWidth = current; state.filterLayoutDue = Date.now() + 120; state.filterLayoutFrames = 0;
             }
-            if (current < 903 || state.resize) { state.filterLayoutQueued = false; layoutFilterControls(); return; }
+            if (current < wideWidth || state.resize) { state.filterLayoutQueued = false; layoutFilterControls(); return; }
             state.filterLayoutFrames += 1;
             if (Date.now() >= state.filterLayoutDue || state.filterLayoutFrames >= 8 ||
                     typeof window.requestAnimationFrame !== 'function') {
@@ -1693,7 +2172,7 @@
         if (value !== '__custom__') { delete state.customDates[field]; }
         cancelBattleNavigation();
         state.loadedCount = 40;
-        retireFeed(); state.orderIntent = null; state.feedForceStart = 0;
+        retireFeed(); clearOrderIntent(); state.feedForceStart = 0;
         return invoke('timeline_range', args);
     }
     function timelineDateBound(timeline, field) {
@@ -1703,6 +2182,13 @@
         var points = timeline.time_points || [];
         for (var index = 0; index < points.length; index += 1) { if (points[index][0] === point) { return points[index][1]; } }
         return null;
+    }
+    function updateTimelinePointChoices(timeline, from, points, options) {
+        var limit = timelineDateBound(timeline, from ? 'to' : 'from'), now = Date.now() / 1000;
+        points.forEach(function (point, index) {
+            var usable = point[1] <= now && (!hasNumber(limit) || (from ? point[1] < limit : point[1] > limit));
+            options[index + 1].style.display = usable ? '' : 'none';
+        });
     }
     function customDateBounds(timeline, field) {
         var minimum = customDateParts(2010, 1, 1, 0, 0), maximum = Math.floor(Date.now() / 60000) * 60;
@@ -2003,10 +2489,25 @@
             };
             updateHand();
         }
-        function dragClock(event) { if (live() && picker.dragging) { event.preventDefault(); clockPoint(event); } }
-        function releaseClock() { if (picker.dragging) { picker.dragging = false; if (live() && picker.clock === 'hours') { picker.clock = 'minutes'; draw(); focusClock(); } } }
-        document.addEventListener('mousemove', dragClock, true); document.addEventListener('mouseup', releaseClock, true);
-        picker.removeDrag = function () { document.removeEventListener('mousemove', dragClock, true); document.removeEventListener('mouseup', releaseClock, true); };
+        function cancelClockDrag() { picker.dragging = false; }
+        function dragClock(event) {
+            if (!live() || !picker.dragging) { return; }
+            if (primaryButtonMissing(event)) { cancelClockDrag(); return; }
+            event.preventDefault(); clockPoint(event);
+        }
+        function releaseClock(event) {
+            if (!picker.dragging || otherButtonReleased(event)) { return; }
+            cancelClockDrag();
+            if (live() && picker.clock === 'hours') { picker.clock = 'minutes'; draw(); focusClock(); }
+        }
+        document.addEventListener('mousemove', dragClock, true);
+        document.addEventListener('mouseup', releaseClock, true);
+        window.addEventListener('blur', cancelClockDrag);
+        picker.removeDrag = function () {
+            document.removeEventListener('mousemove', dragClock, true);
+            document.removeEventListener('mouseup', releaseClock, true);
+            window.removeEventListener('blur', cancelClockDrag);
+        };
         function updateTime() {
             hour.querySelector('.ss-control-label').textContent = datePad(format.hour12 ? picker.hour % 12 || 12 : picker.hour);
             minute.querySelector('.ss-control-label').textContent = datePad(picker.minute);
@@ -2077,20 +2578,14 @@
         var signature = JSON.stringify([points, names, rangeKey, !!state.customDates.from, !!state.customDates.to, document.documentElement.getAttribute('lang'), dateLocale()]);
         if (state.timelineSignature === signature) { return; }
         state.timelineSignature = signature;
-        closeSelect(false); closeDatePicker(false);
-        var times = {};
-        points.forEach(function (point) { times[point[0]] = point[1]; });
+        if (state.openSelect && state.openSelect.timeline) { closeSelect(false); }
+        closeDatePicker(false);
         ['from', 'to'].forEach(function (field) {
             var from = field === 'from', selected = state.customDates[field] ? '__custom__' : timeline[field + '_point'] || '';
-            var other = from ? 'to' : 'from', opposite = timeline[other + '_point'];
-            var limit = state.customDates[other] ? customDateValue(state.customDates[other].value) :
-                opposite === '__custom__' ? timeline[other + '_date'] : times[opposite];
             var label = t('timeline.' + field);
             var choices = [['', t(from ? 'timeline.beginning' : 'timeline.now')]];
             points.forEach(function (point, index) {
-                if (point[1] <= Date.now() / 1000 && (!hasNumber(limit) || (from ? point[1] < limit : point[1] > limit))) {
-                    choices.push([point[0], names[point[0]] || '#' + (index + 1) + ' · ' + date(point[1], false)]);
-                }
+                choices.push([point[0], names[point[0]] || '#' + (index + 1) + ' · ' + date(point[1], false)]);
             });
             choices.push(['__custom__', t('timeline.custom')]);
             var holder = document.getElementById('ss-timeline-' + field);
@@ -2107,6 +2602,12 @@
             });
             control.trigger.setAttribute('aria-label', label);
             control.menu.setAttribute('aria-label', label);
+            // The opposite draft can change without remounting either editor.
+            // Read its live bound whenever this list is opened.
+            control.beforeOpen = function () {
+                updateTimelinePointChoices(timeline, from, points, control.options);
+            };
+            control.beforeOpen();
             choices.forEach(function (choice, index) {
                 control.options[index].title = choice[1];
                 control.options[index].querySelector('.ss-control-label').textContent = choice[1];
@@ -2251,7 +2752,7 @@
                 path.indexOf('//') !== -1 || !/\.(png|dds)$/i.test(path)) { return null; }
         return src;
     }
-    function appendVisual(parent, item) {
+    function appendVisual(parent, item, decorative) {
         var visual = item.visual;
         if (!visual || (visual.kind !== 'vehicle' && visual.kind !== 'map')) { return; }
         var src = nativeVisualSource(visual.src, visual.kind);
@@ -2259,15 +2760,18 @@
            UI accepts only these local asset families; no remote URLs or CSS escapes. */
         if (!src) { return; }
         var thumb = append(parent, element('div', 'ss-group-thumb'));
-        thumb.setAttribute('role', 'img');
-        thumb.setAttribute('aria-label', String(visual.alt || item.name || ''));
+        if (decorative) { thumb.setAttribute('aria-hidden', 'true'); }
+        else {
+            thumb.setAttribute('role', 'img');
+            thumb.setAttribute('aria-label', String(visual.alt || item.name || ''));
+        }
         /* Gameface supports background sizing, not object-fit. Decorative map
            photos fill their fixed thumbnail; tactical maps stay complete. */
         thumb.style.backgroundImage = 'url("' + src + '")';
         if (visual.kind === 'map' && /^img:\/\/gui\/maps\/icons\/map\/(small|screen)\//.test(src)) {
             thumb.style.backgroundSize = 'cover';
         }
-        if (visual.kind === 'map') {
+        if (visual.kind === 'map' && !decorative) {
             var preview = nativeVisualSource(visual.preview_src, 'map');
             thumb.setAttribute('data-ss-map-preview', preview || src);
             thumb.setAttribute('data-ss-map-preview-mode', preview && visual.preview_mode === 'minimap' ? 'minimap' : 'image');
@@ -2407,24 +2911,29 @@
             element('div', 'ss-more-reward-block ss-more-bonus-block')) : null;
         if (ids.length) {
             var missionBlock = append(detailColumns, element('div', 'ss-more-mission-block'));
+            missionBlock._ssMissionCount = ids.length;
             append(missionBlock, element('h3', 'ss-more-title', t('more.missions')));
             if (data.active_crucible && ids.indexOf(data.active_crucible) > 0) {
                 ids.splice(ids.indexOf(data.active_crucible), 1);
                 ids.unshift(data.active_crucible);
             }
             var missionTable = rewardTable(missionBlock, 'ss-more-missions');
-            ids.forEach(function (id, index) {
+            ids.forEach(function (id) {
                 var mission = missions[id], kind = mission.kind || 'other';
-                var row = append(missionTable, element('div', 'ss-more-mission' + (index % 2 ? ' ss-more-mission-even' : '')));
+                var row = append(missionTable, element('div', 'ss-more-mission'));
                 row.setAttribute('role', 'row');
-                var label = t('more.kind.' + kind);
-                if (mission.operation) { label += ' · ' + mission.operation; }
-                if (hasNumber(mission.stage)) { label += ' · ' + t('more.stage', [number(mission.stage)]); }
-                if (id === data.active_crucible) { label += ' · ' + t('more.active'); }
+                var kindKey = 'more.kind.' + kind, kindLabel = t(kindKey);
+                if (kindLabel === kindKey) { kindLabel = t('more.kind.other'); }
+                var title = typeof mission.name === 'string' ? mission.name.trim() : '';
+                if (title === id) { title = ''; }
+                var metadata = title ? [kindLabel] : [];
+                if (mission.operation) { metadata.push(mission.operation); }
+                if (hasNumber(mission.stage)) { metadata.push(t('more.stage', [number(mission.stage)])); }
+                if (id === data.active_crucible) { metadata.push(t('more.active')); }
                 var identity = append(row, element('div', 'ss-more-mission-name'));
                 identity.setAttribute('role', 'rowheader');
-                append(identity, element('strong', '', mission.name || (kind === 'crucible' ? t('more.kind.crucible') : id)));
-                append(identity, element('div', 'ss-more-caption', label));
+                append(identity, element('strong', '', title || kindLabel));
+                if (metadata.length) { append(identity, element('div', 'ss-more-caption', metadata.join(' · '))); }
                 var status = append(row, element('div', 'ss-more-mission-status',
                     t('more.mission.' + (mission.status || 'observed'))));
                 status.setAttribute('role', 'cell');
@@ -2519,13 +3028,15 @@
         if (data.suicide) { append(panel, element('p', 'ss-more-caption', t('more.suicide'))); }
         if (!panel.firstChild) { append(panel, element('p', '', t('more.empty'))); }
     }
+    var missionTwoColumnWidth = 440;
     function layoutMissionRows(missions, width) {
+        if (missions._ssMissionWidth === width) { return; }
         var body = missions.querySelector('.ss-more-body');
         if (!body) { return; }
         var cards = Array.prototype.slice.call(body.querySelectorAll('.ss-more-mission'));
         // Two readable mission cells fill compact cards without squeezing the
         // independent bonus matrix. Explicit rows avoid native grid/wrap gaps.
-        var count = cards.length > 1 && width >= 440 ? 2 : 1, gap = 8;
+        var count = cards.length > 1 && width >= missionTwoColumnWidth ? 2 : 1, gap = 8;
         if (body.getAttribute('data-mission-columns') !== String(count)) {
             clear(body);
             var row;
@@ -2546,6 +3057,7 @@
             var margin = paired && index % 2 === 0 ? gap + 'rem' : '0rem';
             if (card.style.marginRight !== margin) { card.style.marginRight = margin; }
         });
+        missions._ssMissionWidth = width;
     }
     function layoutMoreColumns(card, availableWidth) {
         var columns = card.querySelector('.ss-more-columns');
@@ -2558,7 +3070,10 @@
         var bonus = columns.querySelector('.ss-more-bonus-block');
         var missions = columns.querySelector('.ss-more-mission-block');
         var preferred = bonus ? Number(bonus.getAttribute('data-bonus-width')) || 308 : 0;
-        var bonusWidth = Math.min(width, preferred), gap = 8, minimumMissionWidth = 180;
+        var bonusWidth = Math.min(width, preferred), gap = 8;
+        // Keep a longer mission list together below the bonuses if two readable
+        // mission columns cannot fit beside them.
+        var minimumMissionWidth = missions && missions._ssMissionCount >= 4 ? missionTwoColumnWidth : 180;
         var paired = bonus && missions && width >= preferred + gap + minimumMissionWidth;
         columns.className = 'ss-more-columns ss-more-columns-' + (paired ? 'paired' : 'stacked');
         if (bonus) {
@@ -2602,12 +3117,15 @@
 
     function viewContext() {
         var scope = currentScope();
-        return {account_key:state.payload.account_key, scope:scopeName(), period_id:scope.period_id};
+        var context = {account_key:state.payload.account_key, scope:scopeName(), period_id:scope.period_id};
+        if (scope.order_epoch) { context.order_epoch = scope.order_epoch; }
+        return context;
     }
     function sameContext(context) {
         if (state.destroyed || !state.payload || !currentScope()) { return false; }
         var current = viewContext();
-        return context.account_key === current.account_key && context.scope === current.scope && context.period_id === current.period_id;
+        return context.account_key === current.account_key && context.scope === current.scope &&
+            context.period_id === current.period_id && context.order_epoch === current.order_epoch;
     }
     function sameBattleOriginOrder(left, right) {
         return !!left && !!right && canonicalMetric(left.metric) === canonicalMetric(right.metric) &&
@@ -2619,13 +3137,38 @@
         ['key', 'collectionKey', 'contextKey', 'revision', 'context', 'group', 'start', 'last', 'current', 'pages', 'total', 'size', 'version'].forEach(function (key) { copy[key] = feed[key]; });
         Object.keys(feed.cache).forEach(function (key) { cache[key] = feed.cache[key].slice(0); signatures[key] = feed.signatures[key]; });
         copy.cache = cache; copy.signatures = signatures; copy.pending = null; copy.error = null;
-        copy.navigationPage = null; copy.navigationDeadline = null; copy.topRequested = false; copy.prependAnchor = null;
+        copy.navigationPage = null; copy.navigationDeadline = null; copy.topRequested = false; copy.prependAnchor = null; copy.refreshInput = null;
         return copy;
+    }
+    function summaryOriginCell(source) {
+        if (!source || !source.summary) { return null; }
+        var found = null, metric = canonicalMetric(source.metric);
+        Array.prototype.some.call(nodes.summary.querySelectorAll('[data-ss-metric]'), function (node) {
+            if (canonicalMetric(node.getAttribute('data-ss-metric')) !== metric) { return false; }
+            if (node.classList.contains('ss-money-value')) { found = node; return true; }
+            if (node.classList.contains('ss-metric-row') && (source.statistic === 'min' || source.statistic === 'max')) {
+                found = node.children[source.statistic === 'min' ? 1 : 3]; return !!found;
+            }
+            return false;
+        });
+        return found;
+    }
+    function summaryOriginPosition(source, viewport) {
+        var cell = summaryOriginCell(source), node = cell || nodes.summary;
+        var box = node.getBoundingClientRect(), summary = nodes.summary.getBoundingClientRect();
+        if (!(box.width > 1) || !(box.height > 1) || !(summary.width > 1) || !(summary.height > 1)) { return null; }
+        // Nested native button offset-parent values can lag or use another
+        // coordinate space. Element rectangles relative to the same summary
+        // cancel its scroll translation; only the direct summary origin uses
+        // normal-flow geometry.
+        var origin = battleLayoutOffset(nodes.summary, nodes.scroll);
+        if (origin === null) { origin = nodes.scroll.scrollTop + summary.top - viewport.top; }
+        return {node:node, cell:!!cell, content:origin + box.top - summary.top};
     }
     function captureBattleOrigin(source) {
         var scope = currentScope(), order = getOrder(scope), origin = {context:viewContext(), group:state.group,
             order:{}, revision:scope.data_revision, language:state.language, loadedCount:state.loadedCount,
-            scroll:nodes.scroll.scrollTop / (state.nativeScale || 1), anchors:[], histories:[], source:null};
+            scroll:nodes.scroll.scrollTop / (state.nativeScale || 1), anchors:[], source:null};
         ['metric', 'statistic', 'direction', 'chronology'].forEach(function (key) { origin.order[key] = order[key]; });
         // A result revision can stage a new feed while the previous window is
         // still visible. Retain that window's extent, never its stale values.
@@ -2633,22 +3176,41 @@
         var meta = scope.pagination && scope.pagination[state.group];
         origin.feed = copyBattleOriginFeed(feed); origin.page = feed ? feed.current : meta ? meta.page : 0;
         var viewport = nodes.scroll.getBoundingClientRect(), edge = viewport.top + pinnedFilterHeight(), scale = state.nativeScale || 1;
+        var visiblePages = [];
         (state.groupCards || []).forEach(function (card) {
             var box = origin.anchors.length < 3 ? card.getBoundingClientRect() : null, section = card.parentNode;
             if (box && box.height > 0 && box.bottom > edge && box.top < viewport.bottom) {
-                while (section && section !== nodes.groups && !section.hasAttribute('data-page-index')) { section = section.parentNode; }
                 origin.anchors.push({id:card.getAttribute('data-group-id'), offset:(box.top - viewport.top) / scale});
+                while (section && section !== nodes.groups && !section.hasAttribute('data-page-index')) { section = section.parentNode; }
                 if (origin.anchors.length === 1 && section && section !== nodes.groups) { origin.page = Number(section.getAttribute('data-page-index')); }
             }
-            var history = card.querySelector('.ss-history-body');
-            if (history && history.scrollTop) { origin.histories.push({id:card.getAttribute('data-group-id'), scroll:history.scrollTop / scale}); }
         });
+        if (feed) {
+            (state.cardPages || []).forEach(function (page) {
+                var box = page.section.getBoundingClientRect();
+                if (box.bottom > edge && box.top < viewport.bottom) { visiblePages.push(page.index); }
+            });
+        }
         if (source && root.contains(source)) {
             var card = source;
             while (card && card !== root && !card.hasAttribute('data-group-id')) { card = card.parentNode; }
             origin.source = {summary:nodes.summary.contains(source), card:card && card !== root ? card.getAttribute('data-group-id') : null,
                 metric:source.getAttribute('data-ss-source-metric'), statistic:source.getAttribute('data-ss-extreme'),
-                battle:source.getAttribute('data-battle-id'), offset:(source.getBoundingClientRect().top - viewport.top) / scale};
+                battle:source.getAttribute('data-battle-id'), history:source.classList.contains('ss-map-battle-open')};
+            if (origin.source.summary) {
+                var cell = summaryOriginCell(origin.source);
+                origin.source.summaryOffset = (nodes.summary.getBoundingClientRect().top - viewport.top) / scale;
+                origin.source.cellOffset = cell ? (cell.getBoundingClientRect().top - viewport.top) / scale : null;
+            } else if (origin.source.card !== null) {
+                var page = (state.cardPages || []).filter(function (item) { return item.cards.indexOf(card) >= 0; })[0];
+                origin.source.cardOffset = (card.getBoundingClientRect().top - viewport.top) / scale;
+                origin.source.buttonOffset = (source.getBoundingClientRect().top - viewport.top) / scale;
+                if (feed && page) {
+                    origin.source.page = page.index;
+                    origin.source.neighbor = visiblePages.indexOf(page.index - 1) >= 0 ? -1 :
+                        visiblePages.indexOf(page.index + 1) >= 0 ? 1 : 0;
+                }
+            }
         }
         return origin;
     }
@@ -2713,6 +3275,16 @@
             order:savedOrder, revision:String(scope.data_revision || JSON.stringify(scope.summary)), until:Date.now() + 5000};
         paintReturnedSource();
     }
+    function discardBattleReturnNeighbor(returning, feed) {
+        var pending = feed && feed.pending;
+        if (!pending || pending.page !== returning.neighbor ||
+                !Object.prototype.hasOwnProperty.call(feed.cache, returning.page)) { return false; }
+        cancelUITimer(pending.timer);
+        feed.pending = null; feed.error = null;
+        feed.start = feed.last = returning.page;
+        returning.neighbor = null;
+        return true;
+    }
     function queueBattleReturn(returning) {
         if (state.battleReturn !== returning || state.battleReturnTimer !== null) { return; }
         var timer = window.setTimeout(function () {
@@ -2721,9 +3293,22 @@
             if (!sameContext(returning.origin.context) || state.group !== returning.origin.group) {
                 cancelBattleNavigation(); return;
             }
-            if (Date.now() >= returning.deadline) {
-                if (state.orderIntent && state.orderIntent.options === returning.origin.order) { state.orderIntent = null; }
-                cancelBattleNavigation(); render(); setActionError(t('page.error')); return;
+            var now = Date.now();
+            // Mounting a fresh page can use up the remaining fetch time. Give
+            // the mounted view a separate, bounded interval to settle and focus.
+            if (returning.phase === 'restore' && returning.settleDeadline === null &&
+                    !state.feedStaging && nodes.groups.getAttribute('aria-busy') !== 'true') {
+                returning.settleDeadline = now + 2000;
+            }
+            if (now >= Math.max(returning.deadline, returning.settleDeadline || 0)) {
+                if (returning.phase === 'restore' && discardBattleReturnNeighbor(returning, state.feed)) {
+                    render(); queueBattleReturn(returning); return;
+                }
+                var deferred = state.orderIntent && state.orderIntent.id === returning.sortRequest && state.orderIntent.deferred;
+                cancelBattleNavigation();
+                if (deferred) { update(deferred); }
+                else { render(); }
+                setActionError(t('page.error')); return;
             }
             if (returning.phase === 'restore') { finishBattleReturn(returning); }
             else { queueBattleReturn(returning); }
@@ -2734,9 +3319,17 @@
         returning.phase = 'page';
         returning.request = 'return-' + Date.now().toString(36) + '-' + (++state.navigationSequence);
         var origin = returning.origin, scope = currentScope(), meta = scope.pagination && scope.pagination[origin.group];
-        returning.page = Math.max(0, Math.min(origin.page, meta ? meta.pages - 1 : origin.page));
-        if (!invoke('page', {account_key:origin.context.account_key, scope:origin.context.scope, period_id:origin.context.period_id,
-                group:origin.group, page:returning.page, request_id:returning.request})) {
+        var revision = String(scope.data_revision || JSON.stringify(scope.summary));
+        if (!earlierDataRevision(revision, returning.latestRevision)) { returning.latestRevision = revision; }
+        var source = origin.source, page = source && hasNumber(source.page) ? source.page : origin.page;
+        returning.page = Math.max(0, Math.min(page, meta ? meta.pages - 1 : page));
+        var args = {account_key:origin.context.account_key, scope:origin.context.scope, period_id:origin.context.period_id,
+            group:origin.group, page:returning.page, request_id:returning.request};
+        if (origin.context.order_epoch) { args.order_epoch = origin.context.order_epoch; }
+        if (source && source.card !== null && origin.group !== 'battles') { args.anchor_id = source.card; }
+        if (args.anchor_id && source.history && source.battle) { args.history_anchor_id = source.battle; }
+        returning.locatingSource = !!args.anchor_id;
+        if (!invoke('page', args)) {
             cancelBattleNavigation(); setActionError(t('page.error'));
         }
     }
@@ -2747,17 +3340,42 @@
         if (!sameContext(origin.context) || state.group !== origin.group) { cancelBattleNavigation(); return; }
         if (orderingUnavailable(scope)) { return; }
         if (!sameBattleOriginOrder(scope.ordering && scope.ordering[origin.group] || getOrder(scope), origin.order)) { return; }
-        if (returning.phase === 'sort') { requestBattleReturnPage(returning); return; }
         var meta = scope.pagination && scope.pagination[origin.group];
-        if (returning.phase !== 'page' || !meta || meta.page !== returning.page || meta.request_id !== returning.request) { return; }
+        if (returning.phase === 'sort') {
+            if (meta && meta.order_request_id === returning.sortRequest) { requestBattleReturnPage(returning); }
+            return;
+        }
+        var revision = String(scope.data_revision || JSON.stringify(scope.summary));
+        var earlier = earlierDataRevision(revision, returning.latestRevision);
+        if (!earlier) { returning.latestRevision = revision; }
+        if (!earlier && returning.phase === 'restore' && returning.mounted && returning.revision !== revision) {
+            // A newer projection invalidates both the source rank and its
+            // surroundings while the return is still settling.
+            retireFeed(); state.feedForceStart = null;
+            returning.mounted = false; returning.neighbor = null;
+            returning.requestedOffset = returning.lastOffset = returning.focused = null;
+            returning.stable = 0; returning.settled = Date.now();
+            requestBattleReturnPage(returning); return;
+        }
+        if (returning.phase !== 'page' || !meta || meta.request_id !== returning.request ||
+                (!returning.locatingSource && meta.page !== returning.page)) { return; }
+        if (earlier) { requestBattleReturnPage(returning); return; }
+        returning.page = meta.page;
+        returning.revision = revision;
         returning.phase = 'restore';
         if (!returning.mounted) {
-            if (origin.feed && origin.feed.revision === String(scope.data_revision || JSON.stringify(scope.summary)) &&
+            if (origin.feed && origin.feed.revision === returning.revision &&
                     origin.feed.collectionKey === feedCollectionIdentity(scope) && origin.language === state.language) {
                 state.feed = copyBattleOriginFeed(origin.feed); state.renderedFeed = null;
                 state.feed.key = feedIdentity(scope); state.feed.collectionKey = feedCollectionIdentity(scope); state.feed.contextKey = feedContextIdentity();
                 state.feedForceStart = null;
-            } else { state.feedForceStart = origin.feed ? origin.feed.start : returning.page; }
+            } else {
+                state.feedForceStart = returning.page;
+                var neighbor = origin.source && origin.source.neighbor ? returning.page + origin.source.neighbor : -1;
+                if (neighbor >= 0 && neighbor < meta.pages && Date.now() < returning.deadline - 1000) {
+                    returning.neighbor = neighbor;
+                }
+            }
             returning.mounted = true;
         }
         queueBattleReturn(returning);
@@ -2766,57 +3384,87 @@
         var origin = target && target.origin;
         if (!origin || state.highlightedBattle !== target || !sameContext(origin.context)) { return; }
         cancelBattleNavigation(); clearBattleTarget(); retireFeed();
-        state.group = origin.group; state.loadedCount = origin.loadedCount; state.orderIntent = null;
-        var returning = {origin:origin, phase:'restore', deadline:Date.now() + 10000, stable:0, settled:Date.now(), lastOffset:null, requestedOffset:null, focused:null};
+        state.group = origin.group; state.loadedCount = origin.loadedCount; clearOrderIntent();
+        var returning = {origin:origin, phase:'restore', deadline:Date.now() + 10000, settleDeadline:null,
+            stable:0, settled:Date.now(), lastOffset:null, requestedOffset:null, focused:null};
         state.battleReturn = returning;
         var scope = currentScope(), actual = scope.ordering && scope.ordering[origin.group] || getOrder(scope);
         if (state.nativeSession && scope.pagination) {
             if (!sameBattleOriginOrder(actual, origin.order)) {
                 returning.phase = 'sort';
-                state.orderIntent = {context:origin.context, group:origin.group, options:origin.order};
-                var args = {account_key:origin.context.account_key, scope:origin.context.scope, period_id:origin.context.period_id, group:origin.group};
+                returning.sortRequest = orderRequestId();
+                state.orderIntent = {context:origin.context, group:origin.group, options:origin.order,
+                    id:returning.sortRequest, epoch:scope.order_epoch};
+                var args = {account_key:origin.context.account_key, scope:origin.context.scope, period_id:origin.context.period_id,
+                    group:origin.group, request_id:returning.sortRequest};
+                if (scope.order_epoch) { args.order_epoch = scope.order_epoch; }
                 ['metric', 'statistic', 'direction', 'chronology'].forEach(function (key) { args[key] = origin.order[key]; });
-                if (!invoke('sort', args)) { cancelBattleNavigation(); state.orderIntent = null; setActionError(t('page.error')); }
+                if (!invoke('sort', args)) { cancelBattleNavigation(); setActionError(t('page.error')); }
             } else { requestBattleReturnPage(returning); }
         } else { state.orders[orderKey(scope)] = origin.order; }
         render(); queueBattleReturn(returning);
     }
     function finishBattleReturn(returning) {
         if (state.battleReturn !== returning || !sameContext(returning.origin.context) || state.group !== returning.origin.group) { return; }
-        if (state.cardFlowQueued || state.groupMinHeight || state.feedStaging || nodes.groups.getAttribute('aria-busy') === 'true' || battleScrollPending(returning)) {
+        if (state.cardFlowQueued || state.groupMinHeight || state.feedStaging || nodes.groups.getAttribute('aria-busy') === 'true') {
             queueBattleReturn(returning); return;
         }
-        var origin = returning.origin, scope = currentScope(), meta = scope.pagination && scope.pagination[origin.group];
-        if (state.nativeSession && meta && meta.page !== returning.page) { requestBattleReturnPage(returning); queueBattleReturn(returning); return; }
-        var scale = state.nativeScale || 1, scroll = nodes.scroll, viewport = scroll.getBoundingClientRect(), offset = origin.scroll * scale, anchor = null;
+        var origin = returning.origin;
+        var scale = state.nativeScale || 1, scroll = nodes.scroll, maximum = scrollbarMetrics().maximum;
+        if (battleScrollPending(returning, true)) {
+            queueBattleReturn(returning); return;
+        }
+        var viewport = scroll.getBoundingClientRect(), offset = origin.scroll * scale, anchor = null;
         origin.anchors.some(function (saved) {
             return (state.groupCards || []).some(function (card) {
                 if (card.getAttribute('data-group-id') !== saved.id) { return false; }
                 anchor = {card:card, saved:saved}; return true;
             });
         });
-        origin.histories.forEach(function (saved) { (state.groupCards || []).some(function (card) {
-            var history = card.getAttribute('data-group-id') === saved.id && card.querySelector('.ss-history-body');
-            if (history) { history.scrollTop = saved.scroll * scale; return true; } return false;
-        }); });
         var focus = findBattleOriginFocus(origin);
         if (returning.focused !== focus) { focusControl(focus); returning.focused = focus; }
-        if (origin.source && origin.source.summary && nodes.summary.contains(focus) && focus.getAttribute('data-battle-id') === origin.source.battle) {
-            var sourceLayout = battleLayoutOffset(focus, scroll), sourceBox = focus.getBoundingClientRect();
-            offset = (sourceLayout === null ? scroll.scrollTop + sourceBox.top - viewport.top : sourceLayout) - origin.source.offset * scale;
-        } else if (anchor) {
+        var sourcePosition = null, sourceOffset = null;
+        if (origin.source && origin.source.summary) {
+            sourcePosition = summaryOriginPosition(origin.source, viewport);
+            if (!sourcePosition) { queueBattleReturn(returning); return; }
+            var saved = sourcePosition.cell && hasNumber(origin.source.cellOffset) ? origin.source.cellOffset : origin.source.summaryOffset;
+            sourceOffset = hasNumber(saved) ? saved * scale : 0;
+        } else if (origin.source && origin.source.card !== null) {
+            var card = (state.groupCards || []).filter(function (item) {
+                return item.getAttribute('data-group-id') === origin.source.card;
+            })[0];
+            if (card) {
+                var exact = returnedSourceMatches(origin, focus), sourceNode = exact ? focus : card;
+                var cardBox = card.getBoundingClientRect(), sourceBox = exact ? sourceNode.getBoundingClientRect() : cardBox;
+                if (!(sourceBox.width > 1) || !(sourceBox.height > 1)) { queueBattleReturn(returning); return; }
+                var position = battleLayoutOffset(card, scroll);
+                if (position === null) { position = scroll.scrollTop + cardBox.top - viewport.top; }
+                sourcePosition = {node:sourceNode, content:position + sourceBox.top - cardBox.top};
+                sourceOffset = (exact ? origin.source.buttonOffset : origin.source.cardOffset) * scale;
+            }
+        }
+        if (sourcePosition) { offset = sourcePosition.content - sourceOffset; }
+        else if (anchor) {
             var layout = battleLayoutOffset(anchor.card, scroll), box = anchor.card.getBoundingClientRect();
             if (!(box.width > 1) || !(box.height > 1)) { queueBattleReturn(returning); return; }
             offset = (layout === null ? scroll.scrollTop + box.top - viewport.top : layout) - anchor.saved.offset * scale;
         }
-        offset = Math.max(0, Math.min(scrollbarMetrics().maximum, offset));
+        var unclampedOffset = offset;
+        offset = Math.max(0, Math.min(maximum, offset));
         if (returning.lastOffset === null || Math.abs(returning.lastOffset - offset) > scale) {
             returning.stable = 0; returning.settled = Date.now(); returning.lastOffset = offset;
         }
         returning.requestedOffset = offset; state.scrollTarget = offset; scroll.scrollTop = offset;
-        if (!battleScrollPending(returning) && Math.abs(scroll.scrollTop - offset) <= scale) { returning.stable += 1; }
+        var sourceAligned = true;
+        if (sourcePosition) {
+            var alignedSource = sourcePosition.node.getBoundingClientRect();
+            sourceAligned = alignedSource.width > 1 && alignedSource.height > 1 &&
+                Math.abs(alignedSource.top - viewport.top - sourceOffset - unclampedOffset + offset) <= scale;
+        }
+        if (!battleScrollPending(returning) && Math.abs(scroll.scrollTop - offset) <= scale && sourceAligned) { returning.stable += 1; }
         else { returning.stable = 0; returning.settled = Date.now(); }
         if (returning.stable >= 3 && Date.now() - returning.settled >= 300) {
+            suspendResizePrefetch();
             state.battleReturn = null; state.battleReturnTimer = null;
             markReturnedSource(origin, focus); syncScrollbar(); return;
         }
@@ -2826,6 +3474,7 @@
         state.targetSequence += 1;
         var timer = state.targetTimer; state.targetTimer = null;
         state.highlightedBattle = null;
+        state.targetResizePress = false; state.targetTab = null;
         cancelUITimer(timer);
         (state.groupCards || []).forEach(function (card) {
             var outline = card.querySelector('.ss-battle-target-outline');
@@ -2867,24 +3516,60 @@
         card.classList[pulsing ? 'remove' : 'add']('ss-target-muted');
         card.setAttribute('tabindex', '-1');
     }
-    function targetClick(event) {
-        if (!state.highlightedBattle) { return; }
+    function renderedBattleTarget(id) {
         var target = null;
         (state.groupCards || []).some(function (card) {
-            if (card.getAttribute('data-group-id') === state.highlightedBattle.id) { target = card; return true; }
+            if (card.getAttribute('data-group-id') === id) { target = card; return true; }
             return false;
         });
+        return target;
+    }
+    function isResizeControl(node) {
+        while (node && node !== root) {
+            if (node.classList && (node.classList.contains('ss-resize-grip') || node.classList.contains('ss-window-toggle'))) { return true; }
+            node = node.parentNode;
+        }
+        return false;
+    }
+    function targetPointerDown(event) {
+        if (event.button === 0) { state.targetResizePress = isResizeControl(event.target); }
+    }
+    function targetClick(event) {
+        // Some native surfaces retarget the release click to the panel root.
+        var resizeClick = state.targetResizePress &&
+            (state.resize || event.target === root || event.target === document.body || event.target === document.documentElement);
+        state.targetResizePress = false;
+        if (!state.highlightedBattle || resizeClick || isResizeControl(event.target)) { return; }
+        var target = renderedBattleTarget(state.highlightedBattle.id);
         if (!target || !target.contains(event.target)) { clearBattleTarget(); }
     }
-    // Selection belongs to the navigation result, not DOM/native focus.
-    // Gameface can publish null/body/root focus, another control's focus or
-    // window blur while mounting/reparenting the battle. Only an explicit
-    // outside click or a changed result context dismisses its visible frame.
+    function targetTab(event) {
+        if (!state.highlightedBattle || (event.key !== 'Tab' && event.keyCode !== 9)) { return; }
+        // Native layout also changes DOM focus. Only follow a focus event from
+        // the current Tab press, and let the game settle focus after resizing.
+        var press = {}; state.targetTab = press;
+        window.setTimeout(function () { if (state.targetTab === press) { state.targetTab = null; } }, 0);
+    }
+    function targetFocusIn(event) {
+        if (!state.highlightedBattle || !state.targetTab || state.resize || state.targetFocusTransfer) { return; }
+        state.targetTab = null;
+        var target = renderedBattleTarget(state.highlightedBattle.id);
+        if (target && !target.contains(event.target) && !isResizeControl(event.target)) { clearBattleTarget(); }
+    }
+    document.addEventListener('pointerdown', targetPointerDown, true);
+    document.addEventListener('mousedown', targetPointerDown, true);
     document.addEventListener('click', targetClick, true);
+    document.addEventListener('keydown', targetTab, true);
+    document.addEventListener('focusin', targetFocusIn);
     function cancelBattleNavigation() {
+        var pending = state.pendingBattle;
         state.pendingBattle = null; state.battleJump = null;
+        if (pending) {
+            cancelUITimer(pending.timer);
+            if (!state.destroyed) { renderFilterActivity(currentScope()); }
+        }
         var timer = state.battleJumpTimer; state.battleJumpTimer = null; cancelUITimer(timer);
-        if (state.battleReturn && state.orderIntent && state.orderIntent.options === state.battleReturn.origin.order) { state.orderIntent = null; }
+        if (state.battleReturn && state.orderIntent && state.orderIntent.options === state.battleReturn.origin.order) { clearOrderIntent(); }
         state.battleReturn = null;
         var returnTimer = state.battleReturnTimer; state.battleReturnTimer = null; cancelUITimer(returnTimer);
     }
@@ -2895,11 +3580,21 @@
     }
     function selectMapBattle(id, context, source) {
         if (!sameContext(context)) { return; }
+        cancelBattleNavigation(); cancelPageJump();
+        state.actionError = null; state.scrollbarWork = null;
         clearReturnedSource();
         var request = 'battle-' + Date.now().toString(36) + '-' + (++state.navigationSequence);
-        state.pendingBattle = {id:String(id), request_id:request, context:context, origin:captureBattleOrigin(source)};
-        if (!invoke('battle_select', {account_key:context.account_key, scope:context.scope,
-                period_id:context.period_id, id:id, request_id:request})) { state.pendingBattle = null; }
+        var pending = {id:String(id), request_id:request, context:context, origin:captureBattleOrigin(source), timer:null};
+        state.pendingBattle = pending;
+        pending.timer = window.setTimeout(function () {
+            if (state.destroyed || state.pendingBattle !== pending) { return; }
+            cancelBattleNavigation(); setActionError(t('page.error'));
+        }, 10000);
+        renderFilterActivity(currentScope());
+        var args = {account_key:context.account_key, scope:context.scope, period_id:context.period_id, id:id, request_id:request};
+        if (context.order_epoch) { args.order_epoch = context.order_epoch; }
+        if (!invoke('battle_select', args) &&
+                state.pendingBattle === pending) { cancelBattleNavigation(); }
     }
     function consumeBattleFocus(scope) {
         var pending = state.pendingBattle, focus = scope.battle_focus;
@@ -2916,7 +3611,8 @@
         // Own the selection as soon as its native reply is accepted. Cards
         // paint it during construction, before any layout/focus retry can
         // stall or expire; only scrolling depends on measurable geometry.
-        state.highlightedBattle = {id:pending.id, context:pending.context, origin:pending.origin, until:Date.now() + 5000};
+        state.highlightedBattle = {id:pending.id, request_id:pending.request_id, context:pending.context, origin:pending.origin,
+            followViewport:true, until:Date.now() + 5000};
         var sequence = ++state.targetSequence;
         state.targetTimer = window.setTimeout(function () {
             if (state.destroyed || sequence !== state.targetSequence || !state.highlightedBattle) { return; }
@@ -2924,8 +3620,36 @@
             (state.groupCards || []).forEach(paintBattleTarget);
         }, 5000);
         cancelPageJump();
-        state.battleJump = {id:pending.id, context:pending.context, attempts:0, deadline:Date.now() + 10000,
+        startBattleJump(state.highlightedBattle, false);
+    }
+    function startBattleJump(target, revealOnly) {
+        cancelUITimer(state.battleJumpTimer); state.battleJumpTimer = null;
+        state.battleJump = {id:target.id, context:target.context, revealOnly:revealOnly, attempts:0, deadline:Date.now() + 10000,
             lastOffset:null, settledSince:null, stable:0, target:null, focused:null, requestedOffset:null};
+    }
+    function retainBattleTargetAfterResize() {
+        var target = state.highlightedBattle;
+        if (state.destroyed || !target || state.group !== 'battles' || !sameContext(target.context)) { return; }
+        // Resize reveals the selection once. It cannot revive ownership
+        // released by an intentional wheel or scrollbar movement.
+        var jump = state.battleJump;
+        startBattleJump(target, !jump || jump.revealOnly);
+    }
+    function battleOwnsViewport() {
+        return state.group === 'battles' && state.highlightedBattle && state.highlightedBattle.followViewport;
+    }
+    function keepSelectedBattleVisible() {
+        if (!battleOwnsViewport() || state.battleJump || state.resize || state.feedStaging) { return; }
+        var card = renderedBattleTarget(state.highlightedBattle.id);
+        var marker = card && card.querySelector('.ss-battle-selection-banner');
+        if (!marker) { return; }
+        var viewport = nodes.scroll.getBoundingClientRect(), box = marker.getBoundingClientRect(), scale = state.nativeScale || 1;
+        var visibleTop = viewport.top + pinnedFilterHeight(), top = nodes.scroll.scrollTop;
+        if (!(box.height > 1) || visibleTop + box.height >= viewport.bottom) { return; }
+        if ((box.top < visibleTop - scale && top > scale) ||
+                (box.bottom > viewport.bottom + scale && top < scrollbarMetrics().maximum - scale)) {
+            startBattleJump(state.highlightedBattle, true);
+        }
     }
     function battleLayoutOffset(node, ancestor) {
         var offset = 0, count = 0;
@@ -2937,9 +3661,19 @@
         }
         return node === ancestor ? offset : null;
     }
-    function battleScrollPending(jump) {
+    function battleScrollPending(jump, retry) {
         if (!jump || !hasNumber(jump.requestedOffset)) { return false; }
         var scale = state.nativeScale || 1, scroll = nodes.scroll;
+        if (retry) {
+            // A native write can be dropped, or the range can shrink before
+            // the renderer acknowledges the previous destination.
+            var offset = Math.min(scrollbarMetrics().maximum, jump.requestedOffset);
+            if (offset !== jump.requestedOffset || Math.abs(scroll.scrollTop - offset) > scale) {
+                jump.requestedOffset = state.scrollTarget = offset;
+                scroll.scrollTop = offset;
+                return true;
+            }
+        }
         if (Math.abs(scroll.scrollTop - jump.requestedOffset) > scale) { return true; }
         var origin = battleLayoutOffset(nodes.groups, scroll);
         if (origin === null) { return false; }
@@ -2959,7 +3693,7 @@
     }
     function finishBattleJump() {
         var jump = state.battleJump;
-        if (!jump) { return; }
+        if (!jump || state.resize) { return; }
         if (state.group !== 'battles' || !sameContext(jump.context)) { cancelBattleNavigation(); return; }
         // Loading a selected page and native layout can take several seconds.
         // Own the destination until its actual position settles, while keeping
@@ -2974,13 +3708,9 @@
                 nodes.groups.getAttribute('aria-busy') === 'true') { retryBattleJump(jump); return; }
         // Native rectangles and scrollTop can acknowledge a setter in either
         // order. Never mix samples from opposite sides of that handoff.
-        if (battleScrollPending(jump)) { retryBattleJump(jump); return; }
+        if (battleScrollPending(jump, true)) { retryBattleJump(jump); return; }
         jump.requestedOffset = null;
-        var target = null;
-        (state.groupCards || []).some(function (card) {
-            if (card.getAttribute('data-group-id') === jump.id) { target = card; return true; }
-            return false;
-        });
+        var target = renderedBattleTarget(jump.id);
         var scroll = nodes.scroll, box = target && target.getBoundingClientRect(), container = scroll.getBoundingClientRect();
         function validRect(rect) {
             return rect && hasNumber(rect.top) && hasNumber(rect.width) && hasNumber(rect.height) && rect.width > 1 && rect.height > 1;
@@ -2988,13 +3718,17 @@
         if (!validRect(box) || !validRect(container)) { retryBattleJump(jump); return; }
         var scale = state.nativeScale || 1, filterHeight = pinnedFilterHeight();
         var layoutOffset = battleLayoutOffset(target, scroll);
-        var offset = Math.max(0, Math.min(scrollbarMetrics().maximum,
-            (layoutOffset === null ? scroll.scrollTop + box.top - container.top : layoutOffset) - filterHeight - 16 * scale));
+        var top = layoutOffset === null ? scroll.scrollTop + box.top - container.top : layoutOffset;
+        var inset = filterHeight + 16 * scale, offset = top - inset;
+        if (jump.revealOnly && box.height <= container.height - inset) {
+            offset = Math.max(top + box.height - container.height, Math.min(offset, scroll.scrollTop));
+        }
+        offset = Math.max(0, Math.min(scrollbarMetrics().maximum, offset));
         var now = Date.now();
         if (jump.target !== target || jump.lastOffset === null || Math.abs(jump.lastOffset - offset) > scale) {
             jump.target = target; jump.lastOffset = offset; jump.settledSince = now; jump.stable = 0;
         }
-        if (jump.focused !== target) { focusControl(target); jump.focused = target; }
+        if (!jump.revealOnly && jump.focused !== target) { focusControl(target); jump.focused = target; }
         cancelPageJump();
         if (state.feed) { state.feed.navigationPage = null; }
         jump.requestedOffset = offset;
@@ -3017,7 +3751,7 @@
     }
     function attachMapMore(card, header, map) {
         var vehicle = state.group === 'vehicles', kind = vehicle ? 'vehicle' : 'map';
-        var context = viewContext(), key = JSON.stringify([context.account_key, context.scope, context.period_id, kind, String(map.id)]);
+        var context = viewContext(), key = JSON.stringify([context.account_key, context.scope, context.period_id, context.order_epoch, kind, String(map.id)]);
         var identifier = String(map.id), group = state.group, historyChronology = getOrder(currentScope()).chronology;
         var titleKey = vehicle ? 'vehicles.battles' : 'maps.battles';
         var button = append(header, element('button', 'ss-control ss-button ss-more-button ss-map-more-button' + (vehicle ? ' ss-vehicle-more-button' : '')));
@@ -3025,29 +3759,63 @@
         var caption = append(button, element('span', 'ss-control-label'));
         var panel = append(card, element('div', 'ss-map-battles' + (vehicle ? ' ss-vehicle-battles' : '')));
         panel.setAttribute('role', 'region'); panel.setAttribute('aria-label', t(titleKey));
-        var body = null, previous = null, next = null, pageText = null;
-        var rendered = null, requestedPage = null;
+        var body = null, pagination = null, previous = null, next = null, pageText = null;
+        var loading = null, errorStatus = null, retry = null, rendered = null, renderedPage = null;
+        var request = null, failedPage = null;
         function live() {
             return sameContext(context) && state.group === group && getOrder(currentScope()).chronology === historyChronology && document.documentElement.contains(card);
         }
-        function load(page) {
-            if (!live() || requestedPage !== null) { return; }
-            requestedPage = page;
-            panel.setAttribute('aria-busy', 'true');
-            var args = {account_key:context.account_key, scope:context.scope, period_id:context.period_id, page:page, chronology:historyChronology};
-            args[kind + '_id'] = identifier;
-            if (!invoke(kind + '_battles', args)) {
-                requestedPage = null;
-                panel.setAttribute('aria-busy', 'false');
+        function expanded() { return button.getAttribute('aria-expanded') === 'true'; }
+        function retireRequest() {
+            var pending = request;
+            request = null;
+            if (pending) { cancelUITimer(pending.timer); cancelUITimer(pending.send); }
+        }
+        function showRequestStatus() {
+            panel.setAttribute('aria-busy', String(expanded() && request !== null));
+            var error = expanded() && failedPage !== null;
+            if (loading) { loading.style.display = error ? 'none' : ''; }
+            if (errorStatus && errorStatus.style.display !== (error ? 'flex' : 'none')) {
+                if (!error && document.activeElement === retry) {
+                    var intended = request && map.battle_list && request.page > map.battle_list.page ? next : previous;
+                    var other = intended === next ? previous : next;
+                    focusControl(!intended.disabled ? intended : !other.disabled ? other : button);
+                }
+                errorStatus.style.display = error ? 'flex' : 'none';
+                invalidateCardFlow(); queueResize();
             }
+        }
+        function load(page, deferred) {
+            if (request || (!deferred && !live())) { return; }
+            var pending = {page:page, timer:null, send:null};
+            request = pending;
+            failedPage = null;
+            showRequestStatus();
+            function fail() {
+                if (request !== pending) { return; }
+                retireRequest();
+                if (live() && expanded()) { failedPage = page; showRequestStatus(); }
+            }
+            function send() {
+                pending.send = null;
+                if (request !== pending) { return; }
+                if (!live() || !expanded()) { retireRequest(); showRequestStatus(); return; }
+                pending.timer = window.setTimeout(fail, 10000);
+                var args = {account_key:context.account_key, scope:context.scope, period_id:context.period_id,
+                    page:page, chronology:historyChronology};
+                if (context.order_epoch) { args.order_epoch = context.order_epoch; }
+                args[kind + '_id'] = identifier;
+                if (!invoke(kind + '_battles', args)) { fail(); }
+            }
+            // An expanded card can be recreated by render before it is mounted.
+            if (deferred) { pending.send = window.setTimeout(send, 0); }
+            else { send(); }
         }
         function ensurePanel() {
             if (body) { return; }
             append(panel, element('h3', 'ss-more-title', t(titleKey)));
-            // Unknown and paged histories reserve the same viewport. A known
-            // short single page can use its actual rows instead of empty space.
-            body = append(panel, element('div', 'ss-history-body ss-history-paged'));
-            var pagination = append(panel, element('div', 'ss-map-battles-pagination'));
+            body = append(panel, element('div', 'ss-history-body'));
+            pagination = append(panel, element('div', 'ss-map-battles-pagination'));
             function pageButton(direction, name) {
                 var control = append(pagination, element('button', 'ss-control ss-button ss-map-page-' + name));
                 control.type = 'button';
@@ -3060,6 +3828,16 @@
             previous = pageButton(-1, 'previous');
             pageText = append(pagination, element('span', 'ss-map-battles-page'));
             next = pageButton(1, 'next');
+            errorStatus = append(panel, element('div', 'ss-page-status'));
+            errorStatus.style.display = 'none';
+            var errorText = append(errorStatus, element('span', '', t('page.error')));
+            errorText.setAttribute('role', 'status');
+            retry = append(errorStatus, element('button', 'ss-control ss-button ss-history-retry'));
+            retry.type = 'button';
+            append(retry, element('span', 'ss-control-label', t('page.retry')));
+            retry.onclick = function () {
+                if (failedPage !== null && live() && expanded()) { load(failedPage); }
+            };
         }
         function renderHistory() {
             ensurePanel();
@@ -3067,19 +3845,28 @@
             if (rendered === signature) { return; }
             var active = document.activeElement;
             var focusedPager = active === previous || active === next ? active : null;
-            var localScroll = body.scrollTop, panelScroll = panel.scrollTop, globalScroll = nodes.scroll.scrollTop;
-            body.className = 'ss-history-body' + (!list || list.pages > 1 ? ' ss-history-paged' : '');
+            var globalScroll = nodes.scroll.scrollTop, pagerTop = null;
+            if (list && renderedPage !== null && renderedPage !== list.page) {
+                var pager = pagination.getBoundingClientRect(), viewport = nodes.scroll.getBoundingClientRect();
+                if (pager.bottom > viewport.top + pinnedFilterHeight() && pager.top < viewport.bottom) { pagerTop = pager.top; }
+            }
             clear(body);
-            if (!list) { append(body, element('p', 'ss-map-empty', t('maps.loading'))); }
+            loading = null;
+            if (!list) { loading = append(body, element('p', 'ss-map-empty', t('maps.loading'))); }
             else {
                 if (!list.items || !list.items.length) { append(body, element('p', 'ss-map-empty', t('maps.empty'))); }
                 (list.items || []).forEach(function (battle) {
                     var row = append(body, element('div', 'ss-map-battle-row'));
                     row.setAttribute('data-battle-id', String(battle.id));
                     var identity = append(row, element('div', 'ss-map-battle-info'));
-                    append(identity, element('strong', 'ss-map-battle-name', vehicle ? (battle.map || t('unknown.map')) : (battle.name || t('unknown.vehicle'))));
+                    var title = append(identity, element('div', 'ss-map-battle-identity'));
+                    var name = vehicle ? (battle.map || t('unknown.map')) : (battle.name || t('unknown.vehicle'));
+                    if (battle.visual && battle.visual.kind === (vehicle ? 'map' : 'vehicle')) {
+                        appendVisual(title, {name:name, visual:battle.visual}, true);
+                    }
+                    append(title, element('span', 'ss-map-battle-name', name));
                     append(identity, element('div', 'ss-map-battle-date', date(battle.started_at, true)));
-                    append(row, element('span', 'ss-map-battle-outcome', battleOutcome(battle.outcome)));
+                    appendOutcome(row, battle, 'ss-map-battle-outcome');
                     var rating = append(row, element('span', 'ss-map-battle-wn8'));
                     paintWN8Caption(append(rating, element('span', 'ss-map-battle-wn8-label', t('metric.wn8') + ' ')), battle.wn8);
                     paintWN8(append(rating, element('span', 'ss-map-battle-wn8-value', integer(battle.wn8))), battle.wn8);
@@ -3095,35 +3882,42 @@
             next.disabled = !list || list.page + 1 >= list.pages;
             pageText.textContent = list ? t('page.status', [list.page + 1, list.pages]) : '';
             rendered = signature;
+            renderedPage = list ? list.page : null;
             if (focusedPager) {
                 var target = !focusedPager.disabled ? focusedPager : !previous.disabled ? previous : !next.disabled ? next : button;
                 if (document.activeElement !== target) { focusControl(target); }
             }
-            body.scrollTop = localScroll;
-            panel.scrollTop = panelScroll;
+            // A shorter page moves its controls up. Preserve their on-screen
+            // position if they were visible, and retain scroll on refresh.
+            if (pagerTop !== null) { globalScroll = nodes.scroll.scrollTop + pagination.getBoundingClientRect().top - pagerTop; }
             if (nodes.scroll.scrollTop !== globalScroll) { nodes.scroll.scrollTop = globalScroll; }
+            return true;
         }
         function show(open) {
             button.setAttribute('aria-expanded', String(open));
             button.title = t(open ? 'more.less' : 'more.button'); caption.textContent = button.title;
             panel.style.display = open ? 'block' : 'none';
-            if (open) {
-                renderHistory();
-                panel.setAttribute('aria-busy', String(requestedPage !== null || !map.battle_list));
-            }
+            if (open) { renderHistory(); }
+            else { retireRequest(); failedPage = null; }
+            showRequestStatus();
             queueResize();
         }
+        card._ssHistoryDispose = retireRequest;
         card._ssHistoryUpdate = function (item) {
             if (!live() || !item || String(item.id) !== identifier) { return false; }
-            if (item.battle_list && item.battle_list.chronology && item.battle_list.chronology !== historyChronology) { return true; }
-            map = item;
-            var list = map.battle_list;
+            var list = item.battle_list, wanted = request ? request.page : failedPage;
+            if (list && list.chronology && list.chronology !== historyChronology) { return true; }
             // Polling can deliver the previous page while our request is in
             // flight. A clamped reply is valid when the final page disappeared.
-            if (requestedPage !== null && list && list.page !== requestedPage && requestedPage < list.pages) { return true; }
-            if (list) { requestedPage = null; }
-            if (button.getAttribute('aria-expanded') === 'true') { renderHistory(); }
-            panel.setAttribute('aria-busy', String(requestedPage !== null || !list));
+            var clamped = list && wanted >= list.pages && list.page === list.pages - 1;
+            if (wanted !== null && (!list || (list.page !== wanted && !clamped))) { return true; }
+            map = item;
+            if (list) { retireRequest(); failedPage = null; }
+            if (expanded() && renderHistory()) {
+                invalidateCardFlow();
+                queueResize();
+            }
+            showRequestStatus();
             return true;
         };
         button.onclick = function () {
@@ -3133,7 +3927,15 @@
             invalidateCardFlow(); show(open);
             if (open && !map.battle_list) { load(0); }
         };
-        show(state.openMaps[key] === true);
+        var restore = state.openMaps[key] === true;
+        show(restore);
+        if (restore && !map.battle_list) { load(0, true); }
+    }
+    function retireHistoryCards() {
+        var cards = nodes.groups.querySelectorAll('.ss-group'), index;
+        for (index = 0; index < cards.length; index += 1) {
+            if (cards[index]._ssHistoryDispose) { cards[index]._ssHistoryDispose(); }
+        }
     }
 
     function cardSortValue(item, options) {
@@ -3150,12 +3952,10 @@
             t('sort.metric_stat', [t(options.statistic === 'avg' ? 'sort.avg' : options.statistic === 'sum' ? 'sort.sum' : 'metric.' + options.statistic), label]);
     }
     function markSortValue(node, metric, label) {
-        if (!node) { return false; }
+        if (!node) { return; }
         node.classList.add('ss-sort-active-value');
         node.setAttribute('data-ss-sort-active', metric);
-        // A permanent action keeps its exact source explanation as fallback help.
-        if (!node.classList.contains('ss-metric-battle-link')) { node.title = t('sort.active_value', [label]); }
-        return true;
+        node.title = t('sort.active_value', [label]);
     }
     function highlightCardSort(card, meta, item, options, battle) {
         var metric = options.metric;
@@ -3176,21 +3976,16 @@
             }
             if (!battle && metric === 'battle_wn8') { markSortValue(kpis[2], metric, label); }
             row = card.querySelector('[data-ss-metric="' + metric + '"]');
+            // The selected figure owns the highlight; its column heading also
+            // describes other metrics and must remain neutral.
             markSortValue(battle ? row : row && row.children[selected], metric, label);
-            if (!battle) {
-                var header = card.querySelector('.ss-metric-head');
-                markSortValue(header && header.children[selected], metric, label);
-            }
         } else if (creditMetric(metric)) {
             var cell = card.querySelector('.ss-money-value[data-ss-metric="' + canonicalMetric(metric) + '"]');
             if (battle || options.statistic === 'sum') {
                 markSortValue(cell && cell.querySelector('.ss-cell-value'), metric, label);
             } else {
                 // A financial cell displays All; its permanent Min/Max links
-                // are source actions, not substitutes for the selected value.
-                if (options.statistic === 'min' || options.statistic === 'max') {
-                    markSortValue(cell && cell.querySelector('[data-ss-extreme="' + options.statistic + '"]'), metric, label);
-                }
+                // are source actions. Only the badge shows the selected value.
                 append(meta, element('div', 'ss-group-sort-value ss-sort-active-value', t('sort.value_per_battle', [
                     t(options.statistic === 'avg' ? 'sort.avg' : 'metric.' + options.statistic),
                     t('sort.' + canonicalMetric(metric)),
@@ -3199,9 +3994,26 @@
         }
     }
     function createMetricBattleLink(parent, item, metric, statistic, global, label) {
+        if (statistic !== 'min' && statistic !== 'max') { return null; }
+        var availability = baseCreditAvailability(item && item.stats || {}, metric);
+        if (availability && !availability.complete) {
+            var disabled = append(parent, element('button', 'ss-control ss-metric-battle-link ss-hover-help ss-metric-action-disabled' +
+                (label ? ' ss-metric-extreme-action' : '')));
+            var unavailable = t('sort.base_extrema_unavailable', [t('sort.' + metric), number(availability.count), number(availability.total)]);
+            disabled.type = 'button'; disabled.disabled = true;
+            disabled.setAttribute('aria-disabled', 'true');
+            disabled.setAttribute('data-ss-source-metric', metric);
+            disabled.setAttribute('data-ss-extreme', statistic);
+            disabled.setAttribute('aria-label', label ? label + ': ' + unavailable : unavailable);
+            disabled.setAttribute('data-ss-help', unavailable);
+            disabled.setAttribute('aria-controls', helpTooltip.id);
+            disabled.setAttribute('aria-expanded', 'false');
+            if (label) { append(disabled, element('span', 'ss-control-label ss-metric-action-label', label)); }
+            return disabled;
+        }
         var references = item && item.extrema_battles, data = series(item && item.stats && item.stats[metric]);
         var reference = references && references[metric] && references[metric][statistic];
-        if ((statistic !== 'min' && statistic !== 'max') || !reference || !hasNumber(data.count) || data.count <= 0 ||
+        if (!reference || !hasNumber(data.count) || data.count <= 0 ||
                 reference.metric !== metric || reference.statistic !== statistic || !hasNumber(reference.value) ||
                 !hasNumber(data[statistic]) || reference.value !== data[statistic] ||
                 typeof reference.id !== 'string' || !reference.id) { return null; }
@@ -3279,6 +4091,9 @@
                 creditMetric(metric) ? t('sort.' + canonicalMetric(metric) + '.caption') : t(metric === 'xp_base' ? 'sort.card_base_xp' : 'sort.card_received_xp');
             label = t('sort.metric_stat', [statistic, name]);
             value = netCreditMetric(metric) ? signed(cardSortValue(item, options)) : number(cardSortValue(item, options));
+            // Preserve the whole figure even in the compact one-line slot.
+            // The headline can allocate more caption width on larger cards.
+            card._ssSortWidth = Math.max(100, 18 + value.length * 9);
             clear(badge);
             var caption = append(badge, element('span', 'ss-group-sort-caption'));
             append(caption, element('span', 'ss-group-sort-caption-text', label));
@@ -3328,14 +4143,15 @@
             group.setAttribute('data-layout-index', String(index));
             group.id = 'ss-card-' + state.group + '-' + (page.offset + index);
             var headlineWN8 = !battle && sorting.metric === 'battle_wn8' ? cardSortValue(item, sorting) : stats.wn8;
-            paintWN8Card(group, headlineWN8);
+            var wn8Border = paintWN8Card(group, headlineWN8);
             if (battle && state.highlightedBattle && String(item.id) === state.highlightedBattle.id && sameContext(state.highlightedBattle.context)) {
                 paintBattleTarget(group);
             }
             state.groupCards.push(group); page.cards.push(group);
             header = append(group, element('div', 'ss-group-header'));
-            appendVisual(header, item);
-            identity = append(header, element('div', 'ss-group-name'));
+            var identityRow = battle ? header : append(header, element('div', 'ss-group-identity'));
+            appendVisual(identityRow, item);
+            identity = append(identityRow, element('div', 'ss-group-name'));
             heading = append(identity, element('div', 'ss-group-heading'));
             append(heading, element('h2', 'ss-group-title', item.name || t('unknown')));
             groupCoverage(heading, stats, battle);
@@ -3365,13 +4181,19 @@
             details(group, stats, false, battle, item);
             if (battle) { updateBattleRecovery(group, item); }
             highlightCardSort(group, battle ? meta : sortHost, item, sorting, battle);
+            if (wn8Border && sorting.metric !== 'off') {
+                var highlights = group.querySelectorAll('.ss-sort-active-value');
+                for (var highlightIndex = 0; highlightIndex < highlights.length; highlightIndex += 1) {
+                    highlights[highlightIndex].style.boxShadow = 'inset 0 0 0 1rem ' + wn8Border;
+                }
+            }
             if (!battle) { layoutGroupSortHost(group, item, sorting); }
             attachMetricBattleLinks(group, item, battle, false);
             if (battle) { attachBattleMore(group, header, item); }
             else if (state.group === 'maps' || state.group === 'vehicles') {
                 attachMapMore(group, header, item);
                 var more = header.querySelector('.ss-map-more-button');
-                if (more) { headline.appendChild(more); headline.className += ' ss-group-stats-more'; }
+                if (more) { headline.appendChild(more); }
             }
         }
         page.lanes[0].appendChild(fragment);
@@ -3457,7 +4279,214 @@
             });
         } else { deferSettle(); }
     }
-    function layoutBattleCards() {
+    function layoutAggregateCaptions(card) {
+        if (card._ssCaptionsReady) { return; }
+        var selectors = ['.ss-metric-name > .ss-cell-value', '.ss-credit-label-text',
+            '.ss-credit-inline-label', '.ss-money-head > .ss-money-label',
+            '.ss-money-head > .ss-money-value', '.ss-money-row > .ss-money-label',
+            '.ss-group-kpi > .ss-kpi-label'];
+        selectors.forEach(function (selector) {
+            Array.prototype.forEach.call(card.querySelectorAll(selector), function (label) {
+                var caption = label.textContent;
+                if (!caption) { return; }
+                label.classList.add('ss-caption-ellipsis'); label.classList.add('ss-hover-help');
+                label.setAttribute('data-ss-help', caption); label.setAttribute('aria-label', caption);
+                label.setAttribute('aria-controls', helpTooltip.id); label.setAttribute('aria-expanded', 'false');
+                label.setAttribute('tabindex', '0'); label.removeAttribute('title');
+                // The duplicate credit caption is visible only in compact mode.
+                // Its CSS visibility, rather than aria-hidden, owns duplication.
+                if (label.classList.contains('ss-credit-inline-label')) { label.removeAttribute('aria-hidden'); }
+            });
+        });
+        card._ssCaptionsReady = true;
+    }
+    function layoutAggregateTables(card, available) {
+        var holder = card.querySelector('.ss-details'), performance = holder && holder.querySelector('.ss-performance');
+        var economy = holder && holder.querySelector('.ss-economy');
+        if (!performance || !economy) { return; }
+        var scale = state.nativeScale || 1;
+        if (!(available > 0)) { available = holder.getBoundingClientRect().width / scale; }
+        // Measure explicit text boxes, including the native font and actual
+        // source actions. Average has no arrow and need not reserve its lane.
+        var columns = [0, 0, 0], rows = performance.querySelectorAll('.ss-metric-head, .ss-metric-row');
+        Array.prototype.forEach.call(rows, function (row) {
+            for (var index = 0; index < 3; index += 1) {
+                var cell = row.children[index + 1], text = cell.querySelector('.ss-table-text');
+                if (!text) { continue; }
+                var width = text.getBoundingClientRect().width / scale, style = window.getComputedStyle(cell);
+                var action = cell.querySelector('.ss-metric-battle-link');
+                if (action) {
+                    var actionStyle = window.getComputedStyle(action);
+                    width += (action.getBoundingClientRect().width + (parseFloat(actionStyle.marginLeft) || 0)) / scale;
+                }
+                width += ((parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0) +
+                    (parseFloat(style.borderLeftWidth) || 0)) / scale;
+                columns[index] = Math.max(columns[index], Math.ceil(width));
+            }
+        });
+        var numberWidth = columns[0] + columns[1] + columns[2];
+        // Keep a readable caption lane while lending finance the recovered
+        // space. Exceptionally wide figures retain the stacked fallback.
+        var minimumPerformance = Math.max(222, numberWidth + 79);
+        var financeNumber = 54;
+        Array.prototype.forEach.call(economy.querySelectorAll('.ss-table-text'), function (text) {
+            financeNumber = Math.max(financeNumber, Math.ceil(text.getBoundingClientRect().width / scale) + 3);
+        });
+        Array.prototype.forEach.call(economy.querySelectorAll('.ss-credit-extreme-actions'), function (actions) {
+            var width = 0;
+            Array.prototype.forEach.call(actions.children, function (action) {
+                var style = window.getComputedStyle(action);
+                width += action.getBoundingClientRect().width + (parseFloat(style.marginLeft) || 0) +
+                    (parseFloat(style.marginRight) || 0);
+            });
+            financeNumber = Math.max(financeNumber, Math.ceil(width / scale) + 6);
+        });
+        var financeMinimum = Math.max(244, financeNumber * 3 + 9);
+        var paired = available >= minimumPerformance + financeMinimum;
+        var performanceWidth = paired ? Math.max(minimumPerformance,
+            Math.min(Math.round(available * 0.45), available - financeMinimum)) : available;
+        var financeWidth = paired ? available - performanceWidth : available;
+        if (holder.classList.contains('ss-paired-tables') !== paired) {
+            holder.classList[paired ? 'add' : 'remove']('ss-paired-tables');
+        }
+        performance.style.flex = '0 0 ' + performanceWidth + 'rem';
+        performance.style.width = performanceWidth + 'rem';
+        economy.style.flex = '0 0 ' + financeWidth + 'rem';
+        economy.style.width = financeWidth + 'rem';
+        assignFinanceBudget(economy, financeWidth, financeNumber, paired);
+        // Each table can use its full lane even when the two tables stack.
+        // Move captions above figures only when their column would be too small.
+        var contentWidth = performanceWidth - (paired ? 9 : 0);
+        var captionBudget = contentWidth - numberWidth, compact = captionBudget < 70;
+        performance.classList[compact ? 'add' : 'remove']('ss-metric-compact');
+        var captionWidth = compact ? 0 : Math.min(captionBudget, Math.max(70, Math.min(110, contentWidth * 0.30)));
+        var extraNumberWidth = Math.max(0, (contentWidth - captionWidth - numberWidth) / 3);
+        Array.prototype.forEach.call(rows, function (row) {
+            for (var index = 0; index < 3; index += 1) {
+                var width = (columns[index] + extraNumberWidth) + 'rem';
+                if (row.children[index + 1].style.width !== width) { row.children[index + 1].style.width = width; }
+            }
+        });
+    }
+    function layoutBattleTables(card, available) {
+        var holder = card.querySelector('.ss-battle-details'), performance = holder && holder.querySelector('.ss-battle-performance');
+        var economy = holder && holder.querySelector('.ss-economy');
+        if (!performance || !economy) { return; }
+        var scale = state.nativeScale || 1, financeNumber = 54, performanceNumber = 0;
+        Array.prototype.forEach.call(economy.querySelectorAll('.ss-table-text'), function (text) {
+            financeNumber = Math.max(financeNumber, Math.ceil(text.getBoundingClientRect().width / scale) + 3);
+        });
+        Array.prototype.forEach.call(performance.querySelectorAll('.ss-table-text'), function (text) {
+            performanceNumber = Math.max(performanceNumber, Math.ceil(text.getBoundingClientRect().width / scale));
+        });
+        var wide = card.classList.contains('ss-battle-inline-captions');
+        var valueWidth = Math.max(42, performanceNumber + 4);
+        var performanceWidth = wide ? Math.max(190, Math.ceil(performanceNumber / 0.42) + 15) : Math.max(148, valueWidth + 84);
+        var financeMinimum = Math.max(244, financeNumber * 3 + 9);
+        var paired = available >= 416 && available >= performanceWidth + financeMinimum;
+        var financeWidth = paired ? available - performanceWidth : available;
+        if (wide && paired) { financeWidth = Math.min(financeWidth, Math.max(480, financeMinimum)); }
+        holder.classList[paired ? 'remove' : 'add']('ss-battle-tables-stacked');
+        holder.style.flexWrap = paired ? 'nowrap' : 'wrap';
+        performance.style.flex = '0 0 ' + (paired ? performanceWidth : available) + 'rem';
+        performance.style.width = (paired ? performanceWidth : available) + 'rem';
+        Array.prototype.forEach.call(performance.querySelectorAll('.ss-battle-value'), function (value) {
+            value.style.width = wide ? '' : valueWidth + 'rem';
+        });
+        economy.style.flex = '0 0 ' + financeWidth + 'rem';
+        economy.style.width = financeWidth + 'rem';
+        assignFinanceBudget(economy, financeWidth, financeNumber, paired);
+    }
+    function layoutTitleControls() {
+        var width = resizePanelDimensions().width;
+        var compact = width >= 550 && width < 700;
+        nodes.titlebar.classList[compact ? 'add' : 'remove']('ss-title-controls-row');
+        var timePointVisible = nodes['time-point-controls'].style.display !== 'none';
+        nodes.titlebar.classList[compact && timePointVisible && width < 594 ? 'add' : 'remove']('ss-title-controls-stacked');
+        var button = nodes['time-point'];
+        button.classList.add('ss-hover-help');
+        button.setAttribute('data-ss-help', t('timeline.create'));
+        button.setAttribute('aria-label', t('timeline.create'));
+        button.setAttribute('aria-controls', helpTooltip.id);
+    }
+    function layoutCardBorderControls(card, logicalWidth, twoColumns) {
+        var more = card.querySelector('.ss-more-button');
+        if (!more) { return false; }
+        var docked = !twoColumns && logicalWidth < 680;
+        card.classList[docked ? 'add' : 'remove']('ss-card-border-more');
+        var home = card.querySelector('.ss-group-stats') || card.querySelector('.ss-group-header');
+        var holder = docked ? card : home;
+        if (more.parentNode !== holder) {
+            // In Gameface an absolute button nested in a flex item can use
+            // that item's geometry. Dock it directly to the card, like Back.
+            var focused = document.activeElement === more;
+            if (docked) { holder.insertBefore(more, holder.firstChild); }
+            else { holder.appendChild(more); }
+            if (focused) { focusControl(more); }
+        }
+        return docked;
+    }
+    function cardCaptionHelp(node, label) {
+        if (node.classList.contains('ss-hover-help')) { return; }
+        var accessible = node.getAttribute('aria-label');
+        node.classList.add('ss-hover-help');
+        node.setAttribute('data-ss-help', accessible ? label + '\n' + accessible : label);
+        if (!accessible) { node.setAttribute('aria-label', label); }
+        node.setAttribute('aria-controls', helpTooltip.id); node.setAttribute('aria-expanded', 'false');
+        node.setAttribute('tabindex', '0');
+    }
+    function layoutCardIdentity(identity, oneLineTitle, compactMeta) {
+        var title = identity.querySelector('.ss-group-title'), free = identity.querySelector('.ss-free-xp');
+        title.classList[oneLineTitle ? 'add' : 'remove']('ss-caption-ellipsis');
+        if (oneLineTitle) { cardCaptionHelp(title, title.textContent); }
+        var freeWidth = compactMeta ? free._ssAmountWidth : '';
+        if (free.style.flexBasis !== freeWidth) { free.style.flexBasis = freeWidth; }
+        if (compactMeta && !free.classList.contains('ss-hover-help')) {
+            cardCaptionHelp(free, t('xp.free') + ' ' + free.querySelector('strong').textContent);
+        }
+    }
+    function layoutAggregateHeadline(card, headline, width, docked, twoColumns) {
+        var ultraWide = width + 14 >= 700, wide = twoColumns && !ultraWide;
+        var count = headline.querySelector('.ss-group-count');
+        var smallCount = wide && count.querySelector('.ss-kpi-value').textContent.length <= 4;
+        var countWidth = smallCount ? '48rem' : '';
+        if (count.style.flexBasis !== countWidth) { count.style.flexBasis = countWidth; }
+        if (count.style.width !== countWidth) { count.style.width = countWidth; }
+        var statsWidth = 194 - (smallCount ? 12 : 0);
+        var actionWidth = !docked && headline.querySelector('.ss-map-more-button') ? (wide ? 72 : 76) : 0;
+        var sortWidth = card._ssSortWidth || 0;
+        var wn8Extra = 32;
+        var wideWN8 = ultraWide || width - statsWidth - sortWidth - actionWidth - wn8Extra >= 240;
+        if (wideWN8) { statsWidth += wn8Extra; }
+        if (sortWidth) {
+            // Spend the extra width on the localized caption after reserving
+            // room for the thumbnail, name and vehicle metadata.
+            if (ultraWide) { sortWidth = Math.max(sortWidth, Math.min(190, width - statsWidth - actionWidth - 220)); }
+            var sortHost = headline.querySelector('.ss-group-sort-host');
+            if (sortHost.style.width !== sortWidth + 'rem') { sortHost.style.width = sortWidth + 'rem'; }
+            statsWidth += sortWidth;
+        }
+        var availableIdentity = width - statsWidth - actionWidth;
+        // Use the logical slots while Gameface still reports the old geometry.
+        // Keep room for the thumbnail and text before stacking the headline.
+        var stacked = availableIdentity < (actionWidth ? 148 : 176);
+        var inlineDocked = docked && !stacked;
+        card.classList[stacked ? 'add' : 'remove']('ss-compact-headline');
+        card.classList[inlineDocked ? 'add' : 'remove']('ss-inline-docked-headline');
+        card.classList[wide ? 'add' : 'remove']('ss-wide-aggregate-headline');
+        card.classList[ultraWide ? 'add' : 'remove']('ss-ultra-wide-headline');
+        card.classList[wideWN8 ? 'add' : 'remove']('ss-wn8-caption-wide');
+        var identity = card.querySelector('.ss-group-identity');
+        var compactMeta = !stacked && availableIdentity < (wide || ultraWide ? 240 : 176);
+        card.classList[compactMeta ? 'add' : 'remove']('ss-compact-aggregate-meta');
+        layoutCardIdentity(identity, wide || ultraWide, compactMeta);
+        var identityWidth = stacked ? '100%' : inlineDocked ? (width - statsWidth) + 'rem' : '';
+        var headlineWidth = stacked ? '100%' : inlineDocked ? statsWidth + 'rem' : '';
+        if (identity.style.width !== identityWidth) { identity.style.width = identityWidth; }
+        if (headline.style.width !== headlineWidth) { headline.style.width = headlineWidth; }
+    }
+    function layoutBattleCards(duringResize) {
+        layoutTitleControls();
         if (!state.cardPages || !state.cardPages.length) { return; }
         var scale = state.nativeScale || 1, width = nodes.groups.getBoundingClientRect().width / scale;
         if (state.logicalSize || (state.payload && state.payload.window_size) || !(width > 0)) {
@@ -3480,6 +4509,7 @@
         state.effectiveCardWidth = cardWidth;
         var layoutKey = [wide, cardWidth, scale, Math.round(Math.min(width, cardWidth) * 1000)].join(':');
         var changed = state.cardLayoutKey !== layoutKey;
+        if (duringResize && !changed) { return; }
         if (changed) { invalidateCardFlow(); }
         nodes.groups.className = 'ss-card-layout' + (state.renderedFeed ? ' ss-feed-layout' : '') +
             (state.feedStaging ? ' ss-feed-staging' : '') +
@@ -3502,22 +4532,32 @@
             page.key = layoutKey;
         });
         var owned = [], cards = state.groupCards || [], total = state.renderedFeed ? state.renderedFeed.total : state.list.length;
+        var logicalWidth = Math.min(width, cardWidth), contentWidth = Math.max(1, logicalWidth - 14);
         cards.forEach(function (card, index) {
-            if (state.group !== 'battles') {
-                var compactHeadline = Math.min(width, cardWidth) < 680;
-                if (card.classList.contains('ss-compact-headline') !== compactHeadline) {
-                    card.classList[compactHeadline ? 'add' : 'remove']('ss-compact-headline');
-                }
-            }
+            var borderControls = layoutCardBorderControls(card, logicalWidth, wide);
+            var headline = card.querySelector('.ss-group-stats');
+            if (headline) { layoutAggregateHeadline(card, headline, contentWidth, borderControls, wide); }
             if (state.group === 'battles') {
                 // The card's assigned logical width is independent of its
                 // caption layout; changing the class cannot change this input.
-                var inlineCaptions = Math.min(width, cardWidth) >= 700;
+                var inlineCaptions = logicalWidth >= 700;
                 if (card.classList.contains('ss-battle-inline-captions') !== inlineCaptions) {
                     card.classList[inlineCaptions ? 'add' : 'remove']('ss-battle-inline-captions');
                 }
+                // When a map has its own caption, the short date and vehicle
+                // metadata can share the second identity row with the XP.
+                var compactIdentity = logicalWidth >= 430 && !!card.querySelector('.ss-battle-map-visual');
+                card.classList[compactIdentity ? 'add' : 'remove']('ss-battle-compact-identity');
+                layoutCardIdentity(card.querySelector('.ss-group-name'), compactIdentity, compactIdentity);
             }
-            layoutMoreColumns(card, Math.max(1, Math.min(width, cardWidth) - 14));
+            if (state.group !== 'battles') {
+                layoutAggregateCaptions(card);
+                layoutAggregateTables(card, contentWidth);
+                card.classList[logicalWidth >= 700 ? 'add' : 'remove']('ss-history-two-columns');
+            } else {
+                layoutBattleTables(card, contentWidth);
+            }
+            layoutMoreColumns(card, contentWidth);
             card.setAttribute('aria-posinset', String(Number(card.getAttribute('data-list-index')) + 1));
             card.setAttribute('aria-setsize', String(total));
             if (index + 1 < cards.length) { card.setAttribute('aria-flowto', cards[index + 1].id); }
@@ -3526,15 +4566,46 @@
         });
         nodes.groups.setAttribute('aria-owns', owned.join(' '));
         state.cardLayoutWide = wide; state.cardLayoutKey = layoutKey;
+        layoutCreditPairs(nodes.groups);
         queueCardFlow();
     }
     function feedCollectionIdentity(scope) {
         var order = getOrder(scope);
-        return JSON.stringify([state.payload.account_key, scopeName(), scope.period_id, state.group,
+        return JSON.stringify([state.payload.account_key, scopeName(), scope.period_id, scope.order_epoch, state.group,
             order.metric, order.statistic, order.direction, order.chronology]);
     }
     function feedIdentity(scope) { return feedCollectionIdentity(scope) + '/' + state.language; }
-    function feedContextIdentity() { return JSON.stringify([state.payload.account_key, scopeName(), currentScope().period_id, state.group]); }
+    function feedContextIdentity() {
+        var scope = currentScope();
+        return JSON.stringify([state.payload.account_key, scopeName(), scope.period_id, scope.order_epoch, state.group]);
+    }
+    function earlierDataRevision(candidate, current) {
+        // Projection generations change on rebuild. Only their own counters
+        // can establish which snapshot is older.
+        var parsed = /^(.+):(\d+)$/.exec(candidate), known = /^(.+):(\d+)$/.exec(current);
+        return parsed && known && parsed[1] === known[1] && Number(parsed[2]) < Number(known[2]);
+    }
+    function hasOlderPageReply(snapshot) {
+        if (!state.payload || snapshot.account_key !== state.payload.account_key || state.orderIntent) { return false; }
+        var incoming = snapshot.scopes[scopeName()], current = currentScope(), returning = state.battleReturn;
+        var meta = incoming && incoming.pagination && incoming.pagination[state.group];
+        var focus = incoming && incoming.battle_focus, pending = state.pendingBattle;
+        if (focus && pending && focus.request_id === pending.request_id) { return false; }
+        return meta && meta.request_id && current && incoming.period_id === current.period_id &&
+            !(returning && returning.phase === 'page' && meta.request_id === returning.request) &&
+            earlierDataRevision(incoming.data_revision, current.data_revision);
+    }
+    function hasOlderHistoryReply(snapshot) {
+        if (!state.payload || snapshot.account_key !== state.payload.account_key) { return false; }
+        return Object.keys(snapshot.scopes).some(function (name) {
+            var incoming = snapshot.scopes[name], current = state.payload.scopes[name];
+            // A nested page changes view state even when the battle data and
+            // sort order are unchanged. The native counter survives card remounts.
+            return incoming && current && incoming.period_id === current.period_id && incoming.order_epoch === current.order_epoch &&
+                hasNumber(incoming.history_navigation_revision) && hasNumber(current.history_navigation_revision) &&
+                incoming.history_navigation_revision < current.history_navigation_revision;
+        });
+    }
     function cancelUITimer(timer) {
         if (timer !== null && timer !== undefined) { try { window.clearTimeout(timer); } catch (error) { /* Ownership guards retire retained callbacks. */ } }
     }
@@ -3544,11 +4615,17 @@
         if (feed) { feed.prependAnchor = null; }
         if (feed && feed.pending) { cancelUITimer(feed.pending.timer); }
     }
-    function captureFeedAnchor(feed) {
-        if (feed.prependAnchor && (Date.now() >= feed.prependAnchor.deadline || feed.prependAnchor.attempts >= 40)) { feed.prependAnchor = null; }
-        if (state.feed !== feed || state.renderedFeed !== feed || feed.prependAnchor || feed.topRequested ||
+    function captureFeedAnchor(feed, retainedIndex) {
+        if (state.feed !== feed || state.renderedFeed !== feed || feed.topRequested ||
                 state.pageJump || state.battleJump || !state.cardPages || !state.cardPages.length) { return; }
-        var section = state.cardPages[0].section, box = section.getBoundingClientRect();
+        var page = retainedIndex === undefined ? state.cardPages[0] :
+            state.cardPages.filter(function (item) { return item.index === retainedIndex; })[0];
+        if (!page) { return; }
+        var anchor = feed.prependAnchor, section = page.section;
+        if (anchor && (Date.now() >= anchor.deadline || anchor.attempts >= 40 ||
+                (retainedIndex !== undefined && anchor.section !== section))) { feed.prependAnchor = null; }
+        if (feed.prependAnchor) { return; }
+        var box = section.getBoundingClientRect();
         var viewport = nodes.scroll.getBoundingClientRect(), rawTop = nodes.scroll.scrollTop;
         if (!(box.height > 1) || !(box.width > 1)) { return; }
         feed.prependAnchor = {section:section, position:box.top - viewport.top + rawTop,
@@ -3584,7 +4661,7 @@
     }
     function revealFeedTop(feed) {
         feed.prependAnchor = null; feed.topRequested = false; feed.navigationPage = null;
-        if (feed.start !== 0) {
+        if (feed.start !== 0 || (state.renderedFeed !== feed && feed.last !== 0)) {
             // A direct jump need not download every intervening page. Keep
             // their cache entries, but render a contiguous window at page one.
             feed.start = 0; feed.last = 0; feed.current = 0; feed.version += 1;
@@ -3616,6 +4693,7 @@
         if ((index !== null && index < feed.start) || (prior && Number(prior.getAttribute('data-page-index')) < feed.start)) { captureFeedAnchor(feed); }
         var old = nodes.groups.querySelector('.ss-page-pending');
         if (old && old.parentNode) { old.parentNode.removeChild(old); }
+        if (state.renderedFeed !== feed && feed.refreshing && feed.pending) { return; }
         if (!feed.pending && feed.error === null) { finishFeedAnchor(); return; }
         var section = pageBoundary(feed, index, !!feed.pending);
         section.className += ' ss-page-pending';
@@ -3630,86 +4708,245 @@
         finishFeedAnchor();
         if (feed.prependAnchor) { queueResize(); }
     }
+    function includeFeedPage(feed, index, navigate) {
+        // Keep three neighbouring pages mounted. When scrolling forward,
+        // preserve a retained page's position as its predecessor leaves.
+        var start = Math.min(feed.start, index), last = Math.max(feed.last, index);
+        if (index < feed.start) {
+            if (!navigate) { captureFeedAnchor(feed); }
+            last = Math.min(last, start + 2);
+        } else if (index > feed.last) {
+            start = Math.max(start, last - 2);
+            if (!navigate && start > feed.start) { captureFeedAnchor(feed, start); }
+        }
+        feed.start = start; feed.last = last;
+    }
     function requestFeedPage(feed, index, navigate) {
-        if (state.destroyed || state.feed !== feed || feed.pending || index < 0 || index >= feed.pages) { return; }
-        if (navigate) { cancelPageJump(); }
-        if (Object.prototype.hasOwnProperty.call(feed.cache, index) && index >= feed.start - 1 && index <= feed.last + 1) {
-            if (index < feed.start && !navigate) { captureFeedAnchor(feed); }
-            feed.start = Math.min(feed.start, index); feed.last = Math.max(feed.last, index);
+        if (state.destroyed || state.pendingBattle || state.feed !== feed || feed.pending || index < 0 || index >= feed.pages) { return; }
+        if (navigate) { cancelPageJump(); feed.refreshAnchor = null; }
+        var anchor = feed.refreshing && feed.refreshAnchor && feed.refreshAnchor.id;
+        if (!anchor && Object.prototype.hasOwnProperty.call(feed.cache, index) && index >= feed.start - 1 && index <= feed.last + 1) {
+            includeFeedPage(feed, index, navigate);
             feed.error = null;
             if (navigate) { beginPageJump(feed, index); }
             render(); return;
         }
         var request = 'page-' + Date.now().toString(36) + '-' + (++state.feedSequence);
-        var pending = {page:index, id:request, navigate:!!navigate, timer:null};
-        feed.pending = pending; feed.error = null;
-        showFeedPending(feed); updateFeedControls();
+        var pending = {page:index, id:request, navigate:!!navigate, anchor:anchor || null, timer:null};
+        var returning = state.battleReturn;
+        var optional = returning && returning.phase === 'restore' && index === returning.neighbor;
+        // Leave time to mount and focus the exact source if its neighboring page never arrives.
+        var timeout = optional ? Math.max(0, returning.deadline - Date.now() - 1000) : 10000;
         function fail() {
             if (state.destroyed || state.feed !== feed || feed.pending !== pending) { return; }
+            if (optional && state.battleReturn === returning && discardBattleReturnNeighbor(returning, feed)) {
+                // The exact source page already arrived. Finish the return
+                // if its optional surrounding page could not be loaded.
+                render(); return;
+            }
             feed.pending = null; feed.error = index; feed.errorNavigate = pending.navigate;
+            if (state.renderedFeed !== feed) { nodes.groups.setAttribute('aria-busy', 'false'); }
             showFeedPending(feed); updateFeedControls(); setStatus(t('page.error'));
         }
         function send() {
             if (state.destroyed || state.feed !== feed || feed.pending !== pending || !sameContext(feed.context)) { return; }
-            pending.timer = window.setTimeout(fail, 10000);
-            if (!invoke('page', {scope:feed.context.scope, group:feed.group, page:index, period_id:feed.context.period_id,
-                    account_key:feed.context.account_key, request_id:request})) {
+            if (state.pendingBattle) {
+                cancelUITimer(pending.timer); feed.pending = null;
+                showFeedPending(feed); updateFeedControls(); return;
+            }
+            var args = {scope:feed.context.scope, group:feed.group, page:index, period_id:feed.context.period_id,
+                account_key:feed.context.account_key, request_id:request};
+            if (feed.context.order_epoch) { args.order_epoch = feed.context.order_epoch; }
+            if (pending.anchor) { args.anchor_id = pending.anchor; }
+            if (!invoke('page', args)) {
                 cancelUITimer(pending.timer); fail();
             }
         }
+        feed.pending = pending; feed.error = null;
+        if (state.renderedFeed !== feed) { nodes.groups.setAttribute('aria-busy', 'true'); }
+        pending.timer = window.setTimeout(fail, timeout);
+        showFeedPending(feed); updateFeedControls();
         // Never invoke a synchronous native model callback from inside render.
         if (typeof window.requestAnimationFrame === 'function') { window.requestAnimationFrame(send); }
         else { window.setTimeout(send, 0); }
     }
+    function captureRefreshAnchor(index) {
+        var page = (state.cardPages || []).filter(function (item) { return item.index === index; })[0];
+        if (!page) { return null; }
+        var viewport = nodes.scroll.getBoundingClientRect(), top = viewport.top + pinnedFilterHeight();
+        var section = page.section.getBoundingClientRect(), node = null, offset = null;
+        page.cards.some(function (card) {
+            var box = card.getBoundingClientRect();
+            if (!(box.height > 1 && box.bottom > top && box.top < viewport.bottom)) { return false; }
+            node = card; offset = box.top - viewport.top; return true;
+        });
+        return {index:index, id:node && node.getAttribute('data-group-id'),
+            offset:offset,
+            sectionOffset:section.top - viewport.top, remaining:3, attempts:0, deadline:null};
+    }
+    function visibleRefreshPage(feed) {
+        var viewport = nodes.scroll.getBoundingClientRect(), scale = state.nativeScale || 1;
+        var edge = viewport.top + pinnedFilterHeight() + 24 * scale, current = null, last = null;
+        (state.cardPages || []).forEach(function (page) {
+            var box = page.section.getBoundingClientRect();
+            if (!(box.height > 1)) { return; }
+            if (current === null || box.top <= edge) { current = page.index; }
+            last = {index:page.index, bottom:box.bottom};
+        });
+        // The short last page may fit below the filter bar at the bottom.
+        if (last && last.bottom <= viewport.bottom + 2 * scale) { return last.index; }
+        return current === null ? feed.current : current;
+    }
+    function retargetFeedRefresh(feed, page) {
+        if (feed.start === page) { return; }
+        if (feed.pending) { cancelUITimer(feed.pending.timer); feed.pending = null; }
+        feed.start = feed.last = feed.current = page;
+        feed.error = null;
+        suspendResizePrefetch();
+    }
+    function deferFeedRefresh(feed) {
+        var work = feed.refreshInput;
+        if (work) {
+            work.frames = 0;
+            if (work.waiting && !state.scrollbarDrag) { work.waiting = false; work.schedule(); }
+            return;
+        }
+        work = {frames:0, attempts:0, offset:null, waiting:false, schedule:schedule}; feed.refreshInput = work;
+        function schedule() {
+            if (typeof window.requestAnimationFrame === 'function') { window.requestAnimationFrame(settle); }
+            else { window.setTimeout(settle, 16); }
+        }
+        function settle() {
+            if (state.destroyed || state.feed !== feed || feed.refreshInput !== work || state.renderedFeed === feed) { return; }
+            work.frames += 1; work.attempts += 1;
+            // Wheel and rail setters can be acknowledged on a later paint.
+            // Default keyboard scrolling can start after the input callback.
+            if (state.scrollbarDrag) { work.waiting = true; return; }
+            if (work.attempts < 60 && (work.frames < 8 ||
+                    battleScrollPending({requestedOffset:work.offset === null ? nodes.scroll.scrollTop : work.offset}))) {
+                schedule(); return;
+            }
+            feed.refreshInput = null;
+            render();
+        }
+        schedule();
+    }
+    function finishRefreshAnchor() {
+        var feed = state.feed, anchor = feed && feed.refreshAnchor;
+        if (!anchor || state.renderedFeed !== feed) { return; }
+        if (anchor.deadline === null) { anchor.deadline = Date.now() + 2000; }
+        if (Date.now() >= anchor.deadline || state.battleJump || state.pageJump || state.battleReturn) { feed.refreshAnchor = null; return; }
+        anchor.attempts += 1;
+        var page = (state.cardPages || []).filter(function (item) { return item.index === anchor.index; })[0];
+        var card = anchor.id && page && page.cards.filter(function (item) { return item.getAttribute('data-group-id') === anchor.id; })[0];
+        var node = card || (page && page.section), scroll = nodes.scroll;
+        var box = node && node.getBoundingClientRect(), viewport = scroll.getBoundingClientRect();
+        if (box && box.height > 1 && viewport.height > 1 && !state.cardFlowQueued) {
+            var offset = card ? anchor.offset : anchor.sectionOffset;
+            var origin = battleLayoutOffset(node, scroll);
+            var position = origin === null ? scroll.scrollTop + box.top - viewport.top : origin;
+            var destination = Math.max(0, Math.min(scrollbarMetrics().maximum, position - offset));
+            if (Math.abs(scroll.scrollTop - destination) > (state.nativeScale || 1)) {
+                scroll.scrollTop = destination;
+            }
+            if (Math.abs(scroll.scrollTop - destination) <= (state.nativeScale || 1)) { anchor.remaining -= 1; }
+        }
+        if (anchor.remaining <= 0 || anchor.attempts >= 40) { feed.refreshAnchor = null; }
+        else if (typeof window.requestAnimationFrame === 'function') { queueResize(); }
+        else { window.setTimeout(function () { if (state.feed === feed && feed.refreshAnchor === anchor) { queueResize(); } }, 16); }
+    }
     function prepareFeed(scope) {
+        var intent = state.orderIntent;
+        if (intent && intent.timer !== undefined && intent.group === state.group && state.feed && sameContext(intent.context)) {
+            return state.feed;
+        }
         var meta = scope.pagination && scope.pagination[state.group];
         if (!state.nativeSession || !meta || !hasNumber(meta.page) || !hasNumber(meta.pages) || !hasNumber(meta.total) ||
                 meta.pages < 1 || meta.page < 0 || meta.page >= meta.pages || meta.total < 0) { retireFeed(); return null; }
         var key = feedIdentity(scope), collectionKey = feedCollectionIdentity(scope), revision = String(scope.data_revision || JSON.stringify(scope.summary));
         var feed = state.feed, old = state.renderedFeed;
-        if (!feed || feed.key !== key || feed.revision !== revision) {
+        var focus = scope.battle_focus, target = state.highlightedBattle, following = battleOwnsViewport();
+        var focusedPage = following && focus && focus.request_id === target.request_id &&
+            String(focus.id) === target.id ? meta.page : null;
+        // A superseded navigation response can arrive after the focus response.
+        // Keep the mounted selection even if that reply has a different revision.
+        if (following && feed && feed.key === key && (meta.request_id || focus) && focusedPage === null) { return feed; }
+        if (feed && feed.key === key && feed.refreshing && feed !== old && (feed.pending || feed.refreshInput) &&
+                meta.total > 0 && feed.start < meta.pages && focusedPage === null) {
+            // The in-flight request is still for the visible page. Later
+            // revisions must not keep retiring and reissuing that request.
+            if (feed.revision !== revision) { feed.cache = {}; feed.signatures = {}; }
+            feed.revision = revision;
+        }
+        if (!feed || feed.key !== key || feed.revision !== revision || (focusedPage !== null && focusedPage !== feed.start)) {
             var ownedJump = state.pageJump && state.pageJump.feed === feed ? state.pageJump : null;
             var navigation = feed && feed.collectionKey === collectionKey && feed.pending && feed.pending.navigate ? feed.pending.page :
                 feed && feed.collectionKey === collectionKey ? ownedJump ? ownedJump.page : feed.navigationPage : null;
             var navigationDeadline = ownedJump ? ownedJump.deadline : feed && feed.navigationDeadline;
-            retireFeed();
-            var start = state.feedForceStart !== null ? state.feedForceStart : feed && feed.collectionKey === collectionKey ? feed.start : meta.page;
-            start = Math.max(0, Math.min(start, meta.pages - 1));
-            var count = !state.battleJump && old ? Math.max(1, old.last - old.start + 1) : 1;
-            var returning = state.battleReturn;
-            if (returning && returning.phase === 'restore' && sameContext(returning.origin.context) &&
-                    returning.origin.group === state.group && returning.origin.feed) {
-                start = Math.max(0, Math.min(returning.origin.feed.start, meta.pages - 1));
-                count = Math.max(1, returning.origin.feed.last - returning.origin.feed.start + 1);
-            }
             var topRequested = feed && feed.collectionKey === collectionKey && feed.topRequested;
+            var returning = state.battleReturn;
+            var refreshing = meta.total > 0 && state.feedForceStart === null && focusedPage === null && !hasNumber(navigation) &&
+                !topRequested && !state.battleJump && !returning && old && old.collectionKey === collectionKey;
+            retireFeed();
+            var start = state.feedForceStart !== null ? state.feedForceStart : focusedPage !== null ? focusedPage :
+                hasNumber(navigation) ? navigation : topRequested ? 0 : refreshing ? visibleRefreshPage(old) : meta.page;
+            start = Math.max(0, Math.min(start, meta.pages - 1));
+            var neighbor = returning && returning.mounted && state.feedForceStart !== null && hasNumber(returning.neighbor) ? returning.neighbor : start;
+            // Rebuild around one visible page. Previously visited pages can
+            // be loaded from the new revision as the user reaches either edge.
             feed = {key:key, collectionKey:collectionKey, contextKey:feedContextIdentity(), revision:revision, context:viewContext(), group:state.group, cache:{}, signatures:{}, pending:null,
-                error:null, start:start, last:Math.min(meta.pages - 1, start + count - 1), current:start,
+                error:null, start:Math.min(start, neighbor), last:Math.max(start, neighbor), current:start,
                 pages:meta.pages, total:meta.total, size:meta.page_size || 40, version:0, navigationPage:null, navigationDeadline:null,
-                topRequested:!!topRequested, prependAnchor:null};
+                topRequested:!!topRequested, prependAnchor:null, refreshing:!!refreshing, refreshAnchor:null};
             if (hasNumber(navigation)) {
                 feed.navigationPage = Math.max(0, Math.min(navigation, meta.pages - 1));
                 feed.navigationDeadline = navigationDeadline;
-                feed.start = Math.min(feed.start, feed.navigationPage); feed.last = Math.max(feed.last, feed.navigationPage);
             }
             state.feed = feed; state.feedForceStart = null;
+            if (refreshing) { suspendResizePrefetch(); }
         }
         feed.pages = meta.pages; feed.total = meta.total;
         feed.last = Math.min(feed.last, meta.pages - 1);
+        var anchor = null;
+        if (feed.refreshing && old && feed !== old && !feed.refreshInput && !feed.topRequested && focusedPage === null) {
+            if (state.scrollbarDrag) { deferFeedRefresh(feed); }
+            else {
+                if (!feed.refreshAnchor) {
+                    var visiblePage = visibleRefreshPage(old);
+                    feed.refreshAnchor = captureRefreshAnchor(visiblePage);
+                    retargetFeedRefresh(feed, Math.max(0, Math.min(visiblePage, meta.pages - 1)));
+                    if (feed.pending && feed.pending.anchor !== (feed.refreshAnchor && feed.refreshAnchor.id)) {
+                        cancelUITimer(feed.pending.timer); feed.pending = null;
+                    }
+                }
+                anchor = feed.refreshAnchor;
+            }
+        }
         var pending = feed.pending;
-        var matching = !pending || (meta.page === pending.page && (!meta.request_id || meta.request_id === pending.id));
+        var anchoredReply = pending && pending.anchor && meta.request_id === pending.id;
+        var matching = !pending || anchoredReply || (!pending.anchor && meta.page === pending.page &&
+            (!meta.request_id || meta.request_id === pending.id));
         if (matching) {
             var rows = scope[state.group] || [], signature = JSON.stringify(rows);
             if (Object.prototype.hasOwnProperty.call(feed.signatures, meta.page) && feed.signatures[meta.page] !== signature) { feed.version += 1; }
             feed.signatures[meta.page] = signature; feed.cache[meta.page] = rows.slice(0);
             if (pending) {
-                if (meta.page < feed.start && !pending.navigate && !feed.topRequested) { captureFeedAnchor(feed); }
+                if (meta.page < feed.start - 1 && !pending.navigate) { captureFeedAnchor(feed); }
                 cancelUITimer(pending.timer);
                 feed.pending = null; feed.error = null;
-                // A cancelled direct Top request may still fill its cache;
-                // it must not splice a gap into the user's current window.
-                if (meta.page >= feed.start - 1 && meta.page <= feed.last + 1) {
-                    feed.start = Math.min(feed.start, meta.page); feed.last = Math.max(feed.last, meta.page);
+                if (anchoredReply) {
+                    if (anchor) {
+                        retargetFeedRefresh(feed, meta.page);
+                        anchor.index = meta.page;
+                        // The server falls back to the requested page if the row left the period.
+                        if (!rows.some(function (row) { return String(row.id) === anchor.id; })) { anchor.id = null; }
+                    }
+                } else {
+                    // A cancelled direct Top request may still fill its cache;
+                    // it must not splice a gap into the user's current window.
+                    if (meta.page >= feed.start - 1 && meta.page <= feed.last + 1) {
+                        includeFeedPage(feed, meta.page, pending.navigate);
+                    }
                 }
                 if (pending.navigate) { feed.navigationPage = meta.page; }
             }
@@ -3728,7 +4965,14 @@
         }
         if (feed.topRequested && Object.prototype.hasOwnProperty.call(feed.cache, 0)) { revealFeedTop(feed); }
         if (!feed.pending && feed.error === null && feed.topRequested) { requestFeedPage(feed, 0, false); }
-        if (!feed.pending && feed.error === null && !feed.topRequested) {
+        if (!feed.pending && feed.error === null && !feed.topRequested && !feed.refreshInput) {
+            if (anchor && anchor.id) {
+                var located = Object.keys(feed.cache).some(function (page) {
+                    if (!feed.cache[page].some(function (row) { return String(row.id) === anchor.id; })) { return false; }
+                    retargetFeedRefresh(feed, Number(page)); anchor.index = Number(page); return true;
+                });
+                if (!located) { requestFeedPage(feed, feed.start, false); }
+            }
             for (var index = feed.start; index <= feed.last; index += 1) {
                 if (!Object.prototype.hasOwnProperty.call(feed.cache, index)) { requestFeedPage(feed, index, false); break; }
             }
@@ -3766,20 +5010,26 @@
         var meta = scope.pagination && scope.pagination[state.group];
         nodes['list-meta'].textContent = t('groups.' + state.group + '.total', [number(meta ? meta.total : (scope[state.group] || []).length)]);
         if (feed) {
+            if (feed.refreshing && state.renderedFeed !== feed && (feed.refreshInput || feed.error !== null ||
+                    (feed.pending && feed.pending.anchor))) { complete = false; }
             for (var index = feed.start; index <= feed.last; index += 1) {
                 if (!Object.prototype.hasOwnProperty.call(feed.cache, index)) { complete = false; break; }
             }
             if (!complete && state.renderedFeed && state.groupCards && state.groupCards.length) {
                 stageFeedContext(feed.contextKey !== state.renderedFeed.contextKey);
-                nodes.groups.setAttribute('aria-busy', 'true'); updateFeedControls(); return;
+                nodes.groups.setAttribute('aria-busy', String(feed.error === null)); updateFeedControls(); return;
             }
         }
         var renderKey = [state.language, state.appearanceCSS, feed && feed.version].join('|');
         var reuse = feed && state.renderedFeed === feed && state.cardRenderKey === renderKey;
         if (!reuse) {
+            if (feed && feed.refreshing) {
+                feed.refreshing = false;
+                suspendResizePrefetch();
+            }
             var previousHeight = nodes.groups.getBoundingClientRect().height;
             if (previousHeight > 0) { nodes.groups.style.minHeight = previousHeight + 'px'; state.groupMinHeight = true; }
-            invalidateCardFlow(); clear(nodes.groups);
+            invalidateCardFlow(); retireHistoryCards(); clear(nodes.groups);
             nodes.groups.className = 'ss-card-layout' + (feed ? ' ss-feed-layout' : '');
             nodes.groups.setAttribute('role', 'list'); nodes.groups.removeAttribute('aria-owns');
             state.groupCards = []; state.cardPages = []; state.cardLayoutWide = null; state.cardLayoutKey = null;
@@ -3799,6 +5049,20 @@
             // Replace a loading boundary only after the new page has its full
             // height, so a viewport at the old bottom never clamps upward.
             if (pending && pending.parentNode) { pending.parentNode.removeChild(pending); }
+            state.cardPages = state.cardPages.filter(function (page) {
+                if (page.index >= feed.start && page.index <= feed.last) { return true; }
+                page.cards.forEach(function (card) { if (card._ssHistoryDispose) { card._ssHistoryDispose(); } });
+                page.section.parentNode.removeChild(page.section);
+                return false;
+            });
+            // Retain nearby results for a quick reversal, and page one for
+            // Top. Older pages can be requested again with the current order.
+            Object.keys(feed.cache).forEach(function (index) {
+                var page = Number(index);
+                if (page && (page < feed.start - 1 || page > feed.last + 1)) {
+                    delete feed.cache[index]; delete feed.signatures[index];
+                }
+            });
             state.cardPages.sort(function (a, b) { return a.index - b.index; });
             var cursor = nodes.groups.firstElementChild;
             state.cardPages.forEach(function (page) {
@@ -3807,6 +5071,8 @@
             });
             state.groupCards = []; state.list = [];
             state.cardPages.forEach(function (page) { state.groupCards = state.groupCards.concat(page.cards); state.list = state.list.concat(page.items); });
+            state.renderedCount = state.groupCards.length;
+            state.loadedCount = Math.max(40, state.renderedCount);
             showFeedPending(feed); updateFeedControls();
         } else {
             state.list = ordered(scope[state.group] || [], getOrder(scope));
@@ -3901,6 +5167,7 @@
         var shift = height < nodes.scroll.clientHeight - 30 * state.nativeScale ? Math.max(0, logicalTop - base) : 0;
         if (state.filterShift !== shift) { state.filterShift = shift; panel.style.transform = shift ? 'translateY(' + shift + 'px)' : ''; }
         if (panel.classList.contains('is-pinned') !== (shift > 0)) { panel.classList[shift > 0 ? 'add' : 'remove']('is-pinned'); }
+        if (state.openSelect && nodes.scroll.contains(state.openSelect.holder)) { positionSelect(); }
         if (nodes['scroll-top']) {
             nodes['scroll-top'].style.display = logicalTop > 60 * state.nativeScale ? 'flex' : 'none';
             nodes['scroll-top'].style.bottom = Math.max(48 * state.nativeScale,
@@ -3927,7 +5194,7 @@
     }
     function beginPageJump(feed, page, deadline) {
         cancelPageJump();
-        feed.prependAnchor = null; feed.navigationPage = null; feed.navigationDeadline = null;
+        feed.prependAnchor = null; feed.refreshAnchor = null; feed.navigationPage = null; feed.navigationDeadline = null;
         feed.current = page;
         state.pageJump = {feed:feed, page:page, attempts:0,
             deadline:hasNumber(deadline) ? deadline : Date.now() + 10000,
@@ -3960,14 +5227,7 @@
                 nodes.groups.getAttribute('aria-busy') === 'true') { retryPageJump(jump); return; }
         // A native setter and its rectangles can acknowledge different frames.
         // Keep the destination until both describe the same scroll position.
-        if (battleScrollPending(jump)) {
-            // A setter issued before the native content range grows can be
-            // clamped or dropped. Reissue the owned value without combining
-            // an old getter with a newer rectangle to derive another target.
-            state.scrollTarget = jump.requestedOffset;
-            nodes.scroll.scrollTop = jump.requestedOffset;
-            retryPageJump(jump); return;
-        }
+        if (battleScrollPending(jump, true)) { retryPageJump(jump); return; }
         jump.requestedOffset = null;
         var target = null;
         (state.cardPages || []).some(function (page) { if (page.index === jump.page) { target = page.section; return true; } return false; });
@@ -3996,9 +5256,19 @@
         if (jump.stable >= 3 && now - jump.settledSince >= 500) { cancelPageJump(); return; }
         retryPageJump(jump);
     }
+    function suspendResizePrefetch() {
+        // Reflow can clamp scrollTop or reposition a selected battle, and the
+        // resulting native scroll event can arrive well after mouse release.
+        // Keep passive pagination off this view until real scrolling resumes.
+        state.resizeFeedGuard = state.feed ? {view:state.viewKey, feed:state.feed} : null;
+        state.scrollbarWork = null;
+    }
     function loadNearEdges() {
         if (state.destroyed) { return; }
         updatePinnedFilters();
+        var guard = state.resizeFeedGuard;
+        if (state.pendingBattle || state.battleReturn || state.orderIntent || battleOwnsViewport() || state.resize ||
+                (guard && guard.view === state.viewKey && guard.feed === state.feed)) { return; }
         if (state.renderedFeed && state.feed === state.renderedFeed) {
             var feed = state.feed;
             if (feed.pending || feed.error !== null || feed.topRequested || state.pageJump || state.battleJump) { return; }
@@ -4028,12 +5298,7 @@
             event.stopPropagation();
             return;
         }
-        var target = event.target, history = null;
-        var ancestor = target;
-        while (ancestor && ancestor !== nodes.scroll && ancestor !== root) {
-            if (ancestor.classList && ancestor.classList.contains('ss-history-body')) { history = ancestor; break; }
-            ancestor = ancestor.parentNode;
-        }
+        var target = event.target;
         while (target && target !== nodes.scroll && target !== root) { target = target.parentNode; }
         if (target !== nodes.scroll) { return; }
         var vertical = event.deltaY;
@@ -4056,14 +5321,14 @@
         if (event.deltaMode === 2) { step = -vertical * nodes.scroll.clientHeight; }
         step *= state.scrollSpeed;
         event.preventDefault(); event.stopPropagation();
-        if (history) {
-            var inner = Math.max(0, Math.min(history.scrollHeight - history.clientHeight, history.scrollTop + step));
-            if (inner !== history.scrollTop) { history.scrollTop = inner; return; }
-        }
         var last = Math.max(0, nodes.scroll.scrollHeight - nodes.scroll.clientHeight);
         var current = state.scrollTarget === null ? nodes.scroll.scrollTop : state.scrollTarget;
+        var work = state.feed && state.feed.refreshInput;
+        if (work && work.offset !== null) { current = work.offset; }
+        var destination = Math.max(0, Math.min(last, current + step));
+        if (work) { work.offset = destination; }
         state.scrollTarget = null;
-        nodes.scroll.scrollTop = Math.max(0, Math.min(last, current + step));
+        nodes.scroll.scrollTop = destination;
         /* Some client revisions deliver programmatic scroll events later.
            Appending near the end must not depend on another wheel notch. */
         loadNearEdges();
@@ -4089,23 +5354,44 @@
         nodes.scroll.scrollTop = target;
     }
     function onScrollIntent(event) {
+        if (state.openSelect && state.openSelect.menu.contains(event.target)) { return; }
+        var wheel = event.type === 'wheel';
+        if (wheel) {
+            if (event.defaultPrevented || event.shiftKey || (state.bound && event.cancelable === false) ||
+                    !hasNumber(event.deltaY) || Math.abs(event.deltaY) <= Math.abs(event.deltaX || 0)) { return; }
+        } else if (event.type === 'keydown') {
+            var key = event.key || event.keyCode, target = event.target;
+            if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+                    ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 38, 40, 33, 34, 36, 35, 32].indexOf(key) < 0) { return; }
+            while (target && target !== nodes.scroll) {
+                if (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' ||
+                        target.onkeydown || (target.tagName === 'BUTTON' && (key === ' ' || key === 32))) { return; }
+                target = target.parentNode;
+            }
+        } else if (event.type !== 'scrollbar' &&
+                (event.type !== 'mousedown' || event.button !== 0 || event.target !== nodes.scroll)) { return; }
+        var feed = state.feed, visible = state.renderedFeed;
+        var staged = feed && visible && feed !== visible && feed.collectionKey === visible.collectionKey;
+        var stagedJump = staged && (hasNumber(feed.navigationPage) || feed.topRequested ||
+            (feed.pending && feed.pending.navigate) || (state.pageJump && state.pageJump.feed === feed));
         cancelBattleNavigation();
         cancelPageJump();
-        if (state.feed) { state.feed.navigationPage = null; }
-        if (state.feed) { state.feed.topRequested = false; state.feed.prependAnchor = null; }
-        if (state.feed && state.feed.pending) { state.feed.pending.navigate = false; }
+        if (feed) {
+            feed.navigationPage = null; feed.topRequested = false;
+            feed.prependAnchor = null; feed.refreshAnchor = null;
+            if (feed.pending) { feed.pending.navigate = false; }
+        }
+        if (state.highlightedBattle) { state.highlightedBattle.followViewport = false; }
+        state.resizeFeedGuard = null;
+        if (stagedJump) {
+            // The explicit destination has yielded to the user's scroll.
+            if (feed.pending) { cancelUITimer(feed.pending.timer); feed.pending = null; }
+            feed.error = null; feed.refreshing = true;
+        }
+        if (staged && feed.refreshing) { deferFeedRefresh(feed); }
         // Native wheel input consumes the pending logical offset itself before
         // cancelling restoration; its DOM getter can still expose an old frame.
-        if (event.type === 'wheel' && state.bound) { return; }
-        if (event.type === 'keydown') {
-            var key = event.key || event.keyCode;
-            if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 38, 40, 33, 34, 36, 35, 32].indexOf(key) < 0) { return; }
-        }
-        var target = event.target;
-        while (target && target !== nodes.scroll) {
-            if (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.tagName === 'SELECT') { return; }
-            target = target.parentNode;
-        }
+        if (wheel && state.bound) { return; }
         // A wheel, scrollbar drag or scrolling key after rendering belongs to
         // the user; a queued layout must not undo that newer movement.
         state.scrollTarget = null;
@@ -4144,16 +5430,17 @@
             hasInstance ? t('scope.launch.short') : t('scope.launch');
         var scope = currentScope();
         if (!scope || !scope.summary) { return; }
-        var mapContext = JSON.stringify([payload.account_key, scopeName(), scope.period_id]);
+        var mapContext = JSON.stringify([payload.account_key, scopeName(), scope.period_id, scope.order_epoch]);
         if (mapContext !== state.mapContext) { state.openMaps = {}; state.mapContext = mapContext; }
         if (state.highlightedBattle && !sameContext(state.highlightedBattle.context)) { clearBattleTarget(); }
         consumeBattleFocus(scope);
         var page = scope.pagination && scope.pagination[state.group];
         var viewKey = JSON.stringify([payload.account_key, scopeName(), state.group,
-            scope.period_id, scope.from_point, scope.to_point, scope.from_date, scope.to_date, page && page.page]);
+            scope.period_id, scope.order_epoch, scope.from_point, scope.to_point, scope.from_date, scope.to_date, page && page.page]);
         var oldTop = state.scrollTarget === null ? nodes.scroll.scrollTop : state.scrollTarget;
+        var scrollingRefresh = state.feed && state.feed.refreshInput;
         state.viewKey = viewKey;
-        state.scrollTarget = oldTop;
+        if (!scrollingRefresh) { state.scrollTarget = oldTop; }
         selected('ss-scope-launch', state.scope === 'launch');
         selected('ss-scope-manual', state.scope === 'manual');
         selected('ss-scope-instance', state.scope === 'instance');
@@ -4173,13 +5460,16 @@
         renderSortDataWarning(scope);
         nodes.reset.disabled = state.scope === 'launch' || loading || !!loadError;
         nodes['time-point-controls'].style.display = timeline ? 'flex' : 'none';
-        nodes['time-point'].disabled = !!payload.loading || !!payload.load_error;
+        nodes['time-point'].disabled = !!payload.loading || !!payload.load_error || !!payload.scopes.launch.loading;
         nodes['time-point-name'].disabled = nodes['time-point'].disabled;
-        var pointCount = timeline && (timeline.time_points || []).length;
-        if (state.timePointAccount !== payload.account_key || state.timePointCount !== pointCount) {
+        var pointResult = timeline && timeline.time_point_result;
+        if (state.timePointAccount !== payload.account_key) {
             state.timePointAccount = payload.account_key;
-            state.timePointCount = pointCount;
+            state.timePointRequest = null;
             state.timePointEdited = false;
+        } else if (state.timePointRequest && pointResult && pointResult.request_id === state.timePointRequest) {
+            state.timePointRequest = null;
+            if (pointResult.saved === true) { state.timePointEdited = false; }
         }
         if (!state.timePointEdited) { nodes['time-point-name'].value = date(Date.now() / 1000, false); }
         // A selected projection can be replaced while it is loading or has
@@ -4199,7 +5489,7 @@
                 nodes.scroll.scrollTop = oldTop; queueResize(); return;
             }
             clear(nodes.summary);
-            clear(nodes.groups);
+            retireHistoryCards(); clear(nodes.groups);
             state.list = [];
             state.renderedCount = 0;
             state.cardPages = []; state.groupCards = []; state.renderedFeed = null;
@@ -4239,50 +5529,97 @@
                 append(notices, element('p', 'ss-data-notice', visibleWarnings[warningIndex]));
             }
         }
+        var watched = battleOwnsViewport() && state.highlightedBattle;
+        var previousTarget = watched && renderedBattleTarget(watched.id);
         renderGroups(scope);
+        if (watched && !state.battleJump) {
+            var renderedTarget = renderedBattleTarget(watched.id);
+            if (renderedTarget && renderedTarget !== previousTarget) { startBattleJump(watched, true); }
+        }
         var status = [];
         if (scope.pending > 0) { status.push(t('status.pending', [number(scope.pending)])); }
         if (visibleWarnings.length) { status.push(t('status.notes', [visibleWarnings.length])); }
         setStatus(state.actionError || status.join(' · '));
-        nodes.scroll.scrollTop = oldTop;
+        if (!scrollingRefresh && !(state.feed && state.feed.prependAnchor)) { nodes.scroll.scrollTop = oldTop; }
         queueResize();
     }
     function update(payload) {
-        closeSelect(false);
         if (state.destroyed) { return false; }
         try {
             var value = unwrap(payload);
             if (typeof value === 'string') { value = JSON.parse(value); }
+            if (value && value.window_settings_update) {
+                var settings = unwrap(value.window_settings_update), pending = state.windowPending;
+                var result = settings && unwrap(settings.window_settings_result);
+                if (!state.payload || !settings || settings.account_key !== state.payload.account_key ||
+                        !pending || !result || result.request_id !== pending.id) { return true; }
+                var windowPrefs = copyWindowSettings(unwrap(settings.window_settings));
+                if (!state.payload.appearance) { state.payload.appearance = {}; }
+                state.payload.appearance.window_settings = windowPrefs;
+                state.payload.appearance.window_settings_result = result;
+                state.payload.window_size = [windowPrefs.restored_width, windowPrefs.restored_height];
+                applyWindowSettings(windowPrefs, result);
+                return true;
+            }
             if (value && value.resize_gesture) {
-                var gesture = value.resize_gesture;
-                if (state.resize && gesture.token === String(state.resizeSequence)) {
-                    state.resize.native = true;
-                    setLogicalSize(gesture.width, gesture.height, state.resize.corner);
-                    if (!gesture.active) { endResize(false); }
+                var gesture = value.resize_gesture, drag = state.resize;
+                var numbered = hasNumber(gesture.sequence);
+                if (drag && gesture.token === drag.token && (!gesture.active || !drag.ending) &&
+                        (!numbered || gesture.sequence > drag.sample)) {
+                    closeSelect(false);
+                    drag.native = true;
+                    if (numbered) { drag.sample = gesture.sequence; }
+                    setLogicalSize(gesture.width, gesture.height);
+                    if (gesture.active) {
+                        watchResizeRelease(drag, 1500);
+                        queueResize();
+                    } else { finishResize(drag, false); }
                 }
                 return true;
             }
             if (!value || typeof value !== 'object' || !value.scopes ||
                     !value.scopes.launch || !value.scopes.manual) { throw new Error('Invalid snapshot'); }
+            if (hasOlderOrderReply(value) || hasOlderPageReply(value) || hasOlderHistoryReply(value)) { return true; }
             var intent = state.orderIntent;
             if (intent) {
                 var intended = value.scopes[intent.context.scope];
-                if (value.account_key === intent.context.account_key && intended && intended.period_id === intent.context.period_id) {
+                var sameOwner = value.account_key === intent.context.account_key && intended &&
+                    intended.period_id === intent.context.period_id && (!intended.order_epoch || intended.order_epoch === intent.epoch);
+                if (!sameOwner || orderingUnavailable(intended, value)) { clearOrderIntent(); }
+                else {
                     var actual = intended.ordering && intended.ordering[intent.group];
-                    if (actual && !orderingUnavailable(intended, value) && ['metric', 'statistic', 'direction', 'chronology'].some(function (key) {
-                        return actual[key] !== intent.options[key];
-                    })) { return true; }
+                    var meta = intended.pagination && intended.pagination[intent.group];
+                    // A refresh can contain the same options as a newer
+                    // request (for example when switching A → B → A).
+                    if (!meta || meta.order_request_id !== intent.id || !sameBattleOriginOrder(actual, intent.options)) {
+                        var latest = intent.deferred || state.payload;
+                        var latestRevision = latest.scopes[intent.context.scope].data_revision;
+                        var olderTimestamp = intended.data_revision === latestRevision && hasNumber(latest.generated_at) &&
+                            hasNumber(value.generated_at) && value.generated_at < latest.generated_at;
+                        if (!olderTimestamp && !earlierDataRevision(intended.data_revision, latestRevision)) {
+                            intent.deferred = value;
+                        }
+                        return true;
+                    }
+                    if (intent.timer !== undefined) {
+                        retireFeed(); state.feedForceStart = 0;
+                    }
+                    clearOrderIntent();
                 }
-                state.orderIntent = null;
             }
+            if (state.openSelect && !state.openSelect.owner) { closeSelect(false); }
             if (recoveryOnlyUpdate(value) || historyOnlyUpdate(value)) { return true; }
             if (state.payload && state.payload.account_key !== value.account_key) {
+                closeSelect(false);
                 showReset(false);
+                if (state.resize) { finishResize(state.resize, true, false); }
+                if (state.dragging) { endNativeDrag(); }
+                if (state.scrollbarDrag) { endScrollbar(); }
                 resetWindowSettings();
                 state.openBattles = {};
                 state.openMaps = {};
                 state.customDates = {}; state.customRangeKey = null;
-                clearBattleTarget(); retireFeed(); state.renderedFeed = null; state.orderIntent = null;
+                clearBattleTarget(); retireFeed(); state.renderedFeed = null;
                 state.cardPages = []; state.groupCards = []; state.feedForceStart = null;
                 state.filterBase = null;
                 resetViewScroll();
@@ -4293,6 +5630,8 @@
                 state.logicalSize = null;
             }
             state.payload = value;
+            var menuOwner = state.openSelect && state.openSelect.owner;
+            if (menuOwner && (!sameContext(menuOwner.context) || state.group !== menuOwner.group)) { closeSelect(false); }
             state.actionError = null;
             applyLanguage(value.localization);
             applyAppearance(value.appearance);
@@ -4301,19 +5640,25 @@
             if (state.bound) { queueResize(); }
             return true;
         } catch (error) {
-            state.orderIntent = null;
+            closeSelect(false);
+            clearOrderIntent();
             setActionError(t('error.snapshot'));
             return false;
         }
     }
     function recoveryOnlyUpdate(value) {
-        if (!state.payload || state.actionError || !state.groupCards || !state.groupCards.length) { return false; }
+        if (!state.payload || !value.recovery || state.actionError || !state.groupCards ||
+                !state.groupCards.length || !canReuseAppearance(value)) { return false; }
         function signature(snapshot) {
-            return JSON.stringify(snapshot, function (key, item) {
-                return key === 'recovery' || (this === snapshot && key === 'generated_at') ? undefined : item;
+            var recovery = [];
+            var data = JSON.stringify(snapshot, function (key, item) {
+                if (key === 'recovery') { recovery.push(item); return undefined; }
+                return this === snapshot && key === 'generated_at' ? undefined : item;
             });
+            return {data:data, recovery:JSON.stringify(recovery)};
         }
-        if (signature(state.payload) !== signature(value)) { return false; }
+        var before = signature(state.payload), after = signature(value);
+        if (before.data !== after.data || before.recovery === after.recovery) { return false; }
         state.payload = value;
         var scope = currentScope(), lookup = {};
         (scope.battles || []).forEach(function (item) { lookup['$' + item.id] = item; });
@@ -4348,23 +5693,27 @@
         }
         return true;
     }
-    function historyOnlyUpdate(value) {
-        if (!state.payload || !state.groupCards || !state.groupCards.length ||
-                state.actionError || (state.group !== 'maps' && state.group !== 'vehicles') || state.feed !== state.renderedFeed) { return false; }
+    function canReuseAppearance(value) {
         try {
             var appearance = unwrap(value.appearance), css = appearance && unwrap(appearance.panel_css);
             if (typeof css === 'string' && css && (css !== state.appearanceCSS || !state.appearanceNode || !state.appearanceNode.parentNode)) {
-                // A failed or externally removed cosmetic node needs the normal
-                // update path to retry before an unchanged history payload can win.
+                // The ordinary update retries a failed or removed stylesheet.
                 return false;
             }
         } catch (error) {
             // Keep native wrapper failures inside applyAppearance's fallback.
             return false;
         }
+        return true;
+    }
+    function historyOnlyUpdate(value) {
+        if (!state.payload || !state.groupCards || !state.groupCards.length || state.actionError ||
+                (state.group !== 'maps' && state.group !== 'vehicles') || state.feed !== state.renderedFeed ||
+                !canReuseAppearance(value)) { return false; }
         function signature(snapshot) {
             return JSON.stringify(snapshot, function (key, item) {
-                return key === 'battle_list' || key === 'battle_history' || (this === snapshot && key === 'generated_at') ? undefined : item;
+                return key === 'battle_list' || key === 'battle_history' || key === 'history_navigation_revision' ||
+                    (this === snapshot && key === 'generated_at') ? undefined : item;
             });
         }
         if (signature(state.payload) !== signature(value)) { return false; }
@@ -4432,14 +5781,18 @@
             return true;
         } catch (error) { return false; }
     }
-    function endNativeDrag() {
-        if (!state.dragging) { return; }
+    function recoverNativeDrag(event) {
+        if (state.dragging && primaryButtonMissing(event)) { endNativeDrag(); }
+    }
+    function endNativeDrag(event) {
+        if (!state.dragging || otherButtonReleased(event)) { return; }
         state.dragging = false;
         nativeMove(false);
         invoke('drag', {active:false});
     }
     function beginNativeDrag(event) {
-        if (!event || event.button !== 0 || state.dialog || state.dragging || (state.windowPrefs && state.windowPrefs.maximized)) { return; }
+        if (!event || event.button !== 0 || state.dialog || state.dragging || state.resize || state.scrollbarDrag ||
+                state.backgroundDrag || (state.windowPrefs && state.windowPrefs.maximized)) { return; }
         var target = event.target;
         while (target && target !== nodes.titlebar) {
             if (target === nodes['title-actions'] || target === nodes.close || target.tagName === 'BUTTON') { return; }
@@ -4473,19 +5826,19 @@
         closeSelect(false);
         if (!state.payload || !state.payload.scopes[scope]) { return; }
         cancelBattleNavigation();
-        state.orderIntent = null; if (state.scope !== scope) { clearBattleTarget(); state.feedForceStart = 0; }
+        clearOrderIntent(); if (state.scope !== scope) { clearBattleTarget(); state.feedForceStart = 0; }
         state.scope = scope; state.loadedCount = 40;
         showReset(false); render();
     }
     function switchGroup(group) {
         closeSelect(false);
         cancelBattleNavigation();
-        state.orderIntent = null; if (state.group !== group) { clearBattleTarget(); state.feedForceStart = 0; }
+        clearOrderIntent(); if (state.group !== group) { clearBattleTarget(); state.feedForceStart = 0; }
         if (state.group !== group) { state.loadedCount = 40; }
         state.group = group; render();
     }
     function changePage(direction) {
-        if (state.destroyed || !state.payload || !state.payload.scopes) { return; }
+        if (state.destroyed || state.orderIntent || !state.payload || !state.payload.scopes) { return; }
         var feed = state.renderedFeed;
         if (!feed || state.feed !== feed || feed.pending) { return; }
         var page = feed.current + direction;
@@ -4494,26 +5847,28 @@
         if (Object.prototype.hasOwnProperty.call(feed.cache, page)) {
             beginPageJump(feed, page);
             if (page < feed.start || page > feed.last) {
-                feed.start = Math.min(feed.start, page); feed.last = Math.max(feed.last, page); render();
+                includeFeedPage(feed, page, true); render();
             } else { finishPageJump(); }
         } else { requestFeedPage(feed, page, true); }
     }
     document.getElementById('ss-page-previous').onclick = function () { changePage(-1); };
     document.getElementById('ss-page-next').onclick = function () { changePage(1); };
     if (nodes['scroll-top']) { nodes['scroll-top'].onclick = function () {
+        var returning = !!state.battleReturn;
         cancelBattleNavigation(); clearBattleTarget(); cancelPageJump();
         if (state.feed) {
-            var feed = state.feed; feed.prependAnchor = null;
+            var feed = state.feed; feed.prependAnchor = null; feed.refreshAnchor = null;
+            feed.refreshInput = null; feed.refreshing = false;
             // Keep the requested data, but let Top supersede its old destination.
             feed.navigationPage = null; feed.errorNavigate = false;
             if (feed.pending) { feed.pending.navigate = false; }
-            if (feed.start > 0) {
+            if (feed.start > 0 || state.renderedFeed !== feed) {
                 feed.topRequested = true; feed.error = null;
-                if (feed.pending && feed.pending.page !== 0) { cancelUITimer(feed.pending.timer); feed.pending = null; }
+                if (feed.pending && (feed.pending.page !== 0 || feed.pending.anchor)) { cancelUITimer(feed.pending.timer); feed.pending = null; }
                 if (Object.prototype.hasOwnProperty.call(feed.cache, 0)) { revealFeedTop(feed); render(); }
                 else if (!feed.pending) { requestFeedPage(feed, 0, false); }
             }
-        }
+        } else if (returning) { state.feedForceStart = 0; render(); }
         resetViewScroll(); updatePinnedFilters();
         queueResize();
     }; }
@@ -4526,16 +5881,22 @@
     document.getElementById('ss-group-battles').onclick = function () { switchGroup('battles'); };
     nodes.close.onclick = function () { if (state.dialog) { showReset(false); } else { invoke('close'); } };
     nodes.refresh.onclick = function () {
+        if (state.orderIntent) {
+            cancelBattleNavigation(); clearOrderIntent(); renderSelects(currentScope());
+        }
         if (state.feed && state.feed.error !== null) { requestFeedPage(state.feed, state.feed.error, false); }
         else { invoke('refresh'); }
     };
     nodes['time-point'].onclick = function () {
         if (state.payload && !nodes['time-point'].disabled) {
             if (!state.timePointEdited) { nodes['time-point-name'].value = date(Date.now() / 1000, false); }
-            invoke('time_point', {account_key:state.payload.account_key, name:nodes['time-point-name'].value});
+            var request = 'point-' + Date.now().toString(36) + '-' + (++state.timePointSequence);
+            state.timePointRequest = request;
+            if (!invoke('time_point', {account_key:state.payload.account_key, name:nodes['time-point-name'].value,
+                    request_id:request})) { state.timePointRequest = null; }
         }
     };
-    nodes['time-point-name'].oninput = function () { state.timePointEdited = true; };
+    nodes['time-point-name'].oninput = function () { state.timePointEdited = true; state.timePointRequest = null; };
     nodes['time-point-name'].onkeydown = function (event) {
         if ((event.key === 'Enter' || event.keyCode === 13) && !event.isComposing) {
             event.preventDefault();
@@ -4552,6 +5913,7 @@
     nodes.scroll.addEventListener('scroll', queueScrollEdges);
     root.addEventListener('wheel', onNativeWheel, false);
     nodes.titlebar.addEventListener('mousedown', beginNativeDrag);
+    document.addEventListener('mousemove', recoverNativeDrag, true);
     document.addEventListener('mouseup', endNativeDrag);
     window.addEventListener('blur', endNativeDrag);
     function onKeyDown(event) {
@@ -4611,16 +5973,22 @@
         state.diagnostics[stage] = true;
         invoke('diagnostic', {stage:stage, width:width || 0, height:height || 0, scale:state.nativeScale});
     }
-    function resizeNative() {
+    function resizeNative(requested) {
         if (!state.bound) { return; }
-        var rect = root.getBoundingClientRect(), bounds = windowSizeBounds();
-        // A stale pre-minimum native rectangle must not resize the Wulf
-        // surface below the dimensions already requested by the document.
-        var validWidth = hasNumber(rect.width) && rect.width >= bounds.minWidth * state.nativeScale - 0.5 && rect.width <= bounds.maxWidth * state.nativeScale + 0.5;
-        var validHeight = hasNumber(rect.height) && rect.height >= bounds.minHeight * state.nativeScale - 0.5 && rect.height <= bounds.maxHeight * state.nativeScale + 0.5;
-        var fallback = validWidth && validHeight ? null : resizePanelDimensions(rect);
-        var width = Math.max(1, Math.ceil(validWidth ? rect.width : fallback.width * state.nativeScale));
-        var height = Math.max(1, Math.ceil(validHeight ? rect.height : fallback.height * state.nativeScale));
+        var scale = state.nativeScale, width, height;
+        if (requested) {
+            // The previous Gameface rectangle can still be within bounds.
+            // An owned gesture already supplies the clamped logical size.
+            width = Math.max(1, Math.ceil(requested.width * scale));
+            height = Math.max(1, Math.ceil(requested.height * scale));
+        } else {
+            var rect = root.getBoundingClientRect(), bounds = windowSizeBounds();
+            var validWidth = hasNumber(rect.width) && rect.width >= bounds.minWidth * scale - 0.5 && rect.width <= bounds.maxWidth * scale + 0.5;
+            var validHeight = hasNumber(rect.height) && rect.height >= bounds.minHeight * scale - 0.5 && rect.height <= bounds.maxHeight * scale + 0.5;
+            var fallback = validWidth && validHeight ? null : resizePanelDimensions(rect);
+            width = Math.max(1, Math.ceil(validWidth ? rect.width : fallback.width * scale));
+            height = Math.max(1, Math.ceil(validHeight ? rect.height : fallback.height * scale));
+        }
         if (state.nativeWidth === width && state.nativeHeight === height) { return; }
         state.nativeWidth = width;
         state.nativeHeight = height;
@@ -4643,7 +6011,7 @@
         var maximumWidth = Math.max(1, width - (state.bound && knownWidth ? 20 : 0)) / scale;
         var maximumHeight = Math.max(1, height - (state.bound && knownHeight ? 20 : 0)) / scale;
         return {maxWidth:maximumWidth, maxHeight:maximumHeight,
-            minWidth:Math.min(550, maximumWidth), minHeight:Math.min(730, maximumHeight)};
+            minWidth:Math.min(625, maximumWidth), minHeight:Math.min(730, maximumHeight)};
     }
     function scrollContentInset() {
         var scale = state.nativeScale || 1, inset = 38;
@@ -4654,13 +6022,12 @@
         } catch (ignored) { /* The owned rail's shipped padding is the first-layout fallback. */ }
         return inset;
     }
-    function setLogicalSize(width, height, edge) {
+    function setLogicalSize(width, height) {
         var bounds = windowSizeBounds();
         state.logicalSize = {
             width: Math.min(bounds.maxWidth, Math.max(bounds.minWidth, width)),
             height: Math.min(bounds.maxHeight, Math.max(bounds.minHeight, height))
         };
-        queueResize();
     }
     function consumeResizeInput(event) {
         if (event && typeof event.preventDefault === 'function') { event.preventDefault(); }
@@ -4806,68 +6173,96 @@
     function beginResize(event) {
         if (event.button !== 0) { return; }
         consumeResizeInput(event);
-        if (state.resize || state.dragging || state.dialog) { return; }
+        if (state.resize || state.dragging || state.backgroundDrag || state.scrollbarDrag || state.dialog) { return; }
         if (state.windowPrefs && state.windowPrefs.maximized) { return; }
+        suspendResizePrefetch();
         var rect = root.getBoundingClientRect();
         var grip = event.currentTarget, corner = grip.getAttribute('data-corner') || 'se';
         focusControl(grip);
-        state.resize = {x:event.clientX, y:event.clientY, width:rect.width, height:rect.height,
-            pointer:event.pointerId, grip:grip, corner:corner, native:false};
-        state.resizeSequence += 1;
+        var drag = state.resize = {x:event.clientX, y:event.clientY, width:rect.width, height:rect.height,
+            pointer:event.pointerId, grip:grip, corner:corner, native:false, token:String(++state.resizeSequence), sample:0,
+            releaseTimer:null, surfaceTimer:null, layoutTimer:null, layoutWidth:resizePanelDimensions(rect).width};
+        state.resizeMeasureToken += 1;
+        state.resizeQueued = false;
         state.resizeLast = Date.now() - 100;
         requestResizeCursor(grip, true);
-        trackResizeOnStage(state.resize, true);
+        trackResizeOnStage(drag, true);
         if (event.pointerId !== undefined && typeof grip.setPointerCapture === 'function') {
             try { grip.setPointerCapture(event.pointerId); } catch (error) { /* The game-level gesture also tracks outside the document. */ }
         }
         if (state.bound) {
             invoke('drag', {active:true});
-            invoke('resize_begin', {corner:corner, token:String(state.resizeSequence)});
+            if (state.resize === drag) {
+                watchResizeRelease(drag, 1500);
+                invoke('resize_begin', {corner:corner, token:drag.token});
+            }
         }
         event.preventDefault();
     }
     function moveResize(event) {
         var drag = state.resize;
-        if (!drag || (event.pointerId !== undefined && drag.pointer !== event.pointerId)) { return; }
+        if (!drag || !matchesDragPointer(drag, event)) { return; }
+        if (primaryButtonMissing(event)) { endResize(event); return; }
         consumeResizeInput(event);
         requestResizeCursor(drag.grip, true);
         if (drag.native) { return; }
+        if (state.bound && !pointerUp(event)) { watchResizeRelease(drag, 1500); }
         var west = drag.corner.indexOf('w') >= 0, north = drag.corner.indexOf('n') >= 0;
         var horizontal = west || drag.corner.indexOf('e') >= 0;
         var vertical = north || drag.corner.indexOf('s') >= 0;
         setLogicalSize((drag.width + (horizontal ? (event.clientX - drag.x) * (west ? -1 : 1) : 0)) / state.nativeScale,
-            (drag.height + (vertical ? (event.clientY - drag.y) * (north ? -1 : 1) : 0)) / state.nativeScale, drag.corner);
+            (drag.height + (vertical ? (event.clientY - drag.y) * (north ? -1 : 1) : 0)) / state.nativeScale);
+        if (!pointerUp(event)) { queueResize(); }
+    }
+    function watchResizeRelease(drag, delay) {
+        cancelUITimer(drag.releaseTimer);
+        var timer = window.setTimeout(function () {
+            if (state.resize !== drag || drag.releaseTimer !== timer) { return; }
+            drag.releaseTimer = null;
+            finishResize(drag, true);
+        }, delay);
+        drag.releaseTimer = timer;
     }
     function endResize(notify) {
-        if (!state.resize) { return; }
         var drag = state.resize;
+        if (!drag || !matchesDragPointer(drag, notify) || otherButtonReleased(notify)) { return; }
         if (notify) { consumeResizeInput(notify); }
-        if (drag.native && notify && (notify.type === 'blur' || notify.type === 'pointercancel')) { return; }
-        if (drag.native && notify !== false && !state.destroyed) {
-            // The game samples the release position once more. Keep this token
-            // alive until its final payload arrives, then persist that size.
+        if (drag.native && !state.destroyed) {
+            // The game samples the release once more. If its terminal update
+            // is lost, finish at the last visible size and release input.
             if (drag.ending) { return; }
             drag.ending = true;
-            if (invoke('resize_end', {token:String(state.resizeSequence)})) { return; }
+            watchResizeRelease(drag, 400);
+            if (invoke('resize_end', {token:drag.token})) { return; }
         }
-        if (!drag.native && notify && (notify.type === 'mouseup' || notify.type === 'pointerup')) {
-            moveResize(notify);
-        }
+        if (!drag.native && pointerUp(notify)) { moveResize(notify); }
+        finishResize(drag, !drag.ending);
+    }
+    function finishResize(drag, notifyNative, saveSize) {
+        if (state.resize !== drag) { return; }
         state.resize = null;
+        cancelUITimer(drag.releaseTimer);
+        cancelUITimer(drag.surfaceTimer);
+        cancelUITimer(drag.layoutTimer);
         trackResizeOnStage(drag, false);
         requestResizeCursor(drag.grip, false);
+        suspendResizePrefetch();
+        retainBattleTargetAfterResize();
         queueResize(true);
         if (drag.pointer !== undefined && typeof drag.grip.releasePointerCapture === 'function') {
             try { drag.grip.releasePointerCapture(drag.pointer); } catch (error) { /* Capture may already be released by the engine. */ }
         }
         if (state.bound) {
-            if (notify !== false) { invoke('resize_end', {token:String(state.resizeSequence)}); }
+            if (notifyNative) { invoke('resize_end', {token:drag.token}); }
             invoke('drag', {active:false});
-            if (state.logicalSize) { invoke('size_preference', state.logicalSize); }
+            if (saveSize !== false && state.logicalSize) { invoke('size_preference', state.logicalSize); }
         }
-        if (!state.destroyed && state.logicalSize) {
+        if (saveSize !== false && !state.destroyed && state.logicalSize) {
             previewWindowSettings({maximized:false, restored_width:Math.round(state.logicalSize.width),
-                restored_height:Math.round(state.logicalSize.height)}, true);
+                restored_height:Math.round(state.logicalSize.height)}, false, true);
+            // A native release can be delivered inside its model transaction.
+            // Let the surface settle and publish the save outside that callback.
+            scheduleWindowCommit(0);
         }
     }
     function keyboardResize(event) {
@@ -4885,10 +6280,13 @@
             invoke('drag', {active:false});
         }
         setLogicalSize(rect.width / scale + (horizontal ? direction[0] * 24 : 0),
-            rect.height / scale + (vertical ? direction[1] * 24 : 0), corner);
+            rect.height / scale + (vertical ? direction[1] * 24 : 0));
+        suspendResizePrefetch();
+        retainBattleTargetAfterResize();
+        queueResize();
         if (state.bound) { invoke('size_preference', state.logicalSize); }
         previewWindowSettings({maximized:false, restored_width:Math.round(state.logicalSize.width),
-            restored_height:Math.round(state.logicalSize.height)}, true);
+            restored_height:Math.round(state.logicalSize.height)}, true, true);
     }
     function bindResize(on) {
         var method = on ? 'addEventListener' : 'removeEventListener';
@@ -4896,6 +6294,7 @@
         for (var index = 0; index < grips.length; index += 1) {
             grips[index][method]('mousedown', beginResize);
             grips[index][method]('pointerdown', beginResize);
+            grips[index][method]('lostpointercapture', endResize);
             grips[index][method]('keydown', keyboardResize);
             grips[index][method]('mouseenter', resizeHover);
             grips[index][method]('mouseover', resizeHover);
@@ -4975,6 +6374,8 @@
         var metrics = scrollbarMetrics();
         if (!hasNumber(metrics.maximum)) { return; }
         state.scrollTarget = Math.max(0, Math.min(metrics.maximum, value));
+        var work = state.feed && state.feed.refreshInput;
+        if (work) { work.offset = state.scrollTarget; }
         nodes.scroll.scrollTop = state.scrollTarget;
         // Scrolling does not resize the native view. Only content changes need
         // a full layout, and their normal render path already schedules it.
@@ -4997,12 +6398,10 @@
     }
     function moveScrollbar(event) {
         var drag = state.scrollbarDrag;
-        if (!drag || state.destroyed || (drag.pointer !== undefined && event.pointerId !== undefined && drag.pointer !== event.pointerId)) { return; }
+        if (!drag || state.destroyed || !matchesDragPointer(drag, event)) { return; }
         // A native surface may miss the outside release when pointer capture
         // is unavailable. The returning DOM move must not revive that drag.
-        if (hasNumber(event.buttons) && !(event.buttons & 1) && event.type !== 'mouseup' && event.type !== 'pointerup') {
-            endScrollbar(); return;
-        }
+        if (primaryButtonMissing(event)) { endScrollbar(); return; }
         consumeResizeInput(event);
         if (drag.track || !hasNumber(event.clientY)) { return; }
         var metrics = scrollbarMetrics(), box = nodes.scrollbar.getBoundingClientRect();
@@ -5012,10 +6411,10 @@
     }
     function endScrollbar(event) {
         var drag = state.scrollbarDrag, rail = nodes.scrollbar;
-        if (!drag || (event && drag.pointer !== undefined && event.pointerId !== undefined && drag.pointer !== event.pointerId)) { return; }
-        if (event && (event.type === 'mouseup' || event.type === 'pointerup') && hasNumber(event.button) && event.button !== 0) { return; }
-        if (event && (event.type === 'mouseup' || event.type === 'pointerup')) { moveScrollbar(event); }
+        if (!drag || !matchesDragPointer(drag, event) || otherButtonReleased(event)) { return; }
+        if (pointerUp(event)) { moveScrollbar(event); }
         state.scrollbarDrag = null;
+        if (state.feed && state.feed.refreshInput) { deferFeedRefresh(state.feed); }
         if (rail) {
             rail.classList.remove('is-dragging');
         }
@@ -5108,18 +6507,57 @@
         root.style.width = displaySize.width + 'rem'; root.style.height = displaySize.height + 'rem';
         root.style.maxWidth = bounds.maxWidth * scale + 'px'; root.style.maxHeight = bounds.maxHeight * scale + 'px';
         root.style.minWidth = bounds.minWidth * scale + 'px'; root.style.minHeight = bounds.minHeight * scale + 'px';
+        var drag = state.resize;
+        if (drag && !force) {
+            if (drag.previewSize && drag.previewSize.width === displaySize.width &&
+                    drag.previewSize.height === displaySize.height) { return; }
+            drag.previewSize = displaySize;
+            // Leave the native model callback before changing the surface. One
+            // task applies the latest dimensions even if more input arrives.
+            if (drag.surfaceTimer === null) {
+                drag.surfaceTimer = window.setTimeout(function () {
+                    if (state.destroyed || state.resize !== drag) { return; }
+                    drag.surfaceTimer = null;
+                    resizeNative(drag.previewSize);
+                    layoutResizeGrips();
+                    if (drag.layoutWidth === drag.previewSize.width) { syncScrollbar(); }
+                }, 0);
+            }
+            // Keep width-dependent layout responsive during continuous input
+            // without measuring all cards on every sample or on height changes.
+            if (drag.layoutTimer === null && drag.layoutWidth !== displaySize.width) {
+                drag.layoutTimer = window.setTimeout(function () {
+                    if (state.destroyed || state.resize !== drag) { return; }
+                    drag.layoutTimer = null;
+                    if (drag.layoutWidth !== drag.previewSize.width) { queueResize(true); }
+                }, 120);
+            }
+            return;
+        }
         if (state.resizeQueued) { return; }
         state.resizeQueued = true;
         var ticket = ++state.resizeMeasureToken;
+        if (force && state.logicalSize) {
+            window.setTimeout(function () {
+                if (state.destroyed || ticket !== state.resizeMeasureToken || !state.resizeQueued) { return; }
+                resizeNative(resizePanelDimensions());
+            }, 0);
+            // A changing native surface can defer animation frames. The same
+            // owned measurement can run via the timer when paint is delayed.
+            window.setTimeout(measure, 40);
+        }
         function measure() {
-            if (state.destroyed || ticket !== state.resizeMeasureToken) { return; }
+            if (state.destroyed || ticket !== state.resizeMeasureToken || !state.resizeQueued) { return; }
             state.resizeQueued = false;
+            if (force && state.logicalSize) { resizeNative(resizePanelDimensions()); }
             layoutResizeGrips();
             layoutSummary();
-            layoutFilterControls(force);
-            layoutBattleCards();
-            resizeNative();
+            layoutFilterControls(force && !drag);
+            layoutBattleCards(force || !!drag);
+            if (drag) { drag.layoutWidth = resizePanelDimensions().width; }
+            if (!force || !state.logicalSize) { resizeNative(state.logicalSize ? resizePanelDimensions() : null); }
             positionDatePicker();
+            if (state.openSelect && !nodes.scroll.contains(state.openSelect.holder)) { positionSelect(); }
             if (state.groupMinHeight) {
                 nodes.groups.style.minHeight = ''; state.groupMinHeight = false;
                 // Native flow/clamping may settle after this measurement.
@@ -5127,6 +6565,8 @@
             }
             finishFeedAnchor(true);
             restoreViewScroll();
+            finishRefreshAnchor();
+            keepSelectedBattleVisible();
             finishBattleJump();
             finishPageJump();
             updatePinnedFilters(true);
@@ -5134,7 +6574,7 @@
         }
         if (typeof window.requestAnimationFrame === 'function') {
             window.requestAnimationFrame(function () {
-                if (state.destroyed || ticket !== state.resizeMeasureToken) { return; }
+                if (state.destroyed || ticket !== state.resizeMeasureToken || !state.resizeQueued) { return; }
                 if (typeof window.requestAnimationFrame === 'function') { window.requestAnimationFrame(measure); }
                 else { measure(); }
             });
@@ -5263,13 +6703,19 @@
         if (state.destroyed) { return; }
         state.destroyed = true;
         clearReturnedSource();
+        clearOrderIntent();
         renderFilterActivity(null);
         state.pinnedFilterWork = null;
         cancelFilterLayout();
         cancelBattleNavigation();
         clearBattleTarget(); retireFeed(); state.renderedFeed = null;
+        retireHistoryCards();
         nodes.groups.style.minHeight = ''; state.groupMinHeight = false;
+        document.removeEventListener('pointerdown', targetPointerDown, true);
+        document.removeEventListener('mousedown', targetPointerDown, true);
         document.removeEventListener('click', targetClick, true);
+        document.removeEventListener('keydown', targetTab, true);
+        document.removeEventListener('focusin', targetFocusIn);
         if (nodes['scroll-top']) { nodes['scroll-top'].onclick = null; }
         resetWindowSettings();
         if (nodes.maximize) { nodes.maximize.onclick = null; }
@@ -5278,6 +6724,7 @@
             document.removeEventListener(sliderEvents ? 'pointermove' : 'mousemove', moveBackgroundDrag);
             document.removeEventListener(sliderEvents ? 'pointerup' : 'mouseup', finishBackgroundDrag);
             document.removeEventListener('pointercancel', finishBackgroundDrag);
+            nodes['background-transparency'].removeEventListener('lostpointercapture', finishBackgroundDrag);
             nodes['background-transparency'].removeEventListener('keydown', backgroundKey);
             window.removeEventListener('blur', finishBackgroundDrag);
         }
@@ -5325,6 +6772,7 @@
         root.removeEventListener('wheel', onNativeWheel, false);
         document.removeEventListener('keydown', onKeyDown);
         nodes.titlebar.removeEventListener('mousedown', beginNativeDrag);
+        document.removeEventListener('mousemove', recoverNativeDrag, true);
         document.removeEventListener('mouseup', endNativeDrag);
         window.removeEventListener('blur', endNativeDrag);
         cancelRetry();

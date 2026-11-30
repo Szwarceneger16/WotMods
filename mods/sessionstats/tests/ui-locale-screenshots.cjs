@@ -23,6 +23,21 @@ const frames=page=>page.evaluate(()=>new Promise(resolve=>{
 
 async function audit(page,mode,group) {
   return page.evaluate(({scale,group,sample,stress})=>{
+      // Only a marked caption may intentionally clip; numeric ink and source
+      // controls still have to fit their original owning cell in full.
+      const captionEllipsis=(text,owner)=>{
+        const parent=text.nodeType===3?text.parentElement:text,
+          caption=parent&&parent.closest('.ss-caption-ellipsis');
+        if(!caption||!owner.contains(caption)||!(caption.closest('.ss-aggregate')||caption.matches('.ss-battle-compact-identity .ss-group-title'))||
+          !caption.closest('.ss-metric-name,.ss-credit-row-label,.ss-credit-inline-label,.ss-money-head > .ss-money-label,.ss-money-row > .ss-money-label,.ss-money-head > .ss-money-value,.ss-metric-head > .ss-metric-number,.ss-group-kpi .ss-kpi-label,.ss-group-heading > .ss-group-title'))return false;
+        const style=getComputedStyle(caption),box=caption.getBoundingClientRect(),cell=owner.getBoundingClientRect(),full=caption.textContent,
+          inset=['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth'].reduce((sum,key)=>sum+(parseFloat(style[key])||0),0);
+        return full.length>0&&caption.classList.contains('ss-hover-help')&&caption.getAttribute('data-ss-help')===full&&
+          caption.getAttribute('aria-label')===full&&caption.getAttribute('aria-controls')==='ss-help-tooltip'&&
+          style.whiteSpace==='nowrap'&&style.overflowX==='hidden'&&style.textOverflow==='ellipsis'&&
+          caption.scrollWidth>caption.clientWidth&&box.width>0&&box.height>0&&box.height<=parseFloat(style.lineHeight)+inset+scale&&
+          box.left>=cell.left-scale&&box.right<=cell.right+scale&&box.top>=cell.top-scale&&box.bottom<=cell.bottom+scale;
+      };
     const panel=document.getElementById('grz-session-stats'),root=panel.getBoundingClientRect();
     const issues=[];
     const visible=node=>{const box=node.getBoundingClientRect();return box.width>0 && box.height>0;};
@@ -49,7 +64,7 @@ async function audit(page,mode,group) {
     const selectors=[
       '.ss-control-label','.ss-group-title','.ss-group-subtitle','.ss-more-mission-name strong','.ss-more-mission-description','.ss-more-caption',
       '.ss-more-mission-status','.ss-more-label','.ss-bonus-number','.ss-bonus-label','.ss-more-amount',
-      '.ss-money-label','.ss-metric-row .ss-metric-number','.ss-money-value .ss-cell-value','.ss-cell-coverage','.ss-battle-value','.ss-group-kpi .ss-kpi-value',
+      '.ss-money-label','.ss-credit-inline-label','.ss-metric-row .ss-metric-number','.ss-money-value .ss-cell-value','.ss-cell-coverage','.ss-battle-value','.ss-group-kpi .ss-kpi-value',
     ];
     for(const label of panel.querySelectorAll('.ss-more-pass .ss-more-label,.ss-bonus-head .ss-bonus-number')) {
       const walker=document.createTreeWalker(label,NodeFilter.SHOW_TEXT);
@@ -105,7 +120,7 @@ async function audit(page,mode,group) {
       }
       let textNode;
       while((textNode=walker.nextNode())) {
-        if(!textNode.textContent.trim()) continue;
+        if(!textNode.textContent.trim()||captionEllipsis(textNode,node)) continue;
         const range=document.createRange();range.selectNodeContents(textNode);
         for(const rect of range.getClientRects()) if(rect.left<box.left-limit || rect.right>box.right+limit) {
           issues.push({kind:'clipped-text',className:node.className,text:textNode.textContent.slice(0,100)});break;
@@ -175,61 +190,88 @@ async function audit(page,mode,group) {
           ![...matrix.querySelectorAll('.ss-bonus-number')].some(cell=>normalize(cell.textContent)==='+110000')) issues.push({kind:'missing-reported-shape-values'});
       }
     }
-    const credits=first.querySelector('.ss-money-value[data-ss-metric="credits_income_received"]').closest('.ss-money-row');
-    const values=[...credits.querySelectorAll('.ss-cell-value')].map(node=>normalize(node.textContent));
+    const creditCells=(card,basis)=>['credits_income_'+basis,'credits_costs','credits_net_'+basis].map(metric=>
+      card.querySelector('.ss-money-value[data-ss-metric="'+metric+'"]'));
+    const receivedCells=creditCells(first,'received');
+    const values=receivedCells.map(cell=>normalize(cell.querySelector(':scope > .ss-cell-value').textContent));
     const messages=JSON.parse(model.payload).localization.messages;
     const availability=(count,total,label)=>label+' '+messages['coverage.value'].replace('{0}',count).replace('{1}',total);
     const financeLabels=[messages['finance.income'],messages['finance.costs'],messages['finance.net']];
-    const counts=[...credits.querySelectorAll('.ss-money-value')].map(node=>node.getAttribute('aria-label'));
+    const counts=receivedCells.map(node=>node.getAttribute('aria-label'));
     if(values.join('|')!==[sample.income,-sample.costs,'+'+sample.net].join('|')) issues.push({kind:'incomplete-finance-values',values});
     if(first.querySelectorAll('.ss-cell-coverage,.ss-count-coverage,.ss-wn8-coverage').length) {
       issues.push({kind:'repeated-visible-metric-coverage'});
     }
     if(group!=='battles' && !counts.every((value,index)=>value===availability(stress ? index+1 : 123,stress ? 4 : 137,
-      messages['finance.credits_received']+' '+financeLabels[index]))) {
+      messages[index===1?'finance.credits':'finance.credits_received']+' '+financeLabels[index]))) {
       issues.push({kind:'missing-finance-availability',counts});
     }
     const badge=first.querySelector('.ss-group-coverage');
     if(group!=='battles' && (stress ? !!badge : !badge || normalize(badge.textContent)!=='123/137' ||
       badge.parentNode!==first.querySelector('.ss-group-heading'))) issues.push({kind:'incorrect-card-coverage-badge'});
-    const base=first.querySelector('.ss-money-value[data-ss-metric="credits_income_base"]').closest('.ss-money-row');
-    const baseValues=[...base.querySelectorAll('.ss-cell-value')].map(node=>normalize(node.textContent)),
+    const baseCells=creditCells(first,'base');
+    const baseValues=baseCells.map(cell=>normalize(cell.querySelector(':scope > .ss-cell-value').textContent)),
       baseIncome=sample.income-Math.floor(sample.income/4),baseNet=baseIncome-sample.costs;
     const expectedBase=group==='battles' ? [baseIncome,-sample.costs,(baseNet>=0?'+':'')+baseNet] : ['—',-sample.costs,'—'];
     if(baseValues.join('|')!==expectedBase.join('|')) {
       issues.push({kind:'incomplete-base-finance-values',values:baseValues});
     }
-    const baseCounts=[...base.querySelectorAll('.ss-money-value')].map(node=>node.getAttribute('aria-label'));
+    const baseCounts=baseCells.map(node=>node.getAttribute('aria-label'));
     if(group!=='battles' && !baseCounts.every((value,index)=>value===availability(
-      (stress ? [1,2,1] : [122,123,122])[index],stress ? 4 : 137,messages['finance.credits_base']+' '+financeLabels[index]))) {
+      (stress ? [1,2,1] : [122,123,122])[index],stress ? 4 : 137,messages[index===1?'finance.credits':'finance.credits_base']+' '+financeLabels[index]))) {
       issues.push({kind:'missing-base-finance-availability',counts:baseCounts});
     }
-    const historical=panel.querySelector('[data-list-index="1"]'),historicalReceived=historical.querySelector('.ss-money-value[data-ss-metric="credits_income_received"]').closest('.ss-money-row'),
-      historicalValues=[...historicalReceived.querySelectorAll('.ss-cell-value')].map(node=>normalize(node.textContent)),
+    const historical=panel.querySelector('[data-list-index="1"]'),
+      historicalValues=creditCells(historical,'received').map(cell=>normalize(cell.querySelector(':scope > .ss-cell-value').textContent)),
+      historicalBase=creditCells(historical,'base').map(cell=>normalize(cell.querySelector(':scope > .ss-cell-value').textContent)),
       historicalExpected=group==='battles'?(stress?[12345678,-24691356,-12345678]:[74321,-87654,-13333]):[sample.income,-sample.costs,'+'+sample.net];
-    if(historical.querySelector('[data-ss-metric="credits_income_base"],[data-ss-metric="credits_net_base"]') ||
+    if(historicalBase.join('|')!==['—',historicalExpected[1],'—'].join('|') ||
       historicalValues.join('|')!==historicalExpected.join('|') ||
       historical.querySelectorAll('.ss-money-value[data-ss-metric="credits_costs"]').length!==1) issues.push({kind:'lost-historical-received-finance',values:historicalValues});
     if(group!=='battles' && first.querySelectorAll('.ss-metric-battle-link').length!==16) issues.push({kind:'missing-permanent-extrema-actions'});
     const detail=first.querySelector('.ss-details'),performance=detail.querySelector('.ss-performance').getBoundingClientRect(),
       economy=detail.querySelector('.ss-economy').getBoundingClientRect();
     const cardWidth=first.getBoundingClientRect().width/scale;
-    if(group==='battles' && cardWidth>=499 && (performance.width/scale>177 || economy.width/scale<296 ||
-      performance.right>economy.left+limit)) {
-      issues.push({kind:'unbalanced-card-finance',performance:performance.width/scale,economy:economy.width/scale});
+    if(group==='battles' && cardWidth>=499) {
+      const bounds=detail.getBoundingClientRect(),wide=first.classList.contains('ss-battle-inline-captions'),
+        spare=(bounds.width-performance.width-economy.width)/scale,
+        contained=[performance,economy].every(box=>box.left>=bounds.left-limit&&box.right<=bounds.right+limit&&
+          box.top>=bounds.top-limit&&box.bottom<=bounds.bottom+limit),
+        centered=Math.abs((performance.left-bounds.left)-(bounds.right-economy.right))<=limit,
+        balanced=wide?performance.width/scale>=156&&performance.width/scale<=200&&economy.width/scale<=500&&
+          spare>=12&&contained&&centered:performance.width/scale<=177;
+      if(!balanced||economy.width/scale<296||performance.right>economy.left+limit) {
+        issues.push({kind:'unbalanced-card-finance',performance:performance.width/scale,economy:economy.width/scale,wide,spare,contained,centered});
+      }
     }
     if(group!=='battles' && !stress && cardWidth>=559) {
       const bounds=detail.getBoundingClientRect(),contained=[performance,economy].every(box=>
         box.left>=bounds.left-limit&&box.right<=bounds.right+limit&&box.top>=bounds.top-limit&&box.bottom<=bounds.bottom+limit);
-      const horizontal=performance.width/scale>=300&&economy.width/scale>=296&&
+      const inside=(box,cell)=>box.left>=cell.left-limit&&box.right<=cell.right+limit&&
+        box.top>=cell.top-limit&&box.bottom<=cell.bottom+limit;
+      const cells=[...detail.querySelectorAll('.ss-metric-row > .ss-metric-name,.ss-metric-row > .ss-metric-number,.ss-money-row .ss-money-label,.ss-money-row .ss-money-value')];
+      const textContained=cells.length>0&&cells.every(cell=>{
+        const bounds=cell.getBoundingClientRect(),walker=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
+        let text;while((text=walker.nextNode()))if(text.textContent.trim()&&!captionEllipsis(text,cell)){
+          const range=document.createRange();range.selectNodeContents(text);
+          if([...range.getClientRects()].some(ink=>ink.width>0&&!inside(ink,bounds)))return false;
+        }
+        return true;
+      });
+      const sourcesContained=[...detail.querySelectorAll('.ss-metric-battle-link')].every(action=>{
+        const cell=action.closest('.ss-metric-number,.ss-money-value'),box=action.getBoundingClientRect(),cue=action.querySelector('.ss-extreme-link-cue');
+        if(!cell||box.width<=0||box.height<=0||!inside(box,cell.getBoundingClientRect()))return false;
+        if(!cue)return true;
+        const arrow=cue.getBoundingClientRect();return arrow.width>0&&arrow.height>0&&inside(arrow,cell.getBoundingClientRect());
+      });
+      const horizontal=performance.width>0&&economy.width>0&&
         performance.right<=economy.left+limit&&Math.abs(performance.top-economy.top)<=limit;
-      // The arrow reserves its own leading space, so a medium-width card can
-      // wrap the two complete columns. Stacking is valid only when both stay
-      // contained and the economy starts below the performance block.
-      const stacked=performance.width/scale>=300&&economy.width/scale>=296&&economy.top>=performance.bottom-limit&&
+      // Actual text and source controls determine the required column widths.
+      // A stacked fallback retains complete, aligned and nonoverlapping tables.
+      const stacked=performance.width>0&&economy.width>0&&economy.top>=performance.bottom-limit&&
         Math.abs(performance.left-economy.left)<=limit&&Math.abs(performance.width-economy.width)<=limit;
-      if(!contained||(!horizontal&&!stacked)) issues.push({kind:'unbalanced-group-finance',
-        performance:performance.toJSON(),economy:economy.toJSON(),bounds:bounds.toJSON(),horizontal,stacked});
+      if(!contained||!textContained||!sourcesContained||(!horizontal&&!stacked)) issues.push({kind:'unbalanced-group-finance',
+        performance:performance.toJSON(),economy:economy.toJSON(),bounds:bounds.toJSON(),horizontal,stacked,textContained,sourcesContained});
     }
     const columns=panel.querySelector('.ss-card-columns');
     const axis=columns && getComputedStyle(columns,':before');
@@ -262,12 +304,16 @@ module.exports=async function ({browser,nativeHost,check}) {
     {name:'wide',width:1800,scale:1,gameWidth:2200,gameHeight:1300,capture:true,columns:2,stress:false},
     {name:'stress-wide',width:1400,scale:1,gameWidth:2200,gameHeight:1300,capture:false,columns:2,stress:true},
     {name:'scaled-200',width:720,scale:2,gameWidth:3840,gameHeight:2560,capture:false,columns:1,stress:true},
-    // A real small viewport exercises the allowed exception to the 550rem floor.
+    // A real small viewport exercises the allowed exception to the 625rem floor.
     {name:'floating-470',width:470,scale:1,gameWidth:490,gameHeight:1300,capture:false,columns:1,stress:true},
     {name:'configured-480',width:1200,cardWidth:480,scale:1,gameWidth:2400,gameHeight:1300,capture:false,columns:2,stress:true},
   ];
   try {
-    for(const language of languages) for(const mode of modes) {
+    const profiles=[];
+    for(const language of languages) for(const mode of modes) profiles.push({language,mode});
+    for(let start=0;start<profiles.length;start+=2) {
+      const profileResults=await Promise.allSettled(profiles.slice(start,start+2).map(async({language,mode})=>{
+      const screenshots=[],audits=[];
       const page=await nativeHost(browser,{
         initialViewport:{width:mode.gameWidth,height:mode.gameHeight},
         viewport:{width:mode.gameWidth,height:mode.gameHeight,scale:mode.scale},
@@ -367,17 +413,36 @@ module.exports=async function ({browser,nativeHost,check}) {
           await frames(page);
           const result=await audit(page,mode,group);
           audits.push({locale:language,group,mode:mode.name,fixture:mode.stress ? 'stress' : 'ordinary',expectedColumns:mode.columns,configuredCardWidth:mode.cardWidth || null,...result});
+          if(language==='en' && mode.name==='stress-wide' && group==='vehicles') {
+            const title=page.locator('.ss-aggregate .ss-group-title').first(),fullHelp=await title.getAttribute('data-ss-help');
+            await title.evaluate(node=>node.setAttribute('data-ss-help',node.textContent.slice(0,5)));
+            try {
+              const incomplete=await audit(page,mode,group);
+              check('The locale audit rejects clipped aggregate titles with incomplete tooltip text',
+                incomplete.issues.some(issue=>issue.kind==='clipped-text' && issue.className.includes('ss-group-title')));
+            } finally {
+              await title.evaluate((node,help)=>node.setAttribute('data-ss-help',help),fullHelp);
+            }
+          }
           if(mode.capture && ['vehicles','battles'].includes(group)) {
             // Show both control bars and the compact summary together with
             // Vehicles or the expanded first battle's details.
             await page.locator('#ss-scroll').evaluate(scroll=>{scroll.scrollTop=0;});
             await frames(page);
             const name='session-stats-'+language+'-'+group+'-'+mode.name+'.jpg';
-            const data=await page.locator('#grz-session-stats').screenshot({path:path.join(directory,name),type:'jpeg',quality:70,animations:'disabled'});
+            const data=await page.locator('#grz-session-stats').screenshot({path:path.join(directory,name),type:'jpeg',quality:64,animations:'disabled'});
             screenshots.push({name,language,group,mode:mode.name,fixture:'ordinary',width:mode.width,scale:mode.scale,mime_type:'image/jpeg',bytes:data.length,sha256:sha(data),data:data.toString('base64')});
           }
         }
       } finally { await page.close(); }
+      return {screenshots,audits};
+      }));
+      const rejectedProfile=profileResults.find(result=>result.status==='rejected');
+      if(rejectedProfile)throw rejectedProfile.reason;
+      profileResults.forEach(result=>{
+        Array.prototype.push.apply(screenshots,result.value.screenshots);
+        Array.prototype.push.apply(audits,result.value.audits);
+      });
     }
     const metadata={schema_version:1,synthetic:true,renderer:'Chromium; native WoT APIs are test doubles',
       screenshot_count:screenshots.length,screenshot_bytes:screenshots.reduce((sum,file)=>sum+file.bytes,0),

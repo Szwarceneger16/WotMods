@@ -13,6 +13,10 @@ installer ZIP is uploaded with `archive: false`, so it is directly installable
 without extracting an extra Actions wrapper. PR artifacts expire after 14
 days and do not become public GitHub Releases.
 
+The PR build uses the WoT EU version reported by the update check and verifies
+that the installer targets that version. If the check yields no version, the
+PR build uses the builder's default game client target.
+
 The PR job runs CPython 3 and CPython 2.7 logic tests, Chromium UI tests,
 reproducibility checks and a full six-asset checksum verification before
 uploading only the installer ZIP. Compiler source is CPython 2.7.18 from

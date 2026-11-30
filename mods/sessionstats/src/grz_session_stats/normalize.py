@@ -60,6 +60,42 @@ def _text(value, fallback=''):
 
 
 _COST_WIDTHS = {'autoLoadCost': 2, 'autoEquipCost': 3, 'autoEquipBoostersCost': 3}
+_COMBAT_STATS = ('damage', 'frags', 'spots', 'defense')
+_EXPERIENCE_STATS = ('xp_base', 'xp_received', 'free_xp')
+RESULT_STATS = _COMBAT_STATS + _EXPERIENCE_STATS
+RESULT_CURRENCIES = ('credits', 'bonds', 'gold')
+
+
+def result_is_complete(record):
+    if not isinstance(record, dict):
+        return False
+    currencies = record.get('currencies')
+    return (record.get('outcome') in ('win', 'loss', 'draw') and
+            all(_number(record.get(key)) is not None for key in RESULT_STATS) and
+            isinstance(currencies, dict) and
+            all(isinstance(currencies.get(key), dict) and
+                _number(currencies[key].get('net'), nonnegative=False) is not None
+                for key in RESULT_CURRENCIES))
+
+
+def report_diagnostics(record, result_seen=None):
+    """Classify coverage using fixed codes and no source values."""
+    record = record if isinstance(record, dict) else {}
+    if result_seen is None:
+        result_seen = record.get('_result_seen') is True
+    if not result_seen:
+        return {'report_status': 'never_received', 'reason': 'never_received'}
+    if record.get('outcome') not in ('win', 'loss', 'draw'):
+        return {'report_status': 'outcome_missing', 'reason': 'outcome_missing'}
+    if result_is_complete(record):
+        return {'report_status': 'complete', 'reason': 'complete'}
+    if any(_number(record.get(key)) is None for key in _COMBAT_STATS):
+        reason = 'missing_combat'
+    elif any(_number(record.get(key)) is None for key in _EXPERIENCE_STATS):
+        reason = 'missing_xp'
+    else:
+        reason = 'missing_finance'
+    return {'report_status': 'partial_report', 'reason': reason}
 
 
 def _tuple_cost(data, name, index):
@@ -181,50 +217,6 @@ def _personal_vehicle(personal, context):
     return matching[0] if len(matching) == 1 else (None, None)
 
 
-_REQUIRED_COMBAT = ('damage', 'frags', 'spots', 'defense')
-_REQUIRED_XP = ('xp_base', 'xp_received', 'free_xp')
-_REQUIRED_CURRENCIES = ('credits', 'bonds', 'gold')
-
-
-def result_complete(record, result_seen=True):
-    """Coverage of retained confirmed fields, independent of update authority.
-
-    Original credit income is optional for historical records. Never infer it
-    from received income, and never let a caller-supplied complete flag supply
-    evidence for absent combat, XP or financial values.
-    """
-    if not result_seen or not isinstance(record, dict) or record.get('outcome') not in ('win', 'loss', 'draw'):
-        return False
-    if any(_number(record.get(key)) is None for key in _REQUIRED_COMBAT + _REQUIRED_XP):
-        return False
-    currencies = record.get('currencies')
-    if not isinstance(currencies, dict):
-        return False
-    return all(isinstance(currencies.get(key), dict) and
-               _number(currencies[key].get('net'), nonnegative=False) is not None
-               for key in _REQUIRED_CURRENCIES)
-
-
-def report_diagnostics(record, result_seen=None):
-    """Return bounded presentation codes without copying any result values."""
-    record = record if isinstance(record, dict) else {}
-    if result_seen is None:
-        result_seen = record.get('_result_seen') is True
-    if not result_seen:
-        return {'report_status': 'never_received', 'reason': 'never_received'}
-    if record.get('outcome') not in ('win', 'loss', 'draw'):
-        return {'report_status': 'outcome_missing', 'reason': 'outcome_missing'}
-    if result_complete(record, result_seen):
-        return {'report_status': 'complete', 'reason': 'complete'}
-    if any(_number(record.get(key)) is None for key in _REQUIRED_COMBAT):
-        reason = 'missing_combat'
-    elif any(_number(record.get(key)) is None for key in _REQUIRED_XP):
-        reason = 'missing_xp'
-    else:
-        reason = 'missing_finance'
-    return {'report_status': 'partial_report', 'reason': reason}
-
-
 def arena_start(arena_id):
     """Same uint64 layout as constants.getArenaStartTime, with plausibility gate."""
     value = _integer(arena_id)
@@ -234,9 +226,8 @@ def arena_start(arena_id):
     return stamp if 946684800 <= stamp <= 4102444800 else None
 
 
-def _normalize_result(results, context=None, random_bonus_type=1,
-                      vehicle_resolver=None, map_resolver=None, mission_resolver=None,
-                      diagnostics=None):
+def _normalize_result(results, context, random_bonus_type, vehicle_resolver,
+                      map_resolver, mission_resolver, diagnostics):
     """Return a normalized random-battle record, or None if it is not ours.
 
     context may contain account_dbid, started_at, vehicle_id and map metadata
@@ -246,7 +237,7 @@ def _normalize_result(results, context=None, random_bonus_type=1,
     context = context or {}
 
     def diagnose(reason, ignored=False):
-        if isinstance(diagnostics, dict):
+        if diagnostics is not None:
             diagnostics.clear()
             diagnostics.update(reason=reason, ignored=ignored)
         return None
@@ -276,7 +267,8 @@ def _normalize_result(results, context=None, random_bonus_type=1,
         return diagnose('account_missing' if actual_dbid is None else 'wrong_account', actual_dbid is not None)
     vehicle_id, data = _personal_vehicle(personal, context)
     if data is None:
-        if context.get('_loading') and not context.get('_candidate'):
+        wanted = _integer(context.get('vehicle_id'))
+        if wanted is None and context.get('_loading') and not context.get('_candidate'):
             candidates = []
             for key, value in personal.items():
                 if key == 'avatar' or not isinstance(value, dict):
@@ -297,7 +289,6 @@ def _normalize_result(results, context=None, random_bonus_type=1,
                         'started_at': arena_start(arena_id) or _number(context.get('started_at')),
                         'vehicle_id': None, 'xp_received': None,
                         '_deferred_candidates': candidates}
-        wanted = _integer(context.get('vehicle_id'))
         available = any(isinstance(value, dict) and
                         (_integer(value.get('typeCompDescr')) or _integer(key)) is not None
                         for key, value in personal.items() if key != 'avatar')
@@ -352,6 +343,8 @@ def _normalize_result(results, context=None, random_bonus_type=1,
         'warnings': warnings, 'complete': False, 'reconcile': True,
         'xp_bonus_applied': False,
     }
+    if arena_type_id is not None:
+        result['_arena_type_id'] = arena_type_id
     from .battle_details import result_details
     details = result_details(avatar, data, context.get('active_crucible'), mission_resolver)
     if details:
@@ -367,23 +360,27 @@ def _normalize_result(results, context=None, random_bonus_type=1,
         if arena_start(arena_id) is None:
             fields.append('started_at')
         result['_deferred_context'] = {'fields': fields, 'duration': duration}
-    result['complete'] = result_complete(result)
-    reason = report_diagnostics(result, result_seen=True)['reason']
-    if outcome is None:
-        reason = 'winner_missing' if winner not in (0, 1, 2) else 'team_missing'
-    diagnose(reason)
+        if arena_type_id is not None:
+            result['_deferred_context']['arena_type_id'] = arena_type_id
+    result['complete'] = result_is_complete(result)
+    if diagnostics is not None:
+        reason = report_diagnostics(result, result_seen=True)['reason']
+        if outcome is None:
+            reason = 'winner_missing' if winner not in (0, 1, 2) else 'team_missing'
+        diagnose(reason)
     return result
 
 
 def normalize_result(results, context=None, random_bonus_type=1,
-                     vehicle_resolver=None, map_resolver=None, mission_resolver=None,
-                     diagnostics=None):
-    """Normalize known fields; optional diagnostics contain fixed codes only."""
+                     vehicle_resolver=None, map_resolver=None, mission_resolver=None, diagnostics=None):
+    """Normalize a battle. Return only fixed reason codes in optional diagnostics."""
+    if not isinstance(diagnostics, dict):
+        diagnostics = None
     try:
         return _normalize_result(results, context, random_bonus_type, vehicle_resolver,
                                  map_resolver, mission_resolver, diagnostics)
     except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
-        if isinstance(diagnostics, dict):
+        if diagnostics is not None:
             diagnostics.clear()
             diagnostics.update(reason='malformed_structure', ignored=False)
         return None

@@ -1,12 +1,16 @@
-/* Statistic text is centered as one readable block; table rows share the finance height. */
+/* Statistic text stays centered; adjacent tables retain natural row heights. */
 const frames=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 async function naturalKPIBoxes(page){
-  return page.locator('#ss-groups .ss-group-kpi .ss-kpi-label,#ss-groups .ss-group-kpi .ss-kpi-value').evaluateAll(nodes=>nodes.length===6&&nodes.every(node=>{
-    const range=document.createRange();range.selectNodeContents(node);
-    const rectangles=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).sort((a,b)=>a.top-b.top),lines=[];
-    for(const rect of rectangles)if(!lines.length||rect.top-lines[lines.length-1]>1)lines.push(rect.top);
-    const style=getComputedStyle(node),scale=parseFloat(getComputedStyle(document.documentElement).fontSize);
-    return lines.length>0&&node.getBoundingClientRect().height<=lines.length*parseFloat(style.lineHeight)+scale;
+  return page.locator('#ss-groups .ss-group-kpi').evaluateAll(nodes=>nodes.length===3&&nodes.every(node=>{
+    const [label,value]=node.querySelectorAll('.ss-kpi-label,.ss-kpi-value'),scale=parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const natural=part=>{
+      const range=document.createRange();range.selectNodeContents(part);
+      const rectangles=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).sort((a,b)=>a.top-b.top),lines=[];
+      for(const rect of rectangles)if(!lines.length||rect.top-lines[lines.length-1]>1)lines.push(rect.top);
+      return lines.length>0&&part.getBoundingClientRect().height<=lines.length*parseFloat(getComputedStyle(part).lineHeight)+scale;
+    };
+    const gap=value.getBoundingClientRect().top-label.getBoundingClientRect().bottom;
+    return natural(label)&&natural(value)&&gap>=-scale&&gap<=3*scale&&parseFloat(getComputedStyle(label).fontSize)>=12*scale;
   }));
 }
 module.exports=async({browser,nativeHost,check})=>{
@@ -47,7 +51,10 @@ module.exports=async({browser,nativeHost,check})=>{
           if(options.pending)item.stats.observed_battles=6;
           if(options.noSources)delete item.extrema_battles;
           if(options.name)item.name=options.name;
-          if(options.width){payload.account_key+='-profile-'+sequence;payload.window_size=[options.width,1100];}
+          if(options.width){
+            payload.account_key+='-profile-'+sequence;payload.window_size=[options.width,1100];
+            if(options.width<625)payload.viewport={...payload.viewport,width:options.width*payload.viewport.scale+20};
+          }
           if(options.count!==undefined)item.stats.battles=item.stats.observed_battles=options.count;
           if(options.empty){
             const stats=item.stats;stats.battles=stats.wins=stats.losses=stats.draws=stats.wn8_count=0;
@@ -87,36 +94,44 @@ module.exports=async({browser,nativeHost,check})=>{
           const result={header:header.height/scale,card:card.getBoundingClientRect().height/scale,
             identityWidth:name.width/scale,identityUsed:(Math.max(...used.map(rect=>rect.right))-name.left)/scale,
             kpiWidths:[...card.querySelectorAll('.ss-group-kpi')].map(node=>node.getBoundingClientRect().width/scale),
+            wn8Kind:card.querySelector('.ss-group-wn8-kpi').getAttribute('data-wn8-kind'),
             content:Math.max(name.height,stats.height)/scale,badge:null};
           if(badge){
             const caption=badge.querySelector('.ss-group-sort-caption'),value=badge.querySelector('.ss-group-sort-number'),box=badge.getBoundingClientRect();
             const ink=node=>{const range=document.createRange();range.selectNodeContents(node);return {box:range.getBoundingClientRect(),lines:[...range.getClientRects()]};};
             const title=ink(caption),number=ink(value),top=Math.min(title.box.top,number.box.top),bottom=Math.max(title.box.bottom,number.box.bottom);
-            const titleLines=ink(caption.querySelector('.ss-group-sort-caption-text')||caption).lines;
-            const icon=caption.querySelector('.ss-sort-partial-icon'),textBox=(caption.querySelector('.ss-group-sort-caption-text')||caption).getBoundingClientRect(),iconBox=icon&&icon.getBoundingClientRect();
-            result.badge={height:box.height/scale,captionLines:titleLines.length,
+            const text=caption.querySelector('.ss-group-sort-caption-text'),titleInk=ink(text).lines,textBox=text.getBoundingClientRect(),style=getComputedStyle(text);
+            const titleLines=new Set(titleInk.map(rect=>rect.top)).size;
+            const icon=caption.querySelector('.ss-sort-partial-icon'),iconBox=icon&&icon.getBoundingClientRect(),help=badge.getAttribute('data-ss-help');
+            const inside=(part,owner)=>part.left>=owner.left-scale&&part.right<=owner.right+scale&&part.top>=owner.top-scale&&part.bottom<=owner.bottom+scale;
+            const clipped=text.scrollWidth>text.clientWidth+1;
+            const ellipsis=clipped&&style.whiteSpace==='nowrap'&&style.overflowX==='hidden'&&style.textOverflow==='ellipsis'&&
+              help&&badge.getAttribute('aria-label')===help&&badge.getAttribute('aria-controls')==='ss-help-tooltip';
+            result.badge={width:box.width/scale,height:box.height/scale,captionLines:titleLines,clipped,
               partial:caption.querySelectorAll('.ss-sort-partial-icon').length===1&&!caption.textContent.includes('*'),
               iconAdjacent:!iconBox||(Math.abs((iconBox.left-textBox.right)/scale-4)<=0.5&&
                 Math.abs((iconBox.top+iconBox.bottom-textBox.top-textBox.bottom)/2)<=scale&&iconBox.right<=box.right+scale),
               captionHeight:caption.getBoundingClientRect().height/scale,valueHeight:value.getBoundingClientRect().height/scale,
               centered:Math.abs((top+bottom)/2-(box.top+box.bottom)/2)<=1.5*scale,
               separate:title.box.bottom<=number.box.top+scale,
-              fits:title.lines.concat(number.lines).every(rect=>rect.left>=box.left-scale&&rect.right<=box.right+scale&&rect.top>=box.top-scale&&rect.bottom<=box.bottom+scale)};
+              fits:inside(textBox,box)&&titleLines===1&&(titleInk.every(rect=>inside(rect,textBox))||ellipsis)&&
+                number.lines.length===1&&number.lines.every(rect=>inside(rect,box))};
           }
           return result;
         },scale);
         check('The headline reserves only its actual content height '+metric+'/'+statistic+'/'+scale,
           geometry.header>=geometry.content&&geometry.header<=geometry.content+3);
-        check('The familiar KPI columns retain compact widths while the identity takes spare space '+metric+'/'+statistic+'/'+scale,
-          geometry.kpiWidths.length===3&&geometry.kpiWidths.every((width,index)=>Math.abs(width-[60,62,72][index])<=0.5));
-        check('KPI labels and figures use natural text height instead of blank fixed rows '+metric+'/'+statistic+'/'+scale,await naturalKPIBoxes(page));
+        check('Wide headers keep compact count and win rate columns and give the current WN8 caption room '+metric+'/'+statistic+'/'+scale,
+          geometry.wn8Kind===(metric==='battle_wn8'?statistic:'combined')&&geometry.kpiWidths.length===3&&
+          geometry.kpiWidths.every((width,index)=>Math.abs(width-[60,62,104][index])<=0.5));
+        check('KPI labels and figures stay close together at their natural height '+metric+'/'+statistic+'/'+scale,await naturalKPIBoxes(page));
         if(geometry.badge){
           const b=geometry.badge;
           check('The statistic frame fits its centered caption and value with small padding '+metric+'/'+statistic+'/'+scale+': '+JSON.stringify(b),
-            b.height>=b.captionHeight+b.valueHeight+5&&b.height<=b.captionHeight+b.valueHeight+7&&
+            b.width>=160&&b.width<=190&&b.height>=b.captionHeight+b.valueHeight+5&&b.height<=b.captionHeight+b.valueHeight+7&&
             b.centered&&b.separate&&b.fits&&b.iconAdjacent&&b.valueHeight<=20);
-          if(metric==='credits_costs')check('A short statistic caption uses one centered line at '+scale,b.captionLines===1);
-          if(metric==='credits_income_received')check('A longer statistic caption widens its own column without wrapping at '+scale,b.captionLines===1);
+          if(metric==='credits_costs')check('A short statistic caption uses one complete line at '+scale,b.captionLines===1&&!b.clipped);
+          if(metric==='credits_income_received')check('An ultra-wide card displays the complete longer statistic caption on one line at '+scale,b.captionLines===1&&!b.clipped);
           if(options.partial)check('A partial statistic keeps its marker inside the centered block at '+scale,b.partial);
         }
         if(metric==='credits_costs'&&scale===1){
@@ -131,35 +146,59 @@ module.exports=async({browser,nativeHost,check})=>{
         const box=badge.getBoundingClientRect(),caption=badge.querySelector('.ss-group-sort-caption'),value=badge.querySelector('.ss-group-sort-number');
         const ink=node=>{const range=document.createRange();range.selectNodeContents(node);return [...range.getClientRects()];};
         const title=ink(caption),number=ink(value),text=title.concat(number),top=Math.min(...text.map(r=>r.top)),bottom=Math.max(...text.map(r=>r.bottom));
-        return {captionLines:ink(caption.querySelector('.ss-group-sort-caption-text')||caption).length,valueLines:number.length,
+        const captionText=caption.querySelector('.ss-group-sort-caption-text'),captionStyle=getComputedStyle(captionText),help=badge.getAttribute('data-ss-help');
+        const icon=caption.querySelector('.ss-sort-partial-icon');
+        const inside=(rect,owner)=>rect.left>=owner.left-scale&&rect.right<=owner.right+scale&&rect.top>=owner.top-scale&&rect.bottom<=owner.bottom+scale;
+        const captionFits=ink(captionText).every(rect=>inside(rect,captionText.getBoundingClientRect()))||
+          captionText.scrollWidth>captionText.clientWidth+1&&captionStyle.whiteSpace==='nowrap'&&captionStyle.textOverflow==='ellipsis'&&captionStyle.overflowX==='hidden'&&
+          help&&badge.getAttribute('aria-label')===help&&badge.getAttribute('aria-controls')==='ss-help-tooltip';
+        return {captionLines:new Set(ink(captionText).map(rect=>rect.top)).size,valueLines:number.length,
           partial:caption.querySelectorAll('.ss-sort-partial-icon').length===1&&!caption.textContent.includes('*'),height:box.height/scale,
           captionHeight:caption.getBoundingClientRect().height/scale,valueHeight:value.getBoundingClientRect().height/scale,
           value:value.textContent.replace(/\s/g,''),centered:Math.abs((top+bottom)/2-(box.top+box.bottom)/2)<=1.5*scale,
-          fits:text.every(rect=>rect.left>=box.left-scale&&rect.right<=box.right+scale&&rect.top>=box.top-scale&&rect.bottom<=box.bottom+scale)};
+          fits:captionFits&&icon&&inside(icon.getBoundingClientRect(),box)&&inside(caption.getBoundingClientRect(),box)&&number.every(rect=>inside(rect,box))};
       },scale);
-      check('A signed ten-digit value and partial warning remain fully visible in a content-sized badge at '+scale+': '+JSON.stringify(large),
-        large.captionLines>=1&&large.valueLines>=1&&large.partial&&large.value==='-1234567890'&&
+      check('A signed ten-digit value and partial warning remain fully visible in a compact badge at '+scale+': '+JSON.stringify(large),
+        large.captionLines===1&&large.valueLines===1&&large.partial&&large.value==='-1234567890'&&
         large.height>=large.captionHeight+large.valueHeight+5&&large.height<=large.captionHeight+large.valueHeight+7&&large.centered&&large.fits);
       await publish('credits_costs','max');
-      const table=await page.locator('#ss-groups .ss-group').evaluate((card,scale)=>{
+      async function tableGeometry(){return page.locator('#ss-groups .ss-group').evaluate((card,scale)=>{
         const performance=card.querySelector('.ss-performance'),economy=card.querySelector('.ss-economy'),
-          left=performance.getBoundingClientRect(),right=economy.getBoundingClientRect(),rows=[...performance.querySelectorAll('.ss-metric-head,.ss-metric-row')].map(node=>node.getBoundingClientRect());
+          left=performance.getBoundingClientRect(),right=economy.getBoundingClientRect(),bounds=card.querySelector('.ss-details').getBoundingClientRect(),
+          rows=[...performance.querySelectorAll('.ss-metric-head,.ss-metric-row')].map(node=>node.getBoundingClientRect());
         const gaps=rows.slice(1).map((row,index)=>(row.top-rows[index].bottom)/scale),top=(rows[0].top-left.top)/scale,bottom=(left.bottom-rows[rows.length-1].bottom)/scale;
-        return {fill:Math.abs(left.top-right.top)<=scale&&Math.abs(left.bottom-right.bottom)<=scale&&left.right<=right.left+scale,
-          gaps,top,bottom,rows:rows.length,distributed:getComputedStyle(performance).justifyContent==='space-around',
+        return {adjacent:Math.abs(left.top-right.top)<=scale&&left.right<=right.left+scale,
+          tablesContained:[left,right].every(box=>box.width>0&&box.height>0&&box.left>=bounds.left-scale&&box.right<=bounds.right+scale&&
+            box.top>=bounds.top-scale&&box.bottom<=bounds.bottom+scale),
+          gaps,top,bottom,rows:rows.length,alignment:getComputedStyle(performance).justifyContent,
+          rowHeight:rows.reduce((sum,row)=>sum+row.height/scale,0),performanceHeight:left.height/scale,economyHeight:right.height/scale,
           contained:rows.every(row=>row.top>=left.top-scale&&row.bottom<=left.bottom+scale&&row.left>=left.left-scale&&row.right<=left.right+scale),
           coverage:card.querySelectorAll('.ss-cell-coverage,.ss-count-coverage,.ss-wn8-coverage').length,height:card.getBoundingClientRect().height/scale};
-      },scale);
-      check('Performance fills the adjacent financial table height without overlapping columns at '+scale+': '+JSON.stringify(table),table.fill&&table.contained&&table.rows===4);
-      check('Performance rows distribute their available space evenly at '+scale,
-        table.distributed&&table.gaps.every(gap=>gap>=0)&&Math.max(...table.gaps)-Math.min(...table.gaps)<=1.5&&
-        Math.abs(table.top-table.bottom)<=1.5&&Math.abs(table.gaps[1]-(table.top+table.bottom))<=1.5);
+      },scale);}
+      // Engines serialize the starting alignment differently. Measure the row geometry.
+      const naturalRows=table=>table.rows===4&&table.contained&&
+        table.gaps.concat([table.top,table.bottom]).every(gap=>gap>=-0.1&&gap<=1.1)&&
+        table.performanceHeight>=table.rowHeight-0.1&&table.performanceHeight<=table.rowHeight+table.gaps.length+2.1;
+      const table=await tableGeometry();
+      check('Performance and finance remain adjacent, top-aligned and contained at '+scale+': '+JSON.stringify(table),
+        table.adjacent&&table.tablesContained&&table.contained&&table.rows===4);
+      check('Performance retains natural row heights and only zero/one-pixel gaps at '+scale+': '+JSON.stringify(table),naturalRows(table));
+      const stretch=await page.addStyleTag({content:
+        '.ss-group .ss-details.ss-paired-tables { align-items:stretch !important; }'+
+        '.ss-group .ss-paired-tables .ss-performance { justify-content:space-around !important; }'});
+      const obsolete=await tableGeometry();
+      check('The natural-height guard rejects the previous stretched space-around layout at '+scale+': '+JSON.stringify(obsolete),
+        obsolete.alignment==='space-around'&&Math.abs(obsolete.performanceHeight-obsolete.economyHeight)<=1&&!naturalRows(obsolete));
+      await stretch.evaluate(node=>node.remove());
+      check('Removing the previous stretching restores natural performance rows at '+scale,naturalRows(await tableGeometry()));
       const rules=await page.locator('#ss-groups .ss-group').evaluate((card,scale)=>{
         const rows=[...card.querySelectorAll('.ss-metric-row,.ss-money-row')],
-          cells=[...card.querySelectorAll('.ss-metric-head > .ss-metric-number,.ss-metric-row > .ss-metric-number,.ss-money-head > .ss-money-value,.ss-money-row > .ss-money-value')],
+          cells=[...card.querySelectorAll('.ss-metric-head > .ss-metric-number,.ss-metric-row > .ss-metric-number,.ss-money-head > .ss-money-value,.ss-money-row .ss-money-value')],
           labels=[...card.querySelectorAll('.ss-metric-name,.ss-money-label')];
-        const horizontal=rows.map(node=>getComputedStyle(node)),vertical=cells.map(node=>getComputedStyle(node));
-        return {rows:rows.length,cells:cells.length,
+        const rowDividers=[...card.querySelectorAll('.ss-credit-column > .ss-money-value + .ss-money-value,.ss-credit-row-label + .ss-credit-row-label')],
+          borderOwners=cells;
+        const horizontal=rows.concat(rowDividers).map(node=>getComputedStyle(node)),vertical=borderOwners.map(node=>getComputedStyle(node));
+        return {rows:rows.length,logicalRows:rows.reduce((count,row)=>count+(row.classList.contains('ss-credit-pair')?2:1),0),cells:cells.length,verticalOwners:vertical.length,
           horizontal:horizontal.every(css=>Math.abs(parseFloat(css.borderTopWidth)/scale-1)<=0.1&&css.borderTopStyle==='solid'),
           vertical:vertical.every(css=>Math.abs(parseFloat(css.borderLeftWidth)/scale-1)<=0.1&&css.borderLeftStyle==='solid'),
           sameColor:horizontal.concat(vertical).every(css=>(css.borderTopWidth!=='0px'?css.borderTopColor:css.borderLeftColor)==='rgb(60, 68, 52)'),
@@ -167,7 +206,7 @@ module.exports=async({browser,nativeHost,check})=>{
             cells.every(node=>parseFloat(getComputedStyle(node).borderRightWidth)===0)};
       },scale);
       check('Performance and finance tables use matching thin cell rules without outer frames at '+scale+': '+JSON.stringify(rules),
-        rules.rows===6&&rules.cells===24&&rules.horizontal&&rules.vertical&&rules.sameColor&&rules.unframed);
+        rules.rows===5&&rules.logicalRows===6&&rules.cells===23&&rules.verticalOwners===23&&rules.horizontal&&rules.vertical&&rules.sameColor&&rules.unframed);
       const actions=await page.locator('#ss-groups .ss-group').evaluate((card,scale)=>{
         const performance=[...card.querySelectorAll('.ss-metric-row .ss-extreme-cell')],
           finance=[...card.querySelectorAll('.ss-credit-extreme-actions')];
@@ -176,8 +215,8 @@ module.exports=async({browser,nativeHost,check})=>{
             const button=cell.querySelector('.ss-metric-battle-link'),cue=cell.querySelector('.ss-extreme-link-cue'),
               figure=cell.querySelector('.ss-extreme-number'),range=document.createRange();range.selectNodeContents(figure);
             const ink=range.getBoundingClientRect(),box=cue.getBoundingClientRect();
-            return Math.abs((box.left-ink.right)/scale-3)<=0.5&&Math.abs(box.width/scale-16)<=0.5&&
-              Math.abs(box.height/scale-18)<=0.5&&figure.parentNode===cell&&figure===cell.firstChild&&
+            return Math.abs((box.left-ink.right)/scale-5)<=0.5&&Math.abs(box.width/scale-14)<=0.5&&
+              Math.abs(box.height/scale-14)<=0.5&&figure.parentNode===cell&&figure===cell.firstChild&&
               figure.nextSibling===button&&!button.contains(figure)&&button.contains(cue)&&
               getComputedStyle(cell).display==='flex'&&getComputedStyle(cell).flexWrap==='nowrap';
           }),
@@ -188,7 +227,7 @@ module.exports=async({browser,nativeHost,check})=>{
               Math.abs((first.left-box.left)-(box.right-last.right))<=scale;
           })};
       },scale);
-      check('Source arrows follow original figures by3px and financial Min/Max stay adjacent at '+scale+': '+JSON.stringify(actions),
+      check('Source arrows follow original figures by 5px and financial Min/Max stay adjacent at '+scale+': '+JSON.stringify(actions),
         actions.performance===6&&actions.finance===5&&actions.arrows&&actions.pairs);
       check('Metric coverage adds no repeated visible rows or counters at '+scale,table.coverage===0);
       await publish('credits_costs','max',{pending:true});
@@ -197,9 +236,41 @@ module.exports=async({browser,nativeHost,check})=>{
           card.querySelectorAll('.ss-group-heading .ss-group-coverage').length===1&&
           card.querySelectorAll('.ss-cell-coverage,.ss-count-coverage,.ss-wn8-coverage').length===0));
       await publish('credits_costs','max',{noSources:true});
-      check('Missing financial source references leave no empty extrema action slots at '+scale,
-        await page.locator('#ss-groups .ss-group').evaluate(card=>card.querySelectorAll('.ss-credit-extreme-actions').length===0&&
-          [...card.querySelectorAll('.ss-credit-cell')].every(cell=>cell.children.length===1&&cell.firstElementChild.classList.contains('ss-cell-value'))));
+      const sourceLess=()=>page.locator('#ss-groups .ss-group').evaluate(card=>{
+        const economy=card.querySelector('.ss-economy'),compact=economy.classList.contains('ss-credit-compact');
+        return {actions:card.querySelectorAll('.ss-credit-extreme-actions').length,
+          cells:[...card.querySelectorAll('.ss-credit-cell')].map(cell=>{
+            const content=[...cell.children].filter(child=>!child.classList.contains('ss-credit-inline-label'));
+            return {content:content.length,oneValue:content.length===1&&content[0].classList.contains('ss-cell-value')};
+          }),
+          labelColumnDisplay:getComputedStyle(card.querySelector('.ss-credit-label-column')).display,
+          expectedColumnDisplay:compact?'none':'flex',
+          captions:[...card.querySelectorAll('.ss-credit-inline-label')].map(label=>{
+            const full=label.textContent,issues=[];
+            if(!label.classList.contains('ss-caption-ellipsis')||!label.classList.contains('ss-hover-help'))issues.push('marker');
+            if(!full||label.getAttribute('data-ss-help')!==full)issues.push('help');
+            if(label.getAttribute('aria-label')!==full||label.getAttribute('aria-controls')!=='ss-help-tooltip'||
+              label.getAttribute('tabindex')!=='0'||label.getAttribute('aria-hidden')!==null)issues.push('aria');
+            if(label.getAttribute('title')!==null)issues.push('native-title');
+            if(getComputedStyle(label).display!==(compact?'block':'none'))issues.push('duplicate-visibility');
+            return {row:label.parentNode.getAttribute('data-ss-credit-row'),issues};
+          })};
+      });
+      const validSourceLess=result=>result.actions===0&&result.cells.length===5&&result.cells.every(cell=>cell.oneValue)&&
+        result.captions.length===2&&result.captions.every(label=>!label.issues.length)&&
+        result.labelColumnDisplay===result.expectedColumnDisplay;
+      const noSources=await sourceLess();
+      check('Missing financial source references leave one value per cell, no empty actions and accessible CSS-owned captions at '+scale+': '+JSON.stringify(noSources),
+        validSourceLess(noSources));
+      const caption=page.locator('#ss-groups .ss-credit-inline-label').first(),fullHelp=await caption.getAttribute('data-ss-help');
+      await caption.evaluate(label=>label.setAttribute('data-ss-help','Incomplete synthetic caption'));
+      const incompleteHelp=await sourceLess();
+      check('The missing-source guard rejects an incomplete aggregate caption help contract at '+scale+': '+JSON.stringify(incompleteHelp),
+        !validSourceLess(incompleteHelp)&&incompleteHelp.actions===0&&incompleteHelp.cells.every(cell=>cell.oneValue)&&
+        incompleteHelp.captions.some(label=>label.issues.includes('help')));
+      await caption.evaluate((label,fullHelp)=>label.setAttribute('data-ss-help',fullHelp),fullHelp);
+      const restoredHelp=await sourceLess();
+      check('Restoring aggregate caption help preserves the source-less cell contract at '+scale+': '+JSON.stringify(restoredHelp),validSourceLess(restoredHelp));
       for(const profile of [
         {name:'Long synthetic vehicle designation with complete metadata',width:590,count:1234567890123456},
         {name:'Long synthetic pending vehicle designation',width:590,empty:true},
@@ -210,7 +281,7 @@ module.exports=async({browser,nativeHost,check})=>{
             identity=box(card.querySelector('.ss-group-name'));
           const kpis=[...card.querySelectorAll('.ss-group-kpi')].map(node=>{
             const owner=box(node),label=box(node.querySelector('.ss-kpi-label')),value=node.querySelector('.ss-kpi-value'),figure=box(value),range=document.createRange();range.selectNodeContents(value);
-            return {labelTop:label.top,bottom:figure.bottom,text:value.textContent,
+            return {labelTop:label.top,labelBottom:label.bottom,valueTop:figure.top,bottom:figure.bottom,text:value.textContent,
               lines:[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).length,
               fits:figure.left>=owner.left-scale&&figure.right<=owner.right+scale&&
                 [...range.getClientRects()].every(rect=>rect.left>=figure.left-scale&&rect.right<=figure.right+scale)};
@@ -221,14 +292,16 @@ module.exports=async({browser,nativeHost,check})=>{
             contained:identity.left>=header.left-scale&&stats.right<=header.right+scale&&
               identity.top>=header.top-scale&&identity.bottom<=header.bottom+scale};
         },scale);
-        check('Wrapped identities and multi-line figures retain top labels and aligned bottoms at '+scale+': '+JSON.stringify(result),
-          result.contained&&result.kpis.length===3&&result.kpis.every(kpi=>kpi.fits&&Math.abs(kpi.labelTop-result.statsTop)<=scale&&Math.abs(kpi.bottom-result.statsBottom)<=scale)&&
+        check('Wrapped identities and multi-line figures keep every KPI label close to its own value at '+scale+': '+JSON.stringify(result),
+          result.contained&&result.kpis.length===3&&result.kpis.every(kpi=>kpi.fits&&kpi.labelTop>=result.statsTop-scale&&kpi.bottom<=result.statsBottom+scale&&
+            kpi.valueTop-kpi.labelBottom>=-scale&&kpi.valueTop-kpi.labelBottom<=3*scale)&&
           result.headerHeight<=result.contentHeight+3);
         if(profile.empty)check('A zero-results group retains its full recorded count and unknown values at '+scale,
           result.kpis[0].text==='137'&&result.kpis[1].text==='—'&&result.kpis[2].text==='—');
         else check('An actually wrapped count keeps every digit without a fixed reserved row at '+scale+': '+JSON.stringify(result),
           result.kpis[0].lines>1&&result.kpis[0].text.replace(/\s/g,'')===String(profile.count));
       }
+      await require('./ui-sort-selected-cell.cjs')({page,scale,check});
     }finally{await page.close();}
   }
   await require('./ui-aggregate-responsive.cjs')({browser,nativeHost,check});

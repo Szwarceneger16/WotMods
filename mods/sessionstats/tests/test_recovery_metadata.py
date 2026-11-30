@@ -11,6 +11,7 @@ import unittest
 
 import test_result_cache_recovery as cache_fixtures
 from test_normalize import raw_result, ARENA_ID, START
+from test_runtime import Obj
 from grz_session_stats import recovery
 
 
@@ -70,7 +71,7 @@ class RecoveryStoreTests(unittest.TestCase):
 
     def test_invalid_ids_and_unsafe_fields_cannot_enter_metadata(self):
         hints = recovery.RecoveryStore(self.directory, 'EU:7')
-        for identifier in ('', '0', '-1', '1.5', 'x' * 100, None, 1):
+        for identifier in ('', '0', '01', '-1', '1.5', str(2**64), 'x' * 100, None, 1):
             self.assertFalse(hints.put(identifier, entry()))
         hints.put(b'1', entry(source='PRIVATE', reason='PRIVATE', code=-987654321))
         restored = recovery.RecoveryStore(self.directory, 'EU:7').entries['1']
@@ -196,6 +197,54 @@ class RecoveryMetadataRuntimeTests(unittest.TestCase):
         self.mod.on_action({'action': 'retry_result', 'account_key': 'EU:7', 'arena_id': ARENA_ID})
         self.assertEqual(self.api.cache.requests, [])
 
+    def test_stale_panel_cannot_request_from_the_new_native_account(self):
+        self.enter_battle()
+        self.garage()
+        self.api.dbid = 8
+        self.mod.on_action({'action': 'retry_result', 'account_key': 'EU:7', 'arena_id': ARENA_ID})
+        self.mod._poll_one(self.mod.active_service, 'EU:7')
+        self.assertEqual(self.api.cache.requests, [])
+        self.api.dbid = 7
+        self.tick()
+        self.assertEqual(len(self.api.cache.requests), 1)
+
+    def test_posted_report_can_settle_pending_battle_before_native_request(self):
+        self.enter_battle()
+        self.garage()
+        self.api.posts[ARENA_ID] = Obj(results=raw_result())
+        self.tick()
+        self.assertEqual(self.api.cache.requests, [])
+        self.assertEqual(self.mod.active_service.pending_arena_ids(), [])
+        self.assertEqual(self.view()['report_state'], 'complete')
+
+    def test_foreign_posted_report_leaves_the_native_recovery_available(self):
+        self.enter_battle()
+        self.garage()
+        foreign = raw_result()
+        foreign['personal']['avatar']['accountDBID'] = 8
+        self.api.posts[ARENA_ID] = Obj(results=foreign)
+        self.tick()
+        self.assertEqual(len(self.api.cache.requests), 1)
+        self.assertEqual(self.view()['report_state'], 'never_received')
+        self.receive(1, raw_result())
+        self.assertEqual(self.view()['report_state'], 'complete')
+
+    def test_refresh_keeps_unavailable_backoff_and_per_battle_retry_can_shorten_it(self):
+        self.enter_battle()
+        self.garage()
+        key = (self.mod.active_key, ARENA_ID)
+        for _ in range(3):
+            due = self.mod.retries.get(key, (0, self.clock.value))[1]
+            self.tick(seconds=max(5, due - self.clock.value))
+            self.receive(-10, None)
+        due = self.mod.retries[key][1]
+        self.mod.on_action({'action': 'refresh'})
+        self.assertEqual(self.mod.retries[key][1], due)
+        self.assertEqual(self.api.cache.requests, [])
+        self.mod.on_action({'action': 'retry_result', 'account_key': self.mod.active_key, 'arena_id': ARENA_ID})
+        self.tick(seconds=5)
+        self.assertEqual(len(self.api.cache.requests), 1)
+
     def test_invalid_callbacks_and_timeout_leave_explainable_states(self):
         self.enter_battle()
         self.garage()
@@ -244,6 +293,11 @@ class RecoveryMetadataRuntimeTests(unittest.TestCase):
         class PendingService(object):
             ready = True
             loading = False
+            history_reloading = False
+            def refresh_capture_history(self, deferred=False):
+                return True
+            def metadata_candidates(self, cursor, limit):
+                return []
             def pending_arena_ids(self):
                 return list(identifiers)
         identifiers = [str(int(ARENA_ID) + index) for index in range(1000)]
@@ -251,7 +305,8 @@ class RecoveryMetadataRuntimeTests(unittest.TestCase):
         hints = self.mod._recovery_stores[self.mod.active_key]
         for identifier in identifiers:
             key = (self.mod.active_key, identifier)
-            detail = recovery.clean_entry(entry(last_attempt=self.clock.value - 20,
+            detail = recovery.clean_entry(entry(status='not_returned', unavailable_count=0,
+                                                last_attempt=self.clock.value - 20,
                                                 next_attempt=self.clock.value + 999))
             hints.entries[identifier] = detail
             self.mod._recovery_details[key] = dict(detail)
