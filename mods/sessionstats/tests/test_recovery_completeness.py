@@ -70,6 +70,30 @@ class RecoveryCompletenessTests(unittest.TestCase):
         self.assertTrue(row['complete'])
         self.assertEqual(restored.pending_arena_ids(), [])
 
+        self.clock.value += 5
+        reloaded = StatsService(self.directory, 'EU:1', 'launch-three', fixtures.EXPECTED, self.clock)
+        correction = copy.deepcopy(second)
+        correction['personal'][1]['autoRepairCost'] = 11000
+        self.assertTrue(reloaded.record_result(normalize_result(correction)))
+        corrected = reloaded._state['battles'][ARENA_ID]
+        self.assertTrue(corrected['complete'])
+        self.assertEqual(corrected['currencies']['credits']['costs'], 44000)
+        self.assertEqual(corrected['currencies']['credits']['net'], 31000)
+        self.assertEqual(corrected['currencies']['credits']['net_base'], -24000)
+        stale = dict(normalize_result(second), reconcile=False)
+        reloaded.record_result(stale)
+        self.assertEqual(reloaded._state['battles'][ARENA_ID]['currencies']['credits']['net'], 31000)
+
+        # A complete new native report can replace derived costs. A later
+        # partial update must not recalculate that confirmed total.
+        complete = raw_result()
+        complete['personal'][1]['autoRepairCost'] = 11000
+        self.assertTrue(reloaded.record_result(normalize_result(complete)))
+        correction['personal'][1]['autoRepairCost'] = 12000
+        self.assertTrue(reloaded.record_result(normalize_result(correction)))
+        final = StatsService(self.directory, 'EU:1', 'launch-four', fixtures.EXPECTED, self.clock)
+        self.assertEqual(final._state['battles'][ARENA_ID]['currencies']['credits']['net'], 31000)
+
     def test_credit_costs_require_the_confirmed_equipment_total(self):
         first, second, partial = raw_result(), raw_result(), raw_result()
         del first['personal'][1]['autoEquipCost']

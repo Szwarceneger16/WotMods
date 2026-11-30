@@ -43,6 +43,8 @@ after merging and deriving net only from known income and costs. Two complementa
 partial reports can therefore complete one record. A partial report can carry
 the native equipment subtotal separately so the mod can combine it with known
 repair and ammunition costs even if the display breakdown came from other reads.
+Derived totals follow later confirmed changes to their components. A directly
+reported total retains the normal precedence rules for native reports.
 Optional historical Base credits and mission details are not newly required.
 
 The existing incremental history loader recomputes coverage from the stored

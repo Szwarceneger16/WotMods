@@ -235,6 +235,8 @@ def _clean_record(record):
             clean[key] = _number(record[key], True)
     if '_credit_equipment_cost' in record:
         clean['_credit_equipment_cost'] = _number(record['_credit_equipment_cost'], True)
+    if record.get('_credit_costs_derived') is True:
+        clean['_credit_costs_derived'] = True
     for key in ('vehicle_id', 'vehicle_tier'):
         if key in record:
             value = _number(record[key], True)
@@ -299,15 +301,19 @@ def _finalize_result(record):
     # Derive it from the confirmed pair, keeping standalone legacy net values.
     for currency, amounts in record.get('currencies', {}).items():
         costs = amounts.get('costs')
-        if currency == 'credits' and costs is None:
+        if currency == 'credits' and (costs is None or record.get('_credit_costs_derived')):
             breakdown = amounts.get('breakdown', {})
             # The equipment total is reported as one value. A merged display
             # breakdown may mix consumables and directives from different reads.
             parts = (breakdown.get('repair'), breakdown.get('ammo'), record.get('_credit_equipment_cost'))
-            if all(part is not None for part in parts):
-                costs = _number(sum(parts), True)
-                if costs is not None:
-                    amounts['costs'] = costs
+            costs = _number(sum(parts), True) if all(part is not None for part in parts) else None
+            if costs is not None:
+                amounts['costs'] = costs
+                record['_credit_costs_derived'] = True
+            elif record.pop('_credit_costs_derived', False):
+                amounts.update(costs=None, net=None)
+                if 'net_base' in amounts:
+                    amounts['net_base'] = None
         if costs is None:
             continue
         fields = (('income', 'net'),)
@@ -1187,7 +1193,7 @@ class StatsService(object):
                     'warnings', 'currencies', 'details', '_credit_equipment_cost'):
                 if key in battle and (key not in clean or battle[key] != clean[key]):
                     raise StorageError(message('core.battle'))
-            for key in ('complete', 'xp_bonus_applied', '_result_seen'):
+            for key in ('complete', 'xp_bonus_applied', '_result_seen', '_credit_costs_derived'):
                 if key in battle and not isinstance(battle[key], bool):
                     raise StorageError(message('core.battle'))
             for key in ('revision', '_updated_at'):
@@ -1401,7 +1407,17 @@ class StatsService(object):
         if old.get('xp_bonus_applied') and (not incoming.get('xp_bonus_applied') or
                                            (passive_bonus and old.get('xp_received') is not None)):
             incoming.pop('xp_received', None)
+        credits = incoming.get('currencies', {}).get('credits', {})
+        if incoming.pop('_credit_costs_derived', False):
+            # An installation backfill can copy a settled account row. Merge
+            # its confirmed components and derive again for the destination.
+            for field in ('costs', 'net', 'net_base'):
+                credits.pop(field, None)
         merged = _merge_known(old, incoming, revise)
+        if '_credit_costs_derived' in merged and credits.get('costs') is not None:
+            old_credits = old.get('currencies', {}).get('credits', {})
+            if revise or old_credits.get('costs') is None:
+                merged.pop('_credit_costs_derived')
         if is_result and not revise and old:
             _repair_result_metadata(old, incoming, merged, arena_type_id)
         # The native XP controller is specifically re-read to pick up a
