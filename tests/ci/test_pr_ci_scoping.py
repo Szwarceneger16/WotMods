@@ -165,7 +165,7 @@ class PrBuildScopingTests(unittest.TestCase):
         medkit = WORKFLOWS['medkit'].read_text().split('uses: actions/upload-artifact@', 1)[1]
         stats = WORKFLOWS['sessionstats'].read_text().split('uses: actions/upload-artifact@', 1)[1]
         self.assertIn('path: pr-artifact/StaySharp-Medkit-v*.zip', medkit)
-        self.assertIn('path: pr-artifact-sessionstats/Session-Stats-v*.zip', stats)
+        self.assertIn('path: pr-artifact-sessionstats/${{ env.SESSIONSTATS_PR_INSTALLER }}', stats)
         self.assertNotIn('sessionstats', medkit)
         self.assertNotIn('StaySharp-Medkit', stats)
 
