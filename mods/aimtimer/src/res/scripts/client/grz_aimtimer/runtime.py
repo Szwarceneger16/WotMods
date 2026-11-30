@@ -683,13 +683,17 @@ class Runtime(object):
             awake = self._sample.get('reason') != 'own_vehicle_not_alive' or self._sample_time is None
             ui_requested = (enabled and awake) or ctrl or settings_open
             visible = bool(ui_requested and not settings_open and self._hud_visible())
-            measure = enabled and visible and arena is not None
+            # Use a battle sample so the visibility check targets the battle HUD.
+            measure = (enabled and visible and arena is not None and
+                       self._sample.get('context') == 'battle')
             context_changed = False
             interval = MEASUREMENT_SECONDS
             if not (measure or ctrl):
                 interval = DISABLED_IDLE_SECONDS
+            periodic_poll = (ctrl or self._last_context == 'unavailable' or
+                             (arena is not None and (enabled or settings_open)))
             sample_due = (self._sample_time is None or
-                          ((arena is not None or ctrl or self._last_context == 'unavailable') and
+                          (periodic_poll and
                            (now < self._sample_time or now + 1e-6 >= self._sample_time + interval)))
             if sample_due or (measure and not self._sample_measured):
                 self._sample = self.probe.poll(measure=measure)
