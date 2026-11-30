@@ -47,7 +47,7 @@ class HangarPipelineTests(unittest.TestCase):
         self.assertIn('persist-credentials: false', self.workflow)
         self.assertIn('ref: ${{ github.sha }}', self.workflow)
         for forbidden in ('contents: write', 'secrets.', 'environment:', 'pull_request_target',
-                          '\n  push:', 'workflow_run', 'gh release', 'upload-artifact', 'download-artifact'):
+                          '\n  push:', 'workflow_run', 'gh release', 'download-artifact'):
             self.assertNotIn(forbidden, self.workflow)
 
     def test_hangar_changes_and_its_build_dependencies_trigger_checks(self):
@@ -76,7 +76,10 @@ class HangarPipelineTests(unittest.TestCase):
         self.assertIn('mods/hangarsync/VERSION', self.workflow)
         self.assertIn('strict: false', self.workflow)
         references = re.findall(r'uses: (actions/[^\s]+)', self.workflow)
-        self.assertEqual(references, ['actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'])
+        self.assertEqual(references, [
+            'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+            'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9',
+        ])
 
         build_step = next(line.strip() for line in self.publisher.splitlines()
                           if 'run: bash scripts/build_release_module.sh ' in line)
@@ -86,6 +89,23 @@ class HangarPipelineTests(unittest.TestCase):
         self.assertIn('bash scripts/sessionstats/python27.sh', native_build)
         self.assertIn('bash scripts/hangarsync/validate.sh', native_build)
         self.assertIn("'--version', version, '--client-version', client", native_build)
+
+    def test_pr_download_uploads_only_the_verified_numbered_zip(self):
+        candidate, steps = self.workflow.split('- name: Name the verified ZIP', 1)
+        naming, upload = steps.split('- name: Upload Hangar Sync test ZIP', 1)
+        self.assertIn('bash scripts/build_release_module.sh hangarsync', candidate)
+        self.assertIn('Check Hangar Sync workflow and privacy boundaries', candidate)
+        for step in (naming, upload):
+            self.assertIn("if: github.event_name == 'pull_request'", step)
+        self.assertIn('release-module/GRZ_Hangar_Sync-v$version', naming)
+        self.assertIn('suffix="$GITHUB_RUN_NUMBER"', naming)
+        self.assertIn('suffix="${suffix}_${GITHUB_RUN_ATTEMPT}"', naming)
+        self.assertIn('preview_zip="${stem}_$suffix.zip"', naming)
+        self.assertIn('mv -- "$stem.zip" "$preview_zip"', naming)
+        self.assertIn('path: ${{ steps.preview.outputs.path }}', upload)
+        self.assertIn('archive: false', upload)
+        self.assertIn('if-no-files-found: error', upload)
+        self.assertIn('retention-days: 14', upload)
 
     def test_independent_installer_is_enabled_in_shared_release_only(self):
         self.assertFalse((WORKFLOWS / 'hangarsync-build.yml').exists())
@@ -103,8 +123,10 @@ class HangarPipelineTests(unittest.TestCase):
 
     def test_installation_docs_point_to_shared_release(self):
         readme = (ROOT / 'mods/hangarsync/README.md').read_text(encoding='utf-8')
-        self.assertIn('/WotMods/releases/latest', readme)
-        self.assertNotIn('Build Hangar Sync installer', readme)
+        installation = readme.split('## Installation\n', 1)[1].split('\n## ', 1)[0]
+        self.assertIn('/WotMods/releases/latest', installation)
+        self.assertNotIn('/actions/', installation)
+        self.assertNotIn('Build Hangar Sync installer', installation)
 
     def test_validator_repeats_native_build_and_audits_bytecode(self):
         self.assertIn('discover -s mods/hangarsync/tests -v', self.validate)

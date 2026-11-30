@@ -55,3 +55,26 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_hangarsync_*.py' -v
           python3 -m unittest discover -s tests -p 'test_hangar_release_installers.py' -v
+      - name: Name the verified ZIP for pull request testing
+        if: github.event_name == 'pull_request'
+        id: preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cat mods/hangarsync/VERSION)"
+          stem="release-module/GRZ_Hangar_Sync-v$version"
+          suffix="$GITHUB_RUN_NUMBER"
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            suffix="${suffix}_${GITHUB_RUN_ATTEMPT}"
+          fi
+          preview_zip="${stem}_$suffix.zip"
+          mv -- "$stem.zip" "$preview_zip"
+          printf 'path=%s\n' "$preview_zip" >> "$GITHUB_OUTPUT"
+      - name: Upload Hangar Sync test ZIP without repackaging
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.preview.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14

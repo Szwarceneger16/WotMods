@@ -49,8 +49,9 @@ the previous tagged registry may select an older historical snapshot set.
 
 Hangar Sync is registered as an independent module. Its candidate PR workflow
 uses the shared native builder to validate a ZIP with a disabled configuration
-example. Its installable download comes from the accepted-main Release
-transaction below.
+example. The PR workflow uploads the verified ZIP with the Actions run number
+as a filename suffix. The official download comes from the accepted-main
+Release transaction below.
 
 ## 2. One locked transaction per accepted merge
 

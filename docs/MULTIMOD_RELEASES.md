@@ -15,8 +15,8 @@ when only the target World of Tanks client changes without a Git commit.
   `.github/workflows/sessionstats-ci.yml` validates Session Statistics. They
   have separate native path filters, `contents: read`, directly downloadable
   ZIP artifacts (14-day retention) and no public Releases. Hangar Sync validates
-  its installer via its own read-only candidate workflow. Its download is
-  published through the shared Release.
+  its installer with the shared builder and uploads a numbered ZIP for PR
+  testing. The official installer is published through the shared Release.
 - **Module selection:** `scripts/release_modules.json` enumerates exactly
   which sources belong to each module and which shared paths affect them all.
   Changes to only one mod do not invoke the other builder.
