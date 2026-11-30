@@ -22,7 +22,6 @@ async function pick(page,field,values) {
   await picker.locator('[data-date-part="hour"]').click();
   await picker.locator('[data-clock-value="'+values.hour+'"]').click();
   await picker.locator('[data-clock-value="'+values.minute+'"]').click();
-  await picker.locator('.ss-date-return').click();
   return picker;
 }
 module.exports=async ({browser,nativeHost,check})=>{
@@ -52,6 +51,17 @@ module.exports=async ({browser,nativeHost,check})=>{
           return input.parentNode.classList.contains('ss-date-editor') && !input.closest('button') && buttons.length===2 &&
             Math.abs(a.top-b.top)<=1 && Math.abs(a.top-c.top)<=1 && a.right<=b.left+1 && b.right<=c.left+1;
         }) && (await requests(page)).length===before);
+      if(language==='en') {
+        const savedPoint=page.locator('#ss-timeline-to [data-value="early"]');
+        await page.locator('#ss-timeline-to .ss-select-trigger').click();
+        check('An earlier saved point is hidden before editing the opposite From draft',!await savedPoint.isVisible());
+        await page.keyboard.press('Escape');
+        await from.fill('01.09.2026 09:15');
+        await page.locator('#ss-timeline-to .ss-select-trigger').click();
+        check('Opening To uses the live edited From draft without submitting a range',
+          await savedPoint.isVisible()&&await from.inputValue()==='01.09.2026 09:15'&&(await requests(page)).length===before);
+        await page.keyboard.press('Escape');
+      }
       for(const invalid of language==='en' ? ['30.02.2026 11:15','01.13.2026 10:00','01.11.2026 24:00','00.11.2026 10:00','29.02.2025 10:00'] : ['30.02.2026 11:15']) {
         await from.fill(local(invalid));await from.press('Enter');
         check('Invalid local calendar input cannot dispatch in '+language+': '+invalid,
@@ -115,7 +125,15 @@ module.exports=async ({browser,nativeHost,check})=>{
         await picker.getAttribute('role')==='dialog' && await picker.locator('input').count()===0 && await picker.locator('.ss-date-weekday').count()===7 &&
         await picker.locator('.ss-date-picker-title').textContent()===messages['timeline.calendar_months'].split('|')[1]+' 2024' &&
         await picker.locator('[data-day="29"]').getAttribute('aria-selected')==='true');
+      check('Calendar and centered clock remain visible together without a return toggle in '+language,await picker.evaluate(node=>{
+        const grid=node.querySelector('.ss-date-picker-body').getBoundingClientRect(),face=node.querySelector('.ss-date-clock').getBoundingClientRect(),holder=node.querySelector('.ss-date-clock-container').getBoundingClientRect();
+        return !node.querySelector('.ss-date-return')&&grid.height>0&&face.height>0&&grid.bottom<=face.top&&Math.abs(face.left+face.width/2-holder.left-holder.width/2)<=1;
+      }));
       if(language==='en') {
+        console.log('GRZ_CALENDAR_QA_V2 '+(await picker.screenshot({type:'png'})).toString('base64'));
+        await picker.locator('.ss-date-clock-info').click();
+        check('The clock has a small working localized help tooltip',await page.locator('#ss-help-tooltip').isVisible()&&await page.locator('#ss-help-tooltip').textContent()===messages['timeline.calendar_clock_help']);
+        await picker.locator('.ss-date-clock-info').click();
         await picker.locator('[data-day="29"]').press('ArrowRight');
         check('Calendar arrows cross a leap-month boundary',await picker.locator('[data-date-part="month"] .ss-control-label').textContent()===messages['timeline.calendar_months'].split('|')[2] && await picker.locator('[data-day="1"]').getAttribute('aria-selected')==='true');
         await picker.locator('[data-day="1"]').press('PageUp');await picker.locator('[data-day="29"]').click();
@@ -146,9 +164,9 @@ module.exports=async ({browser,nativeHost,check})=>{
     check('Native MDY/12-hour settings govern the inline editor independently of English catalog defaults',
       await nativeInput.inputValue()==='02/29/2024 07:05 PM' && await nativeInput.getAttribute('placeholder')==='mm/dd/yyyy hh:mm AM');
     await page.locator('#ss-custom-date-calendar-from').click();let nativePicker=page.locator('#ss-date-picker-from');
-    check('Calendar weekdays, month names and Sunday-first layout come from native regional metadata',
-      await nativePicker.locator('.ss-date-weekday').first().textContent()==='SystemSu' &&
-      await nativePicker.locator('[data-date-part="month"]').textContent()==='SystemFeb' &&
+    check('Calendar words follow English UI while native Sunday-first layout is preserved',
+      await nativePicker.locator('.ss-date-weekday').first().textContent()==='Sun' &&
+      await nativePicker.locator('[data-date-part="month"]').textContent()==='February' &&
       await nativePicker.locator('.ss-date-week').nth(1).locator('[aria-hidden="true"]').count()===4);
     await nativePicker.locator('[data-date-part="year"]').click();
     const years=await nativePicker.locator('[data-year]').evaluateAll(nodes=>nodes.map(node=>+node.getAttribute('data-year')));
@@ -171,7 +189,6 @@ module.exports=async ({browser,nativeHost,check})=>{
     await nativePicker.locator('.ss-date-clock').press('Home');await nativePicker.locator('.ss-date-clock').press('ArrowLeft');
     check('The minute clock supports every minute using the keyboard, including wraparound to 59',
       await nativePicker.locator('[data-date-part="minute"]').textContent()==='59' && await nativePicker.locator('.ss-date-clock').getAttribute('aria-valuenow')==='59');
-    await nativePicker.locator('.ss-date-return').click();
     await nativePicker.locator('[data-date-part="year"]').click();await nativePicker.locator('[data-year="2010"]').click();
     await nativePicker.locator('[data-month="1"]').click();await nativePicker.locator('[data-day="1"]').click();
     await nativePicker.locator('[data-day="1"]').press('ArrowLeft');await nativePicker.locator('[data-day="1"]').press('PageUp');
@@ -179,20 +196,48 @@ module.exports=async ({browser,nativeHost,check})=>{
       await nativePicker.locator('.ss-date-month-previous').isDisabled() && await nativePicker.locator('[data-date-part="year"]').textContent()==='2010' &&
       await nativePicker.locator('[data-day="1"]').getAttribute('aria-selected')==='true');
     await nativePicker.locator('[data-date-part="year"]').click();
-    await nativePicker.locator('[data-year="'+new Date().getFullYear()+'"]').click();await nativePicker.locator('[data-month="12"]').click();
-    await nativePicker.locator('[data-day="31"]').click();await nativePicker.locator('[data-day="31"]').press('ArrowRight');
-    check('Calendar day/month navigation cannot cross December of the current year',
-      await nativePicker.locator('.ss-date-month-next').isDisabled() && await nativePicker.locator('[data-day="31"]').getAttribute('aria-selected')==='true');
+    const current=await page.evaluate(()=>{const now=new Date();return {year:now.getFullYear(),month:now.getMonth()+1,day:now.getDate()};});
+    await nativePicker.locator('[data-year="'+current.year+'"]').click();
+    check('Calendar month choices after the present month are disabled',await nativePicker.locator('[data-month]').evaluateAll((nodes,current)=>nodes.every(node=>+node.getAttribute('data-month')<=current.month||node.disabled),current));
+    await nativePicker.locator('[data-month="'+current.month+'"]').click();
+    check('Calendar days and next-month navigation cannot enter the future',await nativePicker.locator('.ss-date-month-next').isDisabled()&&await nativePicker.locator('[data-day]').evaluateAll((nodes,current)=>nodes.every(node=>+node.getAttribute('data-day')<=current.day||node.disabled),current));
     await nativePicker.locator('[data-date-part="year"]').click();await nativePicker.locator('[data-year="2024"]').click();
     await nativePicker.locator('[data-month="2"]').click();await nativePicker.locator('[data-day="29"]').click();
+    await nativePicker.locator('[data-date-part="hour"]').click();await nativePicker.locator('[data-clock-value="7"]').click();await nativePicker.locator('.ss-date-period').nth(1).click();
+    await nativePicker.locator('.ss-date-clock').press('Home');await nativePicker.locator('.ss-date-clock').press('ArrowLeft');
     await nativePicker.locator('#ss-custom-date-apply-from').click();
     const nativeEpoch=await page.evaluate(()=>new Date(2024,1,29,19,59).getTime()/1000);
     check('The native 12-hour graphical picker applies the exact PM epoch and formatted inline value',
       (await requests(page)).pop().from_date===String(nativeEpoch) && await nativeInput.inputValue()==='02/29/2024 07:59 PM');
     await page.evaluate(messages=>{const payload=JSON.parse(model.payload);payload.localization={language:'en',messages};
       model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();},languages.en);await frames(page);
+    const range=await page.evaluate(()=>({from:new Date(2024,1,29,20,0).getTime()/1000,to:new Date(2024,2,1,12,0).getTime()/1000}));
+    await update(page,{from_point:'__custom__',to_point:'__custom__',from_date:range.from,to_date:range.to});
+    await page.locator('#ss-custom-date-calendar-to').click();let bounded=page.locator('#ss-date-picker-to');
+    await bounded.locator('[data-date-part="year"]').click();
+    check('To year choices before the selected From year are disabled',await bounded.locator('[data-year="2023"]').isDisabled());
+    await bounded.locator('[data-year="2024"]').click();
+    check('To month choices before the selected From month are disabled',await bounded.locator('[data-month="1"]').isDisabled());
+    await bounded.locator('[data-month="2"]').click();
+    check('To cannot choose a day before From',await bounded.locator('[data-day="28"]').isDisabled()&&await bounded.locator('[data-day="29"]').isEnabled());
+    await bounded.locator('[data-date-part="hour"]').click();
+    check('To cannot choose an hour before From on the same day',await bounded.locator('[data-clock-value="19"]').isDisabled());
+    await bounded.locator('[data-clock-value="20"]').click();
+    check('To cannot choose the same minute as From',await bounded.locator('[data-clock-value="0"]').isDisabled()&&await bounded.locator('[data-clock-value="5"]').isEnabled());
+    await bounded.locator('.ss-date-picker-cancel').click();
+    await page.locator('#ss-custom-date-calendar-from').click();bounded=page.locator('#ss-date-picker-from');
+    await bounded.locator('[data-date-part="month"]').click();await bounded.locator('[data-month="3"]').click();
+    check('From cannot choose a day beyond the selected To',await bounded.locator('[data-day="2"]').isDisabled());
+    await bounded.locator('[data-day="1"]').click();await bounded.locator('[data-date-part="hour"]').click();
+    check('From cannot choose the To hour when no earlier minute remains',await bounded.locator('[data-clock-value="12"]').isDisabled());
+    await bounded.locator('.ss-date-picker-cancel').click();
     await update(page,{from_point:'',to_point:'',from_date:null,to_date:null});
-    await choose(page,'from','__custom__');await page.locator('#ss-custom-date-from').fill('25.11.2026 17:31');
+    await choose(page,'from','__custom__');
+    const beforeFuture=(await requests(page)).length;
+    const tomorrow=await page.evaluate(()=>{const day=new Date(Date.now()+86400000);const pad=n=>String(n).padStart(2,'0');return pad(day.getDate())+'.'+pad(day.getMonth()+1)+'.'+day.getFullYear()+' 00:00';});
+    await page.locator('#ss-custom-date-from').fill(tomorrow);await page.locator('#ss-custom-date-from').press('Enter');
+    check('Manual future dates show an error and never submit',(await requests(page)).length===beforeFuture&&await page.locator('#ss-custom-date-error-from').textContent()===languages.en['timeline.custom_future']);
+    await page.locator('#ss-custom-date-from').fill('25.11.2026 17:31');
     const beforeAccount=(await requests(page)).length;
     await page.evaluate(()=>{window.__retiredCustomDateApply=document.getElementById('ss-custom-date-calendar-from').onclick;
       window.__retiredCustomDateKey=document.getElementById('ss-custom-date-from').onkeydown;});
@@ -222,6 +267,10 @@ module.exports=async ({browser,nativeHost,check})=>{
           const root=document.getElementById('grz-session-stats').getBoundingClientRect(),picker=document.getElementById('ss-date-picker-'+field).getBoundingClientRect();
           return picker.width>0 && picker.height>0 && picker.left>=root.left-1 && picker.right<=root.right+1 && picker.top>=root.top-1 && picker.bottom<=root.bottom+1;
         },field));
+        check('Calendar stays above an explicitly centered clock at'+(scale*100)+'%',await page.locator('#ss-date-picker-'+field).evaluate(node=>{
+          const grid=node.querySelector('.ss-date-picker-body').getBoundingClientRect(),face=node.querySelector('.ss-date-clock').getBoundingClientRect(),holder=node.querySelector('.ss-date-clock-container').getBoundingClientRect();
+          return grid.height>0&&face.height>0&&grid.bottom<=face.top&&Math.abs(face.left+face.width/2-holder.left-holder.width/2)<=1;
+        }));
         // A native settings/model update can resize the panel without firing
         // browser window.resize; the existing open picker must follow it.
         await page.evaluate(()=>{const payload=JSON.parse(model.payload);payload.window_size=[800,800];
@@ -232,6 +281,69 @@ module.exports=async ({browser,nativeHost,check})=>{
         },field));
         await page.locator('#ss-date-picker-'+field+' .ss-date-picker-cancel').click();
       }
+    }
+    await page.setViewportSize({width:1800,height:1200});
+    const today=await page.evaluate(messages=>{
+      const NativeDate=Date,now=new NativeDate(2028,10,11,12,34,45).getTime();
+      window.Date=class extends NativeDate {
+        constructor(...args){super(...(args.length?args:[now]));}
+        static now(){return now;}
+      };
+      const payload=JSON.parse(model.payload);payload.account_key='synthetic-today-clock';
+      payload.viewport={width:1800,height:1200,scale:1};payload.window_size=[1200,950];
+      payload.localization={language:'en',messages,date_settings:{order:'DMY',separator:'.',hour12:false}};
+      const scope=payload.scopes.timeline;scope.period_id='synthetic-today-clock-period';scope.time_points=[];
+      scope.from_point=scope.to_point='';scope.from_date=scope.to_date=null;
+      model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();
+      return {yesterday:new Date(2028,10,10,23,55).getTime()/1000,now:Math.floor(now/60000)*60};
+    },languages.en);await frames(page);
+    for(const field of ['from','to']) {
+      const values={from_point:'',to_point:'',from_date:null,to_date:null};
+      values[field+'_point']='__custom__';values[field+'_date']=today.yesterday;
+      await update(page,values);await page.locator('#ss-custom-date-calendar-'+field).click();
+      const currentPicker=page.locator('#ss-date-picker-'+field);
+      await currentPicker.locator('[data-day="11"]').click();
+      check('Choosing today clamps a stale later '+field+' clock to the current minute',
+        await currentPicker.locator('[data-date-part="hour"]').textContent()==='12' &&
+        await currentPicker.locator('[data-date-part="minute"]').textContent()==='34' &&
+        await currentPicker.locator('#ss-custom-date-apply-'+field).isEnabled());
+      check('Future dates in the '+field+' picker have explicit neutral disabled paint',
+        await currentPicker.locator('[data-day="12"]').evaluate(node=>{
+          const style=getComputedStyle(node),label=getComputedStyle(node.querySelector('.ss-control-label'));
+          return node.disabled && node.getAttribute('aria-disabled')==='true' && node.classList.contains('ss-date-unavailable') &&
+            style.opacity==='1' && style.backgroundColor==='rgb(43, 48, 43)' && label.color==='rgb(150, 156, 150)';
+        }));
+      check('Every future hour is disabled on the '+field+' clock',
+        await currentPicker.locator('[data-clock-value]').evaluateAll(nodes=>nodes.every(node=>+node.getAttribute('data-clock-value')<=12 ||
+          node.disabled && node.classList.contains('ss-date-unavailable'))));
+      await currentPicker.locator('[data-date-part="minute"]').click();
+      check('Future minutes in the current hour are visibly disabled for '+field,
+        await currentPicker.locator('[data-clock-value="35"]').evaluate(node=>node.disabled&&node.classList.contains('ss-date-unavailable')&&getComputedStyle(node).backgroundColor==='rgb(43, 48, 43)') &&
+        await currentPicker.locator('[data-clock-value="30"]').isEnabled());
+      const prior=(await requests(page)).length;
+      await currentPicker.locator('[data-clock-value="35"]').evaluate(node=>node.onclick());
+      check('A retained future-minute callback cannot bypass the clock limit for '+field,
+        await currentPicker.locator('[data-date-part="minute"]').textContent()==='34' && (await requests(page)).length===prior);
+      if(field==='from')console.log('GRZ_CALENDAR_DISABLED_QA_V1 '+(await currentPicker.screenshot({type:'png'})).toString('base64'));
+      await currentPicker.locator('#ss-custom-date-apply-'+field).click();
+      check('Applying the clamped '+field+' clock sends exactly the current minute',(await requests(page)).pop()[field+'_date']===String(today.now));
+    }
+    const clientFormats=require('./ui-custom-date-source.cjs').clientDateFixtures();
+    for(const [index,settings] of clientFormats.entries()) {
+      await page.evaluate(({index,settings,messages,now})=>{
+        const payload=JSON.parse(model.payload);payload.account_key='synthetic-client-format-'+index;
+        payload.localization={language:'pl',messages,date_settings:settings};
+        const scope=payload.scopes.timeline;scope.period_id='synthetic-client-format-period-'+index;
+        scope.from_point='__custom__';scope.from_date=now;scope.to_point='';scope.to_date=null;
+        model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();
+      },{index,settings,messages:languages.pl,now:today.now});await frames(page);
+      await page.locator('#ss-custom-date-calendar-from').click();const picker=page.locator('#ss-date-picker-from');
+      check('Client/config calendar clock mode controls AM/PM independently of UI language: '+index,
+        await picker.locator('.ss-date-periods').isVisible()===(index===1)&&
+        await page.locator('#ss-custom-date-from').getAttribute('placeholder')===(index===1?'mm/dd/yyyy hh:mm AM':index===2?'yyyy-mm-dd HH:mm':'dd.mm.yyyy HH:mm'));
+      check('The calendar uses the effective client/config first weekday: '+index,
+        await picker.locator('.ss-date-weekday').first().textContent()===(index===1?'Nd':'Pn'));
+      await picker.locator('.ss-date-picker-cancel').click();
     }
   } finally {await page.close();}
 };

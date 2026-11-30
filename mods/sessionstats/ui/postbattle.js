@@ -22,12 +22,48 @@
         }
         return colors[colors.length - 1];
     }
+    function paintWN8Ink(node, black) {
+        var ink = node.querySelector('.ss-wn8-low-ink');
+        if (!black) {
+            if (ink) {
+                var text = ink.textContent;
+                node.removeChild(ink);
+                node.textContent = text;
+            }
+            return;
+        }
+        if (!ink) {
+            ink = node.ownerDocument.createElement('span');
+            ink.className = 'ss-wn8-low-ink';
+            ink.textContent = node.textContent;
+            node.textContent = '';
+            node.appendChild(ink);
+        }
+        // Use the panel's figure-only backing for the black rating band.
+        ink.style.backgroundColor = 'rgba(180,192,166,0.65)';
+        ink.style.borderRadius = '2rem';
+        ink.style.boxShadow = 'none';
+        ink.style.fontWeight = 'bold';
+    }
     function paintWN8(node, value) {
         var color = wn8Color(value);
+        paintWN8Ink(node, color === '#000000');
         node.style.color = color || '';
-        node.style.textShadow = color ? '0 0 0.7rem rgba(212,204,176,0.35)' : '';
+        // Black digits use their muted backing; colored ratings keep their halo.
+        node.style.textShadow = color === '#000000' ? 'none' :
+            color ? '0 0 0.7rem rgba(212,204,176,0.35)' : '';
         if (color) { node.setAttribute('data-wn8-value', String(Math.round(value))); }
         else { node.removeAttribute('data-wn8-value'); }
+        return node;
+    }
+    function paintWN8Caption(node, value) {
+        var color = wn8Color(value);
+        paintWN8Ink(node, false);
+        node.style.color = color && color !== '#000000' ? color : '';
+        node.style.textShadow = 'none';
+        node.removeAttribute('data-wn8-value');
+        if (color) { node.setAttribute('data-wn8-caption-value', String(Math.round(value))); }
+        else { node.removeAttribute('data-wn8-caption-value'); }
         return node;
     }
     function report(stage) {
@@ -178,7 +214,7 @@
         var output = widget.querySelector('.grz-postbattle-wn8-value');
         if (output.textContent !== value) { output.textContent = value; }
         var numeric = rating.state === 'ready' ? rating.value : null;
-        paintWN8(widget.querySelector('.grz-postbattle-wn8-label'), numeric);
+        paintWN8Caption(widget.querySelector('.grz-postbattle-wn8-label'), numeric);
         paintWN8(output, numeric);
         if (widget.getAttribute('aria-label') !== label) { widget.setAttribute('aria-label', label); }
         if (widget.getAttribute('aria-busy') !== String(pending)) { widget.setAttribute('aria-busy', String(pending)); }

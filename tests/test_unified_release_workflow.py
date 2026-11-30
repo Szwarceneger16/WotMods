@@ -14,6 +14,17 @@ STATS_CI = (ROOT / '.github/workflows/sessionstats-ci.yml').read_text()
 RULESET = (ROOT / 'scripts/release_ruleset.py').read_text()
 
 
+def starts_release_on_push(path):
+    scope = WORKFLOW.split('  push:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
+    triggers = re.findall(r"(?m)^      - '([^']+)'$", scope)
+    included = False
+    for trigger in triggers:
+        excluded = trigger.startswith('!')
+        if fnmatch.fnmatchcase(path, trigger[1:] if excluded else trigger):
+            included = not excluded
+    return included
+
+
 def job(name):
     match = re.search(r'(?ms)^  ' + re.escape(name) +
                       r':\n(.*?)(?=^  [a-z0-9_-]+:\n|\Z)', WORKFLOW)
@@ -22,7 +33,101 @@ def job(name):
     return match.group(1)
 
 
+def condition_matches(expression, context):
+    """Evaluate the actual job guard with a narrow grammar, never eval code."""
+    token = re.compile(r"github\.(?:repository|ref|event_name)|'(?:[^']|'')*'|==|&&|\|\||[()]")
+    tokens = []
+    end = 0
+    for match in token.finditer(expression):
+        if expression[end:match.start()].strip():
+            raise ValueError('Unsupported trust-condition syntax')
+        tokens.append(match.group(0))
+        end = match.end()
+    if expression[end:].strip():
+        raise ValueError('Unsupported trust-condition syntax')
+    position = [0]
+
+    def take(expected=None):
+        if position[0] >= len(tokens):
+            raise ValueError('Incomplete trust condition')
+        value = tokens[position[0]]
+        if expected is not None and value != expected:
+            raise ValueError('Unexpected trust-condition token')
+        position[0] += 1
+        return value
+
+    def atom():
+        if position[0] < len(tokens) and tokens[position[0]] == '(':
+            take('(')
+            value = either()
+            take(')')
+            return value
+        field = take()
+        if field not in ('github.repository', 'github.ref', 'github.event_name'):
+            raise ValueError('Only immutable event context may select installer publication')
+        take('==')
+        value = take()
+        if not (value.startswith("'") and value.endswith("'")):
+            raise ValueError('Expected a literal trust boundary')
+        return context[field] == value[1:-1].replace("''", "'")
+
+    def both():
+        value = atom()
+        while position[0] < len(tokens) and tokens[position[0]] == '&&':
+            take('&&')
+            right = atom()
+            value = value and right
+        return value
+
+    def either():
+        value = both()
+        while position[0] < len(tokens) and tokens[position[0]] == '||':
+            take('||')
+            right = both()
+            value = value or right
+        return value
+
+    value = either()
+    if position[0] != len(tokens):
+        raise ValueError('Unexpected trailing trust-condition tokens')
+    return value
+
+
 class SinglePublisherTests(unittest.TestCase):
+    def test_canonical_main_gate_precedes_every_artifact_and_publisher_job(self):
+        condition = re.search(r'^    if: (.+)$', job('updates'), re.MULTILINE).group(1)
+        cases = [
+            ('pull_request', 'refs/pull/19/merge', 'Szwarceneger16/WotMods', False),
+            ('pull_request', 'refs/heads/main', 'Szwarceneger16/WotMods', False),
+            ('pull_request_target', 'refs/heads/main', 'Szwarceneger16/WotMods', False),
+            ('workflow_run', 'refs/heads/main', 'Szwarceneger16/WotMods', False),
+            ('push', 'refs/heads/feature/candidate', 'Szwarceneger16/WotMods', False),
+            ('push', 'refs/tags/main', 'Szwarceneger16/WotMods', False),
+            ('workflow_dispatch', 'refs/heads/feature/candidate', 'Szwarceneger16/WotMods', False),
+            ('workflow_dispatch', 'refs/tags/main', 'Szwarceneger16/WotMods', False),
+            ('push', 'refs/heads/main', 'contributor/WotMods', False),
+            ('workflow_dispatch', 'refs/heads/main', 'contributor/WotMods', False),
+            ('push', 'refs/heads/main', 'Szwarceneger16/WotMods', True),
+            ('workflow_dispatch', 'refs/heads/main', 'Szwarceneger16/WotMods', True),
+        ]
+        for event, ref, repository, expected in cases:
+            with self.subTest(event=event, ref=ref, repository=repository):
+                self.assertEqual(condition_matches(condition, {
+                    'github.event_name': event, 'github.ref': ref,
+                    'github.repository': repository}), expected)
+        self.assertIn('needs: updates', job('plan'))
+        self.assertIn('needs: [plan, updates]', job('build'))
+        self.assertIn('needs: [plan, updates, build]', job('publish'))
+        for name in ('plan', 'build', 'publish'):
+            self.assertNotIn('always()', job(name))
+            self.assertNotIn('!cancelled()', job(name))
+
+    def test_download_summary_follows_remote_byte_and_checksum_verification(self):
+        publish = job('publish')
+        summary = publish.index('cat release-notes.md >> "$GITHUB_STEP_SUMMARY"')
+        self.assertLess(publish.index('cmp -- "release/$name" "$remote/$name"'), summary)
+        self.assertLess(publish.index('python3 scripts/release_installers.py verify "$remote"'), summary)
+
     def test_previous_per_mod_publishers_are_retired(self):
         self.assertFalse((ROOT / '.github/workflows/release.yml').exists())
         self.assertFalse((ROOT / '.github/workflows/sessionstats-release.yml').exists())
@@ -40,21 +145,17 @@ class SinglePublisherTests(unittest.TestCase):
             self.assertIn('uses: actions/upload-artifact@', pr)
             self.assertNotIn('gh release create', pr)
         self.assertIn('path: pr-artifact/StaySharp-Medkit-v*.zip', MEDKIT_CI)
-        self.assertIn('path: pr-artifact-sessionstats/Session-Stats-v*.zip', STATS_CI)
+        self.assertIn('path: pr-artifact-sessionstats/${{ env.SESSIONSTATS_PR_INSTALLER }}', STATS_CI)
 
     def test_main_push_filter_covers_each_registered_build_input(self):
         definition = json.loads((ROOT / 'scripts/release_modules.json').read_text())
-        scope = WORKFLOW.split('  push:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
-        triggers = re.findall(r"(?m)^      - '([^']+)'$", scope)
         patterns = definition['shared_build_paths'] + [
             pattern for module in definition['modules'] for pattern in module['source_paths']]
         for pattern in patterns:
             with self.subTest(pattern=pattern):
-                self.assertTrue(any(fnmatch.fnmatchcase(pattern, trigger) for trigger in triggers))
+                self.assertTrue(starts_release_on_push(pattern))
 
     def test_non_build_maintenance_does_not_start_release_runners(self):
-        scope = WORKFLOW.split('  push:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
-        triggers = re.findall(r"(?m)^      - '([^']+)'$", scope)
         for path in ('.github/workflows/wotmods-release.yml',
                      '.github/workflows/release.yml',
                      '.github/workflows/sessionstats-release.yml',
@@ -62,12 +163,14 @@ class SinglePublisherTests(unittest.TestCase):
                      '.github/workflows/sessionstats-ci.yml',
                      'scripts/release_coordinator.py',
                      'scripts/release_ruleset.py',
+                     'scripts/sessionstats_pr_installer.py',
                      'scripts/wot_dispatch.py',
+                     'mods/staysharp/tests/test_packaging.py',
+                     'mods/staysharp/README.md',
                      'docs/BUILD_RELEASE.md',
                      'docs/RELEASE_AGENT_GUIDE.md'):
             with self.subTest(path=path):
-                self.assertFalse(any(fnmatch.fnmatchcase(path, trigger)
-                                     for trigger in triggers))
+                self.assertFalse(starts_release_on_push(path))
 
     def test_legacy_publishers_mutex_shared_across_entire_transaction(self):
         before_jobs = WORKFLOW.split('\njobs:', 1)[0]
@@ -100,12 +203,13 @@ class SinglePublisherTests(unittest.TestCase):
 
     def test_module_builder_does_not_cross_build_other_module(self):
         medkit, stats = BUILDER.split('  sessionstats)', 1)
-        self.assertIn('source/build_wotmod.py', medkit)
+        self.assertIn('mods/staysharp/tools/build_wotmod.py', medkit)
+        self.assertIn('discover -s mods/staysharp/tests', medkit)
         self.assertNotIn('scripts/sessionstats/validate.sh', medkit)
         self.assertIn('scripts/sessionstats/validate.sh', stats)
         self.assertIn('export PYTHON27=', stats)
         self.assertLess(stats.index('export PYTHON27='), stats.index('bash scripts/sessionstats/validate.sh'))
-        self.assertNotIn('source/build_wotmod.py', stats)
+        self.assertNotIn('mods/staysharp/tools/build_wotmod.py', stats)
         self.assertIn('scripts/privacy_audit.py --scan-dist', medkit)
         self.assertIn('scripts/sessionstats/release.py --verify-directory', stats)
 

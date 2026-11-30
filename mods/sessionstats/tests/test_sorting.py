@@ -3,12 +3,13 @@
 from __future__ import unicode_literals
 
 import copy
-from test_native_pagination import NativePaginationTests
+import unittest
+from test_native_pagination import NativePaginationFixture
 from test_core import result
 from grz_session_stats.projection import DEFAULT_ORDER
 
 
-class SortingTests(NativePaginationTests):
+class SortingTests(NativePaginationFixture, unittest.TestCase):
     def sort(self, scope='manual', group='battles', **options):
         command = self.command(scope, group, action='sort')
         command.update(DEFAULT_ORDER)
@@ -21,7 +22,7 @@ class SortingTests(NativePaginationTests):
         for i in range(45):
             row = result(str(i), started_at=110+i, xp_base=45-i, xp_received=i*2,
                          damage=(i+1)*1000, vehicle_id=1, ended_at=190, reconcile=True)
-            row['currencies']['credits']['net'] = i-20
+            row['currencies']['credits']['income'] = i
             self.assertTrue(service.record_result(row))
         for metric, expected_low, expected_high in [('xp_base','44','0'), ('xp_received','0','44'),
                                                   ('credits_net','0','44'), ('battle_wn8','0','44')]:
@@ -32,6 +33,38 @@ class SortingTests(NativePaginationTests):
                     self.assertEqual(scope['pagination']['battles']['page'], 0)
                     self.window._model.onAction(self.command())
                     self.assertEqual(len(self.payload()['scopes']['manual']['battles']),5)
+
+    def test_additive_totals_and_gross_credits_pass_the_owned_native_sort_bridge(self):
+        for group in ('vehicles', 'maps', 'tiers'):
+            for metric in ('xp_base', 'xp_received', 'credits_net', 'credits_gross', 'credits_costs'):
+                scope = self.sort(group=group, metric=metric, statistic='sum')
+                self.assertEqual(scope['ordering'][group]['statistic'], 'sum')
+                self.assertEqual(scope['ordering'][group]['metric'], metric)
+                for row in scope[group]:
+                    self.assertEqual(row['sort_value'], row['stats'][metric]['sum'])
+            # A retained inappropriate All command cannot replace the last
+            # accepted sum, even if an old UI callback sends it directly.
+            for metric in ('battle_wn8', 'win_rate', 'battles'):
+                scope = self.sort(group=group, metric=metric, statistic='sum')
+                self.assertEqual(scope['ordering'][group]['metric'], 'credits_costs')
+
+    def test_costs_sorting_uses_complete_battle_history_before_pagination(self):
+        service = self.mod.active_service
+        for index in range(45):
+            row = result('cost-' + str(index), started_at=111 + index)
+            row['currencies']['credits'] = {'income': 100, 'costs': index, 'net': 100 - index}
+            self.assertTrue(service.record_result(row))
+        scope = self.sort(metric='credits_costs', direction='desc')
+        self.assertEqual(scope['battles'][0]['id'], 'cost-44')
+        rows = list(scope['battles'])
+        for page in ('1', '2'):
+            self.window._model.onAction(self.command(page=page))
+            rows.extend(self.payload()['scopes']['manual']['battles'])
+        self.assertEqual(len(rows), 90)
+        self.assertEqual(len(set(row['id'] for row in rows)), 90)
+        values = [row['stats']['credits_costs']['sum'] for row in rows]
+        self.assertEqual(values, sorted(values, reverse=True))
+        self.assertEqual(rows[-1]['id'], 'cost-0')
 
     def test_missing_is_last_negative_credits_are_numeric_and_corrections_invalidate_order(self):
         service = self.mod.active_service
@@ -156,7 +189,24 @@ class SortingTests(NativePaginationTests):
         self.assertAlmostEqual(row['sort_value'], row['stats']['battle_wn8']['avg'])
         self.assertNotAlmostEqual(row['sort_value'], row['stats']['wn8'])
 
+    def test_win_rate_sort_is_owned_and_accepted_in_every_scope_for_aggregate_tabs(self):
+        for scope_name in ('launch', 'manual', 'instance'):
+            for group in ('vehicles', 'maps', 'tiers'):
+                scope = self.sort(scope=scope_name, group=group, metric='win_rate', statistic='max')
+                self.assertEqual(scope['ordering'][group]['metric'], 'win_rate')
+                self.assertEqual(scope['pagination'][group]['page'], 0)
+                self.assertTrue(scope[group])
+                for row in scope[group]:
+                    self.assertEqual(row['sort_value'], 100.0)
+                    self.assertEqual(row['sort_value'], row['stats']['win_rate'])
+
+    def test_win_rate_sort_is_rejected_for_battles_in_every_scope(self):
+        service = self.mod.active_service
+        for scope_name in ('launch', 'manual', 'instance'):
+            scope = self.sort(scope=scope_name, group='battles', metric='win_rate')
+            self.assertEqual(scope['ordering']['battles']['metric'], 'off')
+        self.assertEqual(service._orders, {})
+
 
 if __name__ == '__main__':
-    import unittest
     unittest.main()

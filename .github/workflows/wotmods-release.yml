@@ -10,7 +10,11 @@ on:
       - 'assets/**'
       - 'VERSION'
       - 'mods/**'
+      - '!mods/staysharp/tests/**'
+      - '!mods/staysharp/README.md'
       - 'scripts/sessionstats/**'
+      - 'scripts/hangarsync/**'
+      - 'scripts/reticles/**'
       - 'scripts/release_installers.py'
       - 'scripts/release_version.py'
       - 'scripts/build_release_module.sh'
@@ -39,6 +43,7 @@ concurrency:
 
 jobs:
   updates:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Szwarceneger16/WotMods' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/wot-updates.yml
 
   plan:
@@ -110,6 +115,7 @@ jobs:
     if: needs.plan.outputs.publish == 'true'
     needs: [plan, updates]
     runs-on: ubuntu-24.04
+    cache-mode: write
     timeout-minutes: 45
     permissions:
       contents: read
@@ -124,6 +130,10 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.source_sha }}
           persist-credentials: false
+
+      - name: Restore or compile the accepted game compiler
+        if: matrix.mod == 'sessionstats'
+        uses: ./.github/actions/python27
 
       - name: Test and build one independently versioned installer
         if: matrix.mod != 'noop'
@@ -183,7 +193,7 @@ jobs:
           path: built
           merge-multiple: true
 
-      - name: Revalidate snapshot and assemble both installers
+      - name: Revalidate snapshot and assemble all registered installers
         shell: bash
         run: |
           set -euo pipefail
@@ -308,3 +318,6 @@ jobs:
           python3 scripts/release_installers.py verify "$remote"
           check_remote_tag
           echo "Published and verified: https://github.com/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG"
+          if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+            cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+          fi

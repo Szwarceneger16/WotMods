@@ -20,11 +20,39 @@ privacy checks, or release infrastructure can legitimately select both. PR ZIPs
 are retained for 14 days and are never GitHub Releases; `archive: false` avoids
 double-wrapping the installer.
 
+Session Stats browser QA runs in the official Playwright container, pinned to
+the exact package version and immutable image digest in
+`scripts/sessionstats/browser_qa.py`. Its browser, fonts and OS dependencies
+are already installed; CI must not download Ubuntu packages or substitute a
+different browser when package mirrors are unavailable. Keep all six UI suites
+enabled. Python 3/2.7 tests, compilation, packaging, privacy checks and
+reproducibility remain on the hosted runner. The container receives only the
+workspace, temporary UI tools and the host Python runtime needed by the
+appearance test; runtime mounts are read-only and report files use the runner's
+UID/GID. Do not mount the Docker socket or use privileged/host-network mode.
+Both PR and production builds use this same browser stage. Updating its image
+requires matching the npm version, verifying the vendor digest and rerunning
+the full validation; an unavailable container must fail validation.
+
 The production registry is `scripts/release_modules.json`. Its module source
 paths decide which builders run. The corresponding safe packagers and verifiers
 are in `scripts/release_installers.py`; the per-module build entry point is
 `scripts/build_release_module.sh`. No module is silently discovered from an
 unverified or unspecified directory.
+
+Installer-format support and production registration are separate. The verifier
+may support a pending module before that module's source reaches `main`; the
+default complete-snapshot check still requires exactly the IDs in the current
+production registry. Supporting an additional format never silently registers
+it, permits an extra installer, or tolerates a missing registered module. Only
+the previous tagged registry may select an older historical snapshot set.
+
+Hangar Sync installer support is prepared independently of its activation. Keep
+the registry at the currently shipped modules until the Hangar source, native
+validation and registry activation have been reviewed together. Incorporate the
+accepted capability change into the Hangar feature before activating its entry.
+Its candidate PR checks do not upload installers; production artifacts and
+Releases come only from the accepted-main transaction below.
 
 ## 2. One locked transaction per accepted merge
 
@@ -50,6 +78,8 @@ none of the registered sources can silently miss a production run.
 The source commit is the immutable `github.sha` associated with the accepted
 workflow invocation. Do **not** check out a moving `main` after selecting a
 workflow version: it could run a different CI harness against newer source.
+The initial dependency job also rejects manual invocations on another branch,
+pull-request events and fork repositories before planning or building artifacts.
 
 1. Read the current repository-wide Latest published full Release and verify
    `isImmutable`; fail if Releases exist but none is marked Latest.
@@ -195,7 +225,7 @@ python3 scripts/privacy_audit.py
 bash -n scripts/build_release_module.sh
 ```
 
-Confirm PR path filtering with `tests/test_pr_ci_scoping.py`, race and assembly
+Confirm PR path filtering with `tests/ci/test_pr_ci_scoping.py`, race and assembly
 behavior with `tests/test_release_coordinator.py`, and security of the global
 workflow with `tests/test_unified_release_workflow.py`. Check the complete diff,
 not only test names. No scripted review can replace the game's own runtime QA.

@@ -1,7 +1,11 @@
 /* Gameface-compatible select menus, native sorting protocol and narrow layouts. */
 const fs=require('fs'),path=require('path');
 module.exports=async ({browser,nativeHost,check})=>{
+  async function chronologyAndControls(){
+  await require('./ui-chronology.cjs')({browser,nativeHost,check});
+  require('./ui-chronology-source.cjs')();check('Actual-source first/last battle ordering supports both directions independently',true);
   const page=await nativeHost(browser,{});
+  try{
   await page.locator('#ss-group-tiers').click();
   await page.evaluate(()=>{const s=JSON.parse(model.payload);s.localization={language:'en',messages:{'groups.tiers.count':'Legacy count · newest first'}};
     delete s.scopes.launch.ordering.tiers;model.payload=JSON.stringify(s);GRZSessionStats.update(s);});
@@ -12,6 +16,19 @@ module.exports=async ({browser,nativeHost,check})=>{
     await page.locator('#ss-sort-chronology .ss-control-label').first().textContent()==='Tier: highest first'&&
     await page.locator('#ss-sort-chronology [data-value="tier_desc"]').evaluate(node=>node.style.display!=='none')&&
     await page.locator('#ss-sort-chronology [data-value="tier_asc"]').evaluate(node=>node.style.display!=='none'));
+  for(const group of ['vehicles','maps','tiers','battles']){
+    await page.locator('#ss-group-'+group).click();
+    const choices=await page.locator('#ss-sort-chronology [role=option]').evaluateAll(nodes=>nodes.filter(node=>node.style.display!=='none').map(node=>({value:node.getAttribute('data-value'),label:node.textContent,description:node.getAttribute('aria-label')})));
+    const expected=group==='battles'?['newest','oldest']:group==='tiers'?['newest','last_asc','first_desc','oldest','tier_desc','tier_asc']:['newest','last_asc','first_desc','oldest'];
+    check('Ordinary date choices distinguish first/last boundaries only for aggregates in '+group+': '+JSON.stringify(choices),
+      JSON.stringify(choices.map(choice=>choice.value))===JSON.stringify(expected)&&choices.every(choice=>choice.description&&choice.label));
+    if(group==='battles')check('Retained aggregate date choices cannot sort individual battles',await page.evaluate(()=>{
+      const before=__grzCommands.filter(command=>command.action==='sort').length;
+      for(const value of ['first_desc','last_asc'])document.querySelector('#ss-sort-chronology [data-value="'+value+'"]').onclick();
+      return __grzCommands.filter(command=>command.action==='sort').length===before;
+    }));
+  }
+  await page.locator('#ss-group-tiers').click();
   async function choose(field,value){
     await page.locator('#ss-sort-'+field+' [role=combobox]').click();
     await page.locator('#ss-sort-'+field+' [data-value="'+value+'"]').click();
@@ -20,6 +37,7 @@ module.exports=async ({browser,nativeHost,check})=>{
       const snapshot=JSON.parse(model.payload),scope=snapshot.scopes[command.scope];
       scope.ordering[command.group]={metric:command.metric,statistic:command.statistic,direction:command.direction,chronology:command.chronology};
       scope.pagination[command.group].page=0;
+      scope.pagination[command.group].order_request_id=command.request_id;
       model.payload=JSON.stringify(snapshot);GRZSessionStats.update(model.payload);
     });
   }
@@ -48,12 +66,29 @@ module.exports=async ({browser,nativeHost,check})=>{
     document.querySelector('#ss-sort-metric [data-value="battles"]').onclick();
     return __grzCommands.filter(command=>command.action==='sort').length===before;
   }));
+  for(const group of ['vehicles','maps','tiers']){
+    await page.locator('#ss-group-'+group).click();await choose('metric','win_rate');
+    check('Win rate is available in '+group+' without a meaningless Min/Avg/Max selector',
+      await page.locator('#ss-sort-metric [data-value="win_rate"]').evaluate(node=>node.style.display!=='none')&&
+      !await page.locator('.ss-sort-statistic').isVisible()&&await page.locator('#ss-sort-statistic [role=combobox]').isDisabled()&&
+      await page.locator('.ss-group [data-ss-sort-active="win_rate"]').count()>0&&await page.locator('.ss-group-sort-value').count()===0);
+  }
+  await page.locator('#ss-group-battles').click();
+  check('Battles omits win-rate sorting and rejects retained option callbacks',await page.locator('#ss-sort-metric [data-value="win_rate"]').evaluate(node=>{
+    const before=__grzCommands.filter(command=>command.action==='sort').length;
+    node.onclick();return node.style.display==='none' && __grzCommands.filter(command=>command.action==='sort').length===before;
+  }));
+  await page.evaluate(()=>{const snapshot=JSON.parse(model.payload);snapshot.scopes.launch.ordering.battles={metric:'win_rate',statistic:'max',direction:'desc',chronology:'newest'};
+    model.payload=JSON.stringify(snapshot);GRZSessionStats.update(snapshot);});
+  check('A legacy Battles win-rate selection restores ordinary date sorting',await page.locator('#ss-sort-chronology [role=combobox]').isEnabled()&&
+    await page.locator('[data-ss-sort-active="win_rate"]').count()===0);
+  await page.locator('#ss-group-tiers').click();
   await choose('metric','off');
   await choose('chronology','oldest');
   check('Chronological ordering is independent when metric sorting is off',await page.evaluate(()=>__grzCommands.filter(c=>c.action==='sort').pop().chronology==='oldest'));
   const languages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/languages.json'),'utf8')).languages;
   // These viewports constrain the actual native panel to 300 and 320 pixels,
-  // independently of its preferred 550-pixel minimum.
+  // independently of its preferred 625-pixel minimum.
   for(const width of [320,340,744]) {
     await page.setViewportSize({width,height:820});
     for(const [language,messages] of Object.entries(languages)) {
@@ -91,5 +126,25 @@ module.exports=async ({browser,nativeHost,check})=>{
   await page.keyboard.press('ArrowDown');await page.keyboard.press('Home');await page.keyboard.press('Enter');
   check('Keyboard selection emits a sorting command',await page.evaluate(()=>__grzCommands.filter(c=>c.action==='sort').pop().metric==='off'));
   check('The native document contains no unsupported select elements',await page.locator('select').count()===0);
-  await page.close();
+  }finally{await page.close();}
+  }
+  // Each branch owns its existing pages; preserve every transition inside them.
+  const branches=[
+    ['totals',()=>require('./ui-sort-totals.cjs')({browser,nativeHost,check})],
+    ['chronology and controls',chronologyAndControls],
+    ['menu bounds',()=>require('./ui-select-bounds.cjs')({browser,nativeHost,check})],
+    ['extrema',()=>require('./ui-sort-extrema.cjs')({browser,nativeHost,check})]
+  ];
+  const results=await Promise.allSettled(branches.map(async([name,run])=>{
+    const started=Date.now();
+    try{
+      await run();
+      console.log('Sorting branch passed: '+name+' ('+(Date.now()-started)+' ms)');
+    }catch(error){
+      console.error('Sorting branch failed: '+name+' ('+(Date.now()-started)+' ms)');
+      throw error;
+    }
+  }));
+  const rejected=results.find(result=>result.status==='rejected');
+  if(rejected)throw rejected.reason;
 };

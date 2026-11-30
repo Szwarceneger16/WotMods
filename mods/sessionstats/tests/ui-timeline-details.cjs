@@ -1,5 +1,6 @@
 const fs=require('fs'),path=require('path');
 module.exports = async function ({browser, nativeHost, check}) {
+  await require('./ui-premium-bonuses.cjs')({browser,nativeHost,check});
   check('Timeline line styling uses supported tiled gradients instead of unsupported dashed borders',
     !/border[^;{}]*\bdashed\b/.test(fs.readFileSync(path.join(__dirname,'../ui/session_stats.css'),'utf8')));
   const page = await nativeHost(browser, {
@@ -22,7 +23,8 @@ module.exports = async function ({browser, nativeHost, check}) {
       active_crucible:'challenge:8:2', bonuses:{dailyXPFactor10:20,eventCrystal:43,eventCredits:12345678,
         boosterCredits:26943,boosterXP:136,boosterFreeXP:28,boosterTMenXP:544,
         wotPlusCredits:8083,wotPlusXP:41,wotPlusFreeXP:2,wotPlusCrewXP:164,
-        appliedPremiumCreditsFactor100:150,appliedPremiumXPFactor100:150},
+        appliedPremiumCreditsFactor100:150,appliedPremiumXPFactor100:150,
+        premiumCredits:6614,premiumXP:113,premiumFreeXP:6,premiumCrewXP:113},
     };
     model.payload = JSON.stringify(payload);
     __grzEvents['viewEnv.onDataChanged']();
@@ -196,14 +198,35 @@ module.exports = async function ({browser, nativeHost, check}) {
   const name = page.locator('#ss-time-point-name');
   check('The time-point name starts with the current date and time',
     /^\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/.test(await name.inputValue()));
+  async function deliverTimePoint(point, saved) {
+    await page.evaluate(({point,saved})=>{
+      const payload=JSON.parse(model.payload),timeline=payload.scopes.timeline;
+      if(point) timeline.time_points.push([point,1700200000]);
+      if(saved!==undefined) {
+        const command=__grzCommands.filter(x=>x.action==='time_point').at(-1);
+        timeline.time_point_result={request_id:command.request_id,saved};
+      }
+      model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();
+    },{point,saved});
+  }
   await name.fill('Before Frontline <test>');
-  await page.evaluate(() => __grzEvents['viewEnv.onDataChanged']());
-  check('Refreshing battle data preserves an edited time-point name',
+  await deliverTimePoint('peer-point');
+  check('An added time point from another client preserves the edited name',
     await name.inputValue() === 'Before Frontline <test>');
   await name.press('Enter');
   check('Enter saves the exact custom time-point name', await page.evaluate(() =>
     __grzCommands.some(x => x.action === 'time_point' && x.name === 'Before Frontline <test>' &&
-      x.account_key === 'fixture-account')));
+      x.account_key === 'fixture-account' && !!x.request_id)));
+  await deliverTimePoint(null,false);
+  check('A rejected save preserves the name for a retry',await name.inputValue()==='Before Frontline <test>');
+  await name.press('Enter');
+  await name.fill('New draft');
+  await deliverTimePoint('first-local',true);
+  check('An acknowledgement for a previous edit preserves the newer draft',await name.inputValue()==='New draft');
+  await name.press('Enter');
+  await deliverTimePoint('second-local',true);
+  check('Acknowledging the submitted draft restores the default name',
+    /^\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/.test(await name.inputValue()));
   const timePoint = page.locator('#ss-time-point');
   const buttonShadow = await timePoint.evaluate(button => getComputedStyle(button).boxShadow);
   await timePoint.hover();
@@ -245,9 +268,9 @@ module.exports = async function ({browser, nativeHost, check}) {
     bonusRows.find(row=>row.label==='Personal reserve').values.join('|')==='+26943|+136|+28|+544|—' &&
     bonusRows.filter(row=>row.label==='WoT Plus').length===1 &&
     bonusRows.find(row=>row.label==='WoT Plus').values.join('|')==='+8083|+41|+2|+164|—');
-  check('Premium and first-victory factors align with resource amounts without full-width factor rows',
+  check('Absolute premium deltas and first-victory factors align without full-width factor rows',
     bonusRows.filter(row=>row.label==='Premium account').length===1 &&
-    bonusRows.find(row=>row.label==='Premium account').values.join('|')==='×1.5|×1.5|—|—|—' &&
+    bonusRows.find(row=>row.label==='Premium account').values.join('|')==='+6614|+113|+6|+113|—' &&
     bonusRows.find(row=>row.label==='First victory').values.join('|')==='—|×2|—|—|—' &&
     await details.locator('.ss-more-bonuses .ss-bonus-row').evaluateAll(rows=>rows.every(row=>
       row.querySelectorAll('[role="rowheader"],[role="columnheader"],[role="cell"]').length===6)) &&
@@ -295,11 +318,11 @@ module.exports = async function ({browser, nativeHost, check}) {
     label:row.querySelector('.ss-bonus-label').textContent,
     values:Array.from(row.querySelectorAll('.ss-bonus-number')).map(cell=>cell.textContent.replace(/\s/g,'')),
   })));
-  check('An ordinary 500px battle keeps zero points and paired premium factors in a compact matrix',
+  check('An ordinary 500px battle keeps zero points and reconstructible premium deltas in a compact matrix',
     ordinaryRows.length===3 && ordinaryRows[0].values.join('|')==='Credits|XP|FreeXP|CrewXP' &&
     ordinaryRows.find(row=>row.label==='WoT Plus').values.join('|')==='+3456|+64|+8|+96' &&
     ordinaryRows.filter(row=>row.label==='Premium account').length===1 &&
-    ordinaryRows.find(row=>row.label==='Premium account').values.join('|')==='×1.5|×1.5|—|—' &&
+    ordinaryRows.find(row=>row.label==='Premium account').values.join('|')==='—|+228|—|—' &&
     await details.locator('.ss-more-pass .ss-more-value').count()===1 &&
     await details.locator('.ss-more-pass').textContent()==='0 points earned' &&
     await details.locator('.ss-more-factors').count()===0);
@@ -356,7 +379,7 @@ module.exports = async function ({browser, nativeHost, check}) {
   check('An applied bonus with unknown amount remains a notice without inventing a multiplier',
     await details.locator('.ss-more-factors .ss-more-value').count()===1 &&
     await details.locator('.ss-more-factors').textContent()==='Post-battle XP bonus applied' &&
-    await details.locator('.ss-bonus-factor').count()===2);
+    await details.locator('.ss-bonus-factor').count()===0);
   await page.evaluate(()=>{model.payload=JSON.stringify(__moreStressSnapshot);__grzEvents['viewEnv.onDataChanged']();});
 
   const grip = await page.locator('#ss-resize-grip').boundingBox();
@@ -388,7 +411,7 @@ module.exports = async function ({browser, nativeHost, check}) {
 
   for(const testCase of [{window:700,card:500,label:'500px battle card'},
     {window:320,viewport:340,label:'320px window constrained by a small game viewport'}]) {
-    // The 550rem floor yields to the real game area. A saved narrow preference
+    // The 625rem floor yields to the real game area. A saved narrow preference
     // on a wide viewport must no longer manufacture an inaccessible 320px UI.
     const gameWidth=testCase.viewport || 1600;
     const narrowMore=await nativeHost(browser,{
@@ -579,7 +602,7 @@ module.exports = async function ({browser, nativeHost, check}) {
 
   for(const edge of ['nw','ne','sw','se','n','e','s','w']) {
     const resize=await nativeHost(browser, {
-      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},
+      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},realTimers:true,
     });
     const horizontal=/[ew]/.test(edge),vertical=/[ns]/.test(edge);
     const x=edge.includes('w') ? 6 : edge.includes('e') ? 694 : 350;
@@ -635,11 +658,11 @@ module.exports = async function ({browser, nativeHost, check}) {
 
   for(const edge of ['e','w','n','s']) {
     const small=await nativeHost(browser, {
-      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},
+      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},realTimers:true,
     });
     const horizontal=/[ew]/.test(edge),native=edge==='w' || edge==='s';
     const requestedWidth=horizontal ? 700 : 430,requestedHeight=horizontal ? 330 : 620;
-    const width=Math.max(550,requestedWidth),height=Math.max(730,requestedHeight);
+    const width=Math.max(625,requestedWidth),height=Math.max(730,requestedHeight);
     await small.evaluate(({width,height}) => {
       const payload=JSON.parse(model.payload);payload.window_size=[width,height];
       model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();
@@ -676,19 +699,27 @@ module.exports = async function ({browser, nativeHost, check}) {
   }
 
   const captured = await nativeHost(browser, {
-    initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},
+    initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},realTimers:true,
   });
   await captured.locator('#ss-resize-grip').dispatchEvent('pointerdown',{
     button:0,pointerId:91,clientX:694,clientY:724,
   });
-  await captured.evaluate(() => {
+  const livePreview = await captured.evaluate(() => new Promise(resolve => {
     window.__gestureToken = __grzCommands.filter(command => command.action === 'resize_begin').pop().token;
-    GRZSessionStats.update({resize_gesture:{token:__gestureToken,width:860,height:810,active:true}});
-  });
-  await captured.waitForFunction(() => __nativeSize[0] === 860 && __nativeSize[1] === 810);
+    const panel = document.getElementById('grz-session-stats'), groups = document.getElementById('ss-groups');
+    const stale = panel.getBoundingClientRect();
+    panel.getBoundingClientRect = () => stale;
+    GRZSessionStats.update({resize_gesture:{token:__gestureToken,width:1400,height:810,active:true}});
+    setTimeout(() => resolve({size:__nativeSize,wide:groups.classList.contains('ss-two-columns')}),0);
+  }));
+  check('An in-bounds stale DOM rectangle cannot delay the native shell until the card layout',
+    livePreview.size[0] === 1400 && livePreview.size[1] === 810 && !livePreview.wide);
+  await captured.waitForFunction(() => document.getElementById('ss-groups').classList.contains('ss-two-columns'));
+  check('Pausing while the pointer is still held applies the deferred card layout',
+    await captured.evaluate(() => __nativeSize[0] === 1400 && !__grzCommands.some(command => command.action === 'resize_end')));
   await captured.evaluate(() => {
-    document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:91,bubbles:true}));
-    window.dispatchEvent(new Event('blur'));
+    delete document.getElementById('grz-session-stats').getBoundingClientRect;
+    document.dispatchEvent(new PointerEvent('pointerout',{pointerId:91,buttons:1,bubbles:true}));
     GRZSessionStats.update({resize_gesture:{token:__gestureToken,width:940,height:890,active:true}});
   });
   await captured.waitForFunction(() => __nativeSize[0] === 940 && __nativeSize[1] === 890);

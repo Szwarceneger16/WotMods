@@ -1,11 +1,11 @@
-# Appearance and scrolling configuration — 0.8.0
+# Appearance and scrolling configuration — 0.9.38
 
 ## File placement and applying changes
 
 Place **`grz.sessionstats.json`** in the game installation's **`mods/configs`** directory:
 
 ```text
-mods/2.4.1.0/grz_sessions_stats.wotmod
+mods/2.4.1.1/grz_sessions_stats.wotmod
 mods/configs/grz.sessionstats.json
 ```
 
@@ -27,11 +27,19 @@ are logged as `CONFIG_SETUP` without stopping collection or modifying source fil
 Configuration loads at startup, when opening the panel and after **Refresh**.
 Save the file, then reopen or refresh the panel. There is no per-frame polling.
 
-The full supplied JSON contains **the current appearance as defaults**: 140 colors,
-15 corner radii, four opacity settings, a scrolling multiplier, two card-width
+The full supplied JSON contains **the current appearance as defaults**: 151 colors,
+17 corner radii, five opacity settings, a scrolling multiplier, two card-width
 presets and persistent window preferences. An unavailable file,
 empty object `{}` and omitted fields use the built-in defaults. Partial nested
 sections are supported; include only the fields you want to override.
+
+The incomplete-data warning reuses the game's native 16×16 `alertIcon.png`
+resource and orange warning primitives. Its border and inner shadows adapt the
+native Gameface input-alert treatment to this panel; `radii.sort_warning` controls
+this panel's corner radius. The partial-value indicator uses the same triangle
+and retains the coverage tooltip. These are Gameface components, not a pixel
+copy of the separate Scaleform login warning. Pinned asset and style sources are
+listed in [the 0.9.13 display notes](UI_REFINEMENTS_0.9.13.md#native-warning-sources).
 
 ## Optional installation session
 
@@ -45,15 +53,30 @@ scopes remain independent. [Persistence and identity rules](ACCOUNT_SESSIONS.md)
 
 | Field | Default | Meaning |
 | --- | --- | --- |
+| `date_time.order` | `"auto"` | Force `DMY`, `MDY` or `YMD`; auto follows the WoT client |
+| `date_time.separator` | `"auto"` | Force `.`, `/` or `-` independently of Windows |
+| `date_time.hour_format` | `"auto"` | Force `24h` or `12h` independently of the client |
+| `date_time.first_weekday` | `"auto"` | Force Sunday `0` through Saturday `6` |
 | `colors.window_background` | `"#111309"` | Main window background |
 | `colors.window_border` | `"#646044"` | Window border |
 | `colors.table_header_background_start` | `"#292e1f"` | Table-header gradient start |
 | `colors.table_header_background_end` | `"#222719"` | Table-header gradient end |
 | `colors.table_row_background` | `"#181d11"` | First table-row background |
 | `colors.table_row_following_background` | `"#1a1f13"` | Subsequent table-row background |
-| `colors.table_row_following_border_top` | `"#2e3522"` | Subtle row separator |
+| `colors.table_row_following_border_top` | `"#3c4434"` | Thin horizontal and vertical rules inside performance and finance tables |
 | `colors.table_row_hover_background` | `"#252d1b"` | Hovered row background |
 | `colors.metric_value_text` | `"#ebe7d4"` | Performance-table numbers |
+| `colors.extreme_link_background` | `"#303726"` | Rounded source-arrow cue background |
+| `colors.extreme_link_hover_background` | `"#50583b"` | Source-arrow cue on hover, focus or active sorting |
+| `colors.extreme_link_text` | `"#c4c7ac"` | Source-arrow strokes |
+| `radii.extreme_link` | `4` | Source-arrow cue corner radius |
+| `colors.sort_active_background` | `"#252a23"` | Neutral fill behind the active sorting value |
+| `colors.group_card_shadow` | `"#303722"` | Base card border and active sort outline when WN8 is unavailable |
+| `colors.sort_warning_text` | `"#ee7000"` | Native orange text and frame of the incomplete-data warning |
+| `colors.sort_warning_inner_shadow` | `"#000"` | Warning frame's native inner shadow |
+| `colors.sort_warning_glow` | `"#8d0d03"` | Warning frame's native dark-red glow |
+| `radii.sort_warning` | `4` | Warning frame corner radius |
+| `colors.loading_scrim_background` | `"rgba(17,19,9,0.45)"` | Panel-wide loading scrim; retained results also use a slight blur where supported |
 | `colors.positive_text` | `"#c0d889"` | Positive balance |
 | `colors.negative_text` | `"#e4ad84"` | Negative balance |
 | `colors.garage_bars_background` | `"#969a9d"` | Garage-icon bars |
@@ -67,10 +90,14 @@ scopes remain independent. [Persistence and identity rules](ACCOUNT_SESSIONS.md)
 | `radii.table_header` | `5` | Table-header corners |
 | `radii.table_row` | `4` | Table-row corners |
 | `radii.group_card` | `7` | Vehicle/map/battle card corners |
-| `radii.garage_spinner` | `5` | Spinner corners |
+| `radii.garage_spinner` | `8` | Spinner corners |
 | `opacity.window` | `1.0` | Entire panel, including text |
 | `opacity.garage_button` | `1.0` | Entire garage button |
 | `opacity.disabled_controls` | `0.45` | Disabled controls |
+| `colors.date_unavailable_text` | `"#969c96"` | Unavailable calendar/clock numbers |
+| `colors.date_unavailable_border` | `"#464c46"` | Unavailable calendar/clock border |
+| `colors.date_unavailable_background` | `"#2b302b"` | Neutral unavailable calendar/clock fill |
+| `opacity.date_unavailable` | `1.0` | Calendar choices use explicit gray paint instead of fading into camouflage |
 | `opacity.target_dimmed` | `0.7` | Battle outline after its five-second pulse; 30% transparent |
 | `scroll.speed_multiplier` | `1.0` | In-game wheel-speed multiplier |
 | `maps.preview_mode` | `"image"` | Map hover artwork: `"image"` for the landscape picture, `"minimap"` for the tactical map |
@@ -78,11 +105,15 @@ scopes remain independent. [Persistence and identity rules](ACCOUNT_SESSIONS.md)
 | `cards.vehicles` | `560` | Vehicle card width in logical pixels |
 | `cards.maps` | `560` | Map card width in logical pixels |
 | `cards.tiers` | `520` | Tier card width in logical pixels |
-| `wide_cards.battles` / `vehicles` / `maps` / `tiers` | `720` each | Wider fixed size, still two columns |
+| `wide_cards.battles` / `vehicles` / `maps` / `tiers` | `720` each | Wider two-column preset; also the single-column aggregate width limit |
 | `window.background_transparency` | `0` | Background-only transparency, integer 0–100 percent |
 | `window.maximized` | `false` | Open maximized; strict boolean |
 | `window.restored_width` | `700` | Restored logical width, integer 1–32768 |
 | `window.restored_height` | `620` | Restored logical height, integer 1–32768 |
+
+Automatic date and clock formatting uses WoT's resource-backed client formatters,
+with bundled-language defaults when unavailable. Windows/system regional settings
+are not read. See [client formatting and override examples](CLIENT_DATE_TIME.md).
 
 Other full-JSON keys cover document backgrounds, title bars, period tabs, XP
 switches, metric headings/values, separators, cards, battle results, messages,
@@ -133,10 +164,17 @@ and `0` is invisible. Do not use percentages or numeric strings: `0.8` is valid,
 
 ### Card widths
 
-The `wide_cards` preset accepts 480–1200 logical pixels per tab. It activates
-only when two cards of that width and the 64-pixel central gap fit. There are
-always at most two columns. A wide value below the ordinary width uses the
-ordinary width. All cards in the selected tab change size together.
+The `wide_cards` preset accepts 480–1200 logical pixels per tab. In a two-column
+layout it activates when two cards of that width and the 64-pixel central gap
+fit. There are always at most two columns. A wide value below the ordinary
+width uses the ordinary width. All cards in the selected tab change size together.
+
+In a single-column Vehicles, Maps or Tiers view, cards with the default ordinary
+width can use the available panel width up to that wide-card limit. Explicit
+nondefault ordinary widths retain their configured size. This keeps performance and finance
+tables beside each other whenever the actual card has enough room. Smaller
+cards stack the tables and give the compact statistics their own header row.
+Individual Battle cards retain their configured sizing.
 
 Maximize/Restore, the title-bar background slider and completed resize gestures
 save only their changed `window` fields. Other JSON values remain intact. The
@@ -245,8 +283,10 @@ preview mode, card widths and window settings for the existing UI models.
 ## Map hover artwork
 
 `"maps": {"preview_mode": "image"}` keeps the landscape thumbnail on each map
-card and uses the client's larger loading-screen picture in its fourfold hover
-preview. Set `preview_mode` to `"minimap"` for a square tactical-map preview;
+card and uses the client's larger loading-screen picture in a hover frame whose
+width is four times the thumbnail width. Reviewed loading art uses an 8:5 frame;
+unusual photo proportions fill that frame without distortion and may crop at
+the edges. Set `preview_mode` to `"minimap"` for a complete square tactical preview;
 this affects the hover only. Other values restore the `"image"` default.
 
 The resolver selects the same geometry through the client's resource registry

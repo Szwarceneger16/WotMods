@@ -1,21 +1,51 @@
 /* Actual shipped date parsing/masking/range guards, independent of Chromium. */
 const assert=require('assert'),fs=require('fs'),path=require('path'),vm=require('vm'),child=require('child_process');
-const source=fs.readFileSync(path.join(__dirname,'../ui/session_stats.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../ui/session_stats.js'),'utf8').replace(/\r\n/g,'\n');
 const catalogs=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/languages.json'),'utf8')).languages;
 function actual(name) {
   const start=source.indexOf('    function '+name+'('),end=source.indexOf('\n    }\n',start);
   assert(start>=0 && end>start,'Missing shipped function '+name);return source.slice(start,end+7);
 }
-const names=['dateLocale','customDatePlaceholder','customDateSeparator','customDateValue','customDateParts','datePad','customDateText','customDateMask','dateCaret','maskDateInput','deleteDateSeparator','applyTimelineRange'];
+const names=['dateLocale','customDatePlaceholder','customDateSeparator','customDateValue','customDateParts','datePad','customDateText','customDateMask','dateCaret','maskDateInput','deleteDateSeparator','timelineDateBound','customDateBounds','updateTimelinePointChoices','boundedDateTime','applyTimelineRange'];
 const code=names.map(actual).join('\n');
 function host(messages) {
   const timeline={from_point:'',to_point:'',from_date:null,to_date:null,time_points:[]},sent=[],errors=[];
   const state={destroyed:false,payload:{account_key:'synthetic',scopes:{timeline}},customDates:{},orderIntent:null};
-  const context={state,Date,Math,Intl:undefined,hasNumber:value=>typeof value==='number' && isFinite(value),t:key=>messages[key]||key,
-    timelineError:(field,message)=>errors.push({field,message}),cancelBattleNavigation:()=>{},retireFeed:()=>{},invoke:(action,args)=>{sent.push({action,args});return true;}};
+  class FixtureDate extends Date {}
+  FixtureDate.now=()=>new Date(2030,0,1,12,0).getTime();
+  const context={state,Date:FixtureDate,Math,Intl:undefined,hasNumber:value=>typeof value==='number' && isFinite(value),t:key=>messages[key]||key,
+    timelineError:(field,message)=>errors.push({field,message}),cancelBattleNavigation:()=>{},retireFeed:()=>{},clearOrderIntent:()=>{},invoke:(action,args)=>{sent.push({action,args});return true;}};
   vm.createContext(context);vm.runInContext(code,context);return {context,state,timeline,sent,errors};
 }
+function clientDateFixtures() {
+  const python="import json; from grz_session_stats.date_locale import regional_date_settings,resolve_date_settings; " +
+    "from grz_session_stats.appearance import validate_config; native=regional_date_settings(client_language='pl'); " +
+    "overrides=[{}, {'order':'MDY','separator':'/','hour_format':'12h','first_weekday':0}, {'order':'YMD','separator':'-','hour_format':'24h','first_weekday':1}]; " +
+    "print(json.dumps([resolve_date_settings('pl',native,validate_config({'date_time':value})['date_time']) for value in overrides]))";
+  return JSON.parse(child.execFileSync(process.env.GRZ_PYTHON3||'python3',['-c',python],{
+    env:{...process.env,PYTHONPATH:path.resolve(__dirname,'../src')},encoding:'utf8'}));
+}
 module.exports=async({check})=>{
+  {
+    const {context:c,state,timeline}=host(catalogs.en);
+    timeline.time_points=[['yesterday',new Date(2029,11,31,12,0).getTime()/1000]];
+    const options=[{style:{}},{style:{}},{style:{}}],point=options[1];
+    state.customDates.from={value:'01.01.2030 12:00'};
+    c.updateTimelinePointChoices(timeline,false,timeline.time_points,options);
+    check('The To list initially hides a time point before the current From draft',point.style.display==='none');
+    state.customDates.from.value='30.12.2029 12:00';
+    c.updateTimelinePointChoices(timeline,false,timeline.time_points,options);
+    check('The same To option becomes available when the unsubmitted From draft moves earlier',options[1]===point&&point.style.display==='');
+  }
+  {
+    const fixtures=clientDateFixtures(),epoch=new Date(2028,10,11,13,10).getTime()/1000;
+    for(const [index,expected] of ['11.11.2028 13:10','11/11/2028 01:10 PM','2028-11-11 13:10'].entries()) {
+      const {context:c,state}=host(catalogs.pl);state.payload.localization={date_settings:fixtures[index]};
+      check('Actual Python client/config date settings govern masks and exact UI epochs: '+index,
+        c.customDateText(epoch)===expected&&c.customDateValue(expected)===epoch&&c.dateLocale().hour12===(index===1));
+    }
+    check('A Polish client defaults to 24h without any Windows locale metadata',fixtures[0].order==='DMY'&&fixtures[0].separator==='.'&&fixtures[0].hour12===false);
+  }
   for(const [language,messages] of Object.entries(catalogs)) {
     const {context:c,state,timeline,sent,errors}=host(messages),separator=language==='fr'||language==='es'?'/':'.';
     const text=value=>value.replace(/\./g,separator),epoch=new Date(2028,1,29,7,5).getTime()/1000;
@@ -39,6 +69,44 @@ module.exports=async({check})=>{
     state.customDates.to.value=text('01.03.2028 16:45');state.payload.account_key='replacement';c.applyTimelineRange(timeline,'to','__custom__','synthetic');
     state.payload.account_key='synthetic';state.payload.scopes.timeline={...timeline,to_point:'replacement'};c.applyTimelineRange(timeline,'to','__custom__','synthetic');
     check('Retained date actions cannot mutate a replacement account or range: '+language,sent.length===1);
+  }
+  {
+    const {context:c,state,timeline,sent,errors}=host(catalogs.en),now=new Date(2028,1,29,12,34).getTime()/1000;
+    c.Date.now=()=>now*1000+45000;
+    state.customDates={from:{value:'29.02.2028 12:35'}};
+    c.applyTimelineRange(timeline,'from','__custom__','synthetic');
+    check('Manual future minute is rejected before any range command is sent',sent.length===0&&errors[0].message===catalogs.en['timeline.custom_future']);
+    state.customDates={from:{value:'29.02.2028 12:33'},to:{value:'29.02.2028 12:35'}};
+    c.applyTimelineRange(timeline,'to','__custom__','synthetic');
+    check('A future end date cannot bypass the same manual-entry guard',sent.length===0&&errors.length===2);
+    state.customDates={from:{value:'29.02.2028 12:33'},to:{value:'29.02.2028 12:34'}};
+    c.applyTimelineRange(timeline,'to','__custom__','synthetic');
+    check('The current minute remains available when both bounds are ordered',sent.length===1&&sent[0].args.to_date===now);
+    const from=c.customDateBounds(timeline,'from'),to=c.customDateBounds(timeline,'to');
+    check('Graphical From and To bounds exclude the opposite exact minute',from.maximum===now-60&&to.minimum===now&&to.maximum===now);
+    state.customDates={};timeline.time_points=[['other',now-120]];timeline.from_point='other';
+    check('Graphical bounds also honor saved time points',c.customDateBounds(timeline,'to').minimum===now-60);
+    timeline.from_point='';state.customDates={from:{value:'29.02.2028 12:35'}};
+    const empty=c.customDateBounds(timeline,'to');
+    check('An impossible opposite draft produces no selectable graphical interval',empty.minimum>empty.maximum);
+  }
+  {
+    const {context:c,state,timeline}=host(catalogs.en),now=new Date(2028,1,29,12,34).getTime()/1000;
+    c.Date.now=()=>now*1000+45000;
+    let bounds=c.customDateBounds(timeline,'from');
+    check('Selecting today with a later clock from yesterday clamps to the current minute instead of midnight',
+      c.boundedDateTime(2028,2,29,23,55,bounds)===now);
+    check('Selecting today also clamps future minutes in the current hour',c.boundedDateTime(2028,2,29,12,59,bounds)===now);
+    const yesterday=new Date(2028,1,28,23,55).getTime()/1000;
+    check('Changing to a past day preserves an already valid clock',c.boundedDateTime(2028,2,28,23,55,bounds)===yesterday);
+    state.customDates={to:{value:'29.02.2028 12:30'}};bounds=c.customDateBounds(timeline,'from');
+    check('The From clock clamps below the opposite To minute as well as below now',
+      c.boundedDateTime(2028,2,29,23,55,bounds)===now-5*60);
+    state.customDates={from:{value:'29.02.2028 12:33'}};bounds=c.customDateBounds(timeline,'to');
+    check('The To clock clamps above the opposite From minute without changing the chosen day',
+      c.boundedDateTime(2028,2,29,0,15,bounds)===now);
+    check('A day with no valid minute is rejected instead of silently moving to another day',
+      c.boundedDateTime(2028,2,28,23,55,bounds)===null);
   }
   for(const [order,separator,digits,expected] of [
     ['MDY','/','022920280705','02/29/2028 07:05'],
@@ -100,5 +168,6 @@ module.exports=async({check})=>{
   const dst=JSON.parse(child.execFileSync(process.execPath,['-e','const t=()=>"{0}.{1}.{2}, {3}:{4}";const state={};const hasNumber=value=>typeof value==="number"&&isFinite(value);'+dstCode],{env:{...process.env,TZ:'Europe/Warsaw'},encoding:'utf8'}));
   check('Typed and calendar component paths reject a Warsaw DST-gap time while accepting the subsequent real time',dst[0]===null && dst[1]===null && typeof dst[2]==='number');
 };
+module.exports.clientDateFixtures=clientDateFixtures;
 if(require.main===module)module.exports({check:(name,passed)=>{assert(passed,name);console.log('PASS '+name);}})
   .catch(error=>{console.error(error);process.exitCode=1;});

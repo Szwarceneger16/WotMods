@@ -76,6 +76,20 @@ class HistoryNavigationTests(unittest.TestCase):
             self.assertFalse(self.service.set_timeline_range(start, end, lower, upper))
             self.assertIs(self.service._timeline_job, job)
 
+    def test_future_custom_bounds_are_rejected_without_replacing_selected_work(self):
+        self.assertTrue(self.service.set_timeline_range('__custom__', '__custom__', 120, 130))
+        job = self.service._timeline_job
+        selected = self.service._timeline_range, self.service._timeline_dates
+        for start, end, lower, upper in (
+                ('__custom__', '', 2001, None),
+                ('', '__custom__', None, 2001),
+                ('__custom__', '__custom__', 120, 2001)):
+            self.assertFalse(self.service.set_timeline_range(start, end, lower, upper))
+            self.assertIs(self.service._timeline_job, job)
+            self.assertEqual((self.service._timeline_range, self.service._timeline_dates), selected)
+        self.assertTrue(self.service.set_timeline_range('__custom__', '__custom__', 1999, 2000))
+        self.assertEqual(self.service._timeline_bounds, (1999, 2000))
+
     def test_custom_period_identity_changes_and_saved_points_mix_without_fake_points(self):
         self.clock.value = 150
         self.assertTrue(self.service.create_time_point('Fixture point'))
@@ -117,11 +131,39 @@ class HistoryNavigationTests(unittest.TestCase):
         page = row['battle_list']
         self.assertEqual((page['page'], page['pages'], page['total'], page['page_size']), (1, 7, 63, 10))
         self.assertEqual([item['started_at'] for item in page['items']], list(range(214, 195, -2)))
-        self.assertTrue(all(set(item) == {'id', 'name', 'map', 'started_at', 'outcome', 'wn8'} for item in page['items']))
+        self.assertTrue(all(set(item) == {'id', 'name', 'vehicle_id', 'map', 'map_id', 'started_at', 'outcome', 'wn8'}
+                            for item in page['items']))
+        self.assertTrue(all(item['map_id'] == row['id'] for item in page['items']))
         self.assertTrue(all(item['wn8'] is not None for item in page['items']))
         self.assertNotIn('battle_list', self.service.snapshot()['scopes']['launch']['maps'][0])
         self.assertEqual(self.service._state, before)
         self.assertEqual(self.service.store.sequence, sequence)
+
+    def test_more_direction_changes_reset_pages_and_reject_retained_old_order_requests(self):
+        period = self.service.snapshot()['scopes']['manual']['period_id']
+        for kind, identifier, setter in [('maps', 'map-a', self.service.set_map_battles),
+                                         ('vehicles', '1', self.service.set_vehicle_battles)]:
+            self.assertTrue(setter('manual', identifier, 2, period, 'newest'))
+            self.assertTrue(self.service.set_order('manual', kind,
+                dict(DEFAULT_ORDER, chronology='oldest'), period))
+            scope = self.service.snapshot()['scopes']['manual']
+            row = next(row for row in scope[kind] if row['id'] == identifier)
+            self.assertEqual(row['battle_list']['page'], 0)
+            values = [item['started_at'] for item in row['battle_list']['items']]
+            self.assertEqual(values, sorted(values))
+            self.assertFalse(setter('manual', identifier, 2, period, 'newest'))
+            self.assertTrue(setter('manual', identifier, 1, period, 'oldest'))
+            patch = self.service.snapshot()['scopes']['manual']['battle_history']
+            self.assertEqual(patch['battle_list']['chronology'], 'oldest')
+            values = [item['started_at'] for item in patch['battle_list']['items']]
+            self.assertEqual(values, sorted(values))
+            self.assertTrue(self.service.set_order('manual', kind,
+                dict(DEFAULT_ORDER, chronology='first_desc'), period))
+            scope = self.service.snapshot()['scopes']['manual']
+            row = next(row for row in scope[kind] if row['id'] == identifier)
+            self.assertEqual(row['battle_list']['page'], 0)
+            values = [item['started_at'] for item in row['battle_list']['items']]
+            self.assertEqual(values, sorted(values, reverse=True))
 
     def test_map_pages_clamp_and_reject_nonmembers_stale_periods_and_bad_pages(self):
         period = self.service.snapshot()['scopes']['manual']['period_id']
@@ -193,6 +235,22 @@ class HistoryNavigationTests(unittest.TestCase):
         self.assertTrue(self.service.set_order('manual', 'battles', DEFAULT_ORDER, period))
         self.assertNotIn('battle_focus', self.service.snapshot()['scopes']['manual'])
 
+    def test_selection_survives_late_source_page_and_tracks_new_result_at_page_boundary(self):
+        scope = self.service.snapshot()['scopes']['manual']
+        period = scope['period_id']
+        target = scope['battles'][-1]['id']
+        self.assertTrue(self.service.select_battle('manual', target, period, 'selected'))
+        self.assertTrue(self.service.set_page('manual', 'vehicles', 0, period, 'old-source-page'))
+        selected = self.service.snapshot()['scopes']['manual']
+        self.assertEqual(selected['pagination']['battles']['page'], 0)
+        self.assertEqual(selected['battle_focus'], {'id': target, 'request_id': 'selected'})
+
+        self.service.record_result(result('newer-result', 1000))
+        updated = self.service.snapshot()['scopes']['manual']
+        self.assertEqual(updated['pagination']['battles']['page'], 1)
+        self.assertIn(target, [row['id'] for row in updated['battles']])
+        self.assertEqual(updated['battle_focus'], selected['battle_focus'])
+
     def test_pending_timeline_cannot_open_maps_or_select_battles_and_reset_retires_pages(self):
         self.assertTrue(self.service.set_timeline_range('__custom__', '__custom__', 120, 130))
         period = self.service.timeline_snapshot()['period_id']
@@ -207,12 +265,7 @@ class HistoryNavigationTests(unittest.TestCase):
         self.assertFalse(self.service.select_battle('timeline', 'row-00010', period, 'request'))
 
 
-class NativeHistoryNavigationTests(unittest.TestCase):
-    setUp = native.NativePaginationTests.__dict__['setUp']
-    tearDown = native.NativePaginationTests.__dict__['tearDown']
-    inject_module = native.NativePaginationTests.__dict__['inject_module']
-    payload = native.NativePaginationTests.__dict__['payload']
-
+class NativeHistoryNavigationTests(native.NativePaginationFixture, unittest.TestCase):
     def test_map_to_battle_navigation_crosses_native_bridge_for_every_scope(self):
         for scope in ('launch', 'manual', 'instance'):
             before = self.payload()['scopes'][scope]

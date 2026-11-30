@@ -60,6 +60,16 @@ class AppearanceTests(unittest.TestCase):
                 self.assertEqual(result[key], source.read() + extra)
         self.assertEqual(result['scroll_speed'], 1.0)
 
+    def test_date_time_overrides_validate_each_field_and_preserve_auto_defaults(self):
+        expected = {'order': 'YMD', 'separator': '-', 'hour_format': '24h', 'first_weekday': 0}
+        self.assertEqual(style.validate_config({'date_time': expected})['date_time'], expected)
+        invalid = {'order': 'DYM', 'separator': '<script>', 'hour_format': True, 'first_weekday': True}
+        self.assertEqual(style.validate_config({'date_time': invalid})['date_time'],
+                         style.default_config()['date_time'])
+        for invalid in (-1, 7, 1.5, [], {}, None):
+            self.assertEqual(style.validate_config({'date_time': {'first_weekday': invalid}})['date_time']['first_weekday'], 'auto')
+        self.assertEqual(style.validate_config({'date_time': {'hour_format': '12h'}})['date_time']['hour_format'], '12h')
+
     def test_every_real_color_radius_opacity_is_tokenized(self):
         templates = style.PANEL_TEMPLATE + style.FOOTER_TEMPLATE
         # Exclude comments, where renderer notes can legitimately mention a color.
@@ -85,6 +95,26 @@ class AppearanceTests(unittest.TestCase):
         active = re.search(r'\.ss-close:hover \.ss-control-label:before,[^{]+\{([^}]+)\}', css).group(1)
         self.assertIn('background:#123456;', normal)
         self.assertIn('background:#abcdef;', active)
+
+    def test_sort_highlight_keeps_its_fill_and_shares_the_neutral_card_border(self):
+        config = style.default_config()
+        self.assertEqual(config['colors']['sort_active_background'], '#252a23')
+        self.assertEqual(config['colors']['group_card_shadow'], '#303722')
+        config['colors']['sort_active_background'] = '#123456'
+        config['colors']['group_card_shadow'] = '#abcdef'
+        config['colors']['sort_active_border'] = '#80b7cf'
+        config['colors']['session_tab_marker_background'] = '#ff0000'
+        validated = self.write(config)
+        self.assertNotIn('sort_active_border', validated['colors'])
+        self.assertEqual(self.output.getvalue(), '')
+        css = style.build_presentation(validated)['panel_css']
+        highlight = re.search(r'\.ss-group \.ss-sort-active-value \{([^}]+)\}', css).group(1)
+        card = re.search(r'\.ss-group \{([^}]+)\}', css).group(1)
+        self.assertIn('background:#123456;', highlight)
+        self.assertIn('1rem #abcdef', highlight)
+        self.assertIn('border:1rem solid #abcdef', card)
+        self.assertNotIn('#ff0000', highlight)
+        self.assertIn('outline:2rem solid #ff0000;', css)
 
     def test_defaults_and_results_do_not_share_mutable_state(self):
         a = style.default_config()
@@ -125,6 +155,15 @@ class AppearanceTests(unittest.TestCase):
         old['colors']['garage_spinner_border_top_color'] = '#abcdef'
         self.assertEqual(self.write(old)['colors']['garage_spinner_border_top_color'], '#abcdef')
         self.assertEqual(self.write(old)['colors']['garage_spinner_border'], 'rgba(207,190,140,0.25)')
+
+    def test_previous_spinner_radius_adopts_the_round_overlay_without_rewriting_custom_settings(self):
+        old = {'radii': {'garage_spinner': 5, 'window': 9}}
+        actual = self.write(old)
+        self.assertEqual(actual['radii']['garage_spinner'], 8)
+        self.assertEqual(actual['radii']['window'], 9)
+        with io.open(self.path, 'r', encoding='utf-8') as source:
+            self.assertEqual(json.load(source), old)
+        self.assertEqual(self.write({'radii': {'garage_spinner': 3}})['radii']['garage_spinner'], 3)
 
     def test_invalid_leaf_keeps_valid_siblings_and_logs_only_field_reason(self):
         actual = self.write({'colors': {'window_background': 'SECRET-user-value',

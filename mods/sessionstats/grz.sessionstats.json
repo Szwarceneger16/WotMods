@@ -1,6 +1,12 @@
 {
   "schema_version": 1,
   "language": "auto",
+  "date_time": {
+    "order": "auto",
+    "separator": "auto",
+    "hour_format": "auto",
+    "first_weekday": "auto"
+  },
   "colors": {
     "body_text": "#e5e2cb",
     "body_background": "transparent",
@@ -48,6 +54,7 @@
     "kpi_label_text": "#c2bda2",
     "kpi_value_text": "#e8e5d2",
     "kpi_wn8_text": "#d9dca4",
+    "sort_active_background": "#252a23",
     "outcome_summary_text": "#bebca3",
     "outcome_summary_value_text": "#e0dcc3",
     "details_separator_border_top": "#303421",
@@ -57,7 +64,7 @@
     "table_header_background_end": "#222719",
     "table_header_text": "#c4c1a7",
     "table_row_background": "#181d11",
-    "table_row_following_border_top": "#2e3522",
+    "table_row_following_border_top": "#3c4434",
     "table_row_following_background": "#1a1f13",
     "table_row_hover_background": "#252d1b",
     "metric_label_text": "#d4ccb0",
@@ -141,7 +148,17 @@
     "garage_wn8_text_shadow": "#000",
     "garage_wn8_hover_text": "#eee6c9",
     "garage_spinner_border": "rgba(150,154,157,0.25)",
-    "garage_spinner_border_top_color": "#969a9d"
+    "garage_spinner_border_top_color": "#969a9d",
+    "date_unavailable_text": "#969c96",
+    "date_unavailable_border": "#464c46",
+    "date_unavailable_background": "#2b302b",
+    "loading_scrim_background": "rgba(17,19,9,0.45)",
+    "extreme_link_background": "#303726",
+    "extreme_link_hover_background": "#50583b",
+    "extreme_link_text": "#c4c7ac",
+    "sort_warning_text": "#ee7000",
+    "sort_warning_inner_shadow": "#000",
+    "sort_warning_glow": "#8d0d03"
   },
   "radii": {
     "window": 8,
@@ -158,13 +175,16 @@
     "battle_outcome": 5,
     "panel_footer": 7,
     "confirmation": 8,
-    "garage_spinner": 5
+    "garage_spinner": 8,
+    "extreme_link": 4,
+    "sort_warning": 4
   },
   "opacity": {
     "window": 1.0,
     "garage_button": 1.0,
     "disabled_controls": 0.45,
-    "target_dimmed": 0.7
+    "target_dimmed": 0.7,
+    "date_unavailable": 1.0
   },
   "scroll": {
     "speed_multiplier": 1.0

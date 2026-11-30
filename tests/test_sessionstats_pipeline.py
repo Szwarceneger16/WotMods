@@ -9,10 +9,14 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
+
+from release_installers import identity
+from sessionstats_pr_installer import preview_installer, published_stats_version
 
 
 def load(name, filename):
@@ -52,22 +56,126 @@ class SessionStatsPipelineTests(unittest.TestCase):
         workflow = (ROOT/'.github/workflows/sessionstats-ci.yml').read_text()
         upload = workflow.split('uses: actions/upload-artifact@', 1)[1]
         path = re.search(r'^          path: (.+)$', upload, re.MULTILINE).group(1)
-        self.assertEqual(path, 'pr-artifact-sessionstats/Session-Stats-v*.zip')
+        self.assertEqual(path, 'pr-artifact-sessionstats/${{ env.SESSIONSTATS_PR_INSTALLER }}')
         self.assertRegex(upload, r'(?m)^          archive: false$')
         self.assertRegex(upload, r'(?m)^          if-no-files-found: error$')
         self.assertLess(workflow.index('run: bash scripts/sessionstats/validate.sh'),
                         workflow.index('scripts/release_installers.py package pr-artifact-sessionstats'))
         self.assertLess(workflow.index('scripts/release_installers.py package pr-artifact-sessionstats'),
+                        workflow.index('installer.rename('))
+        self.assertLess(workflow.index('kind, version, client, files, _ = verify(installer)'),
+                        workflow.index('installer.rename('))
+        self.assertLess(workflow.index('installer.rename('),
                         workflow.index('uses: actions/upload-artifact@'))
+        self.assertLess(workflow.index('scripts/sessionstats_pr_installer.py \\'),
+                        workflow.index('validate.sh preview'))
+        self.assertIn('"$GITHUB_REPOSITORY" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"', workflow)
+        self.assertIn("assert version == os.environ['SESSIONSTATS_VERSION']", workflow)
         self.assertIn('--source mods/sessionstats/dist --mod sessionstats', workflow)
-        # PR and production package the identical installer format, but only
-        # production allocates versions and publishes protected Releases.
+        # Both build paths keep the same installer format and only production
+        # publishes protected Releases.
         builder = (ROOT/'scripts/build_release_module.sh').read_text()
         publisher = (ROOT/'.github/workflows/wotmods-release.yml').read_text()
         self.assertIn('scripts/sessionstats/release.py --verify-directory', builder)
         self.assertIn('scripts/release_installers.py package release-module', builder)
         self.assertIn('path: release-module/*.zip', publisher)
         self.assertNotIn('archive: false', publisher)
+
+    def test_preview_number_changes_without_increasing_the_mod_version(self):
+        for run, attempt, suffix in ((307, 1, '307'), (308, 1, '308'), (308, 2, '308_2')):
+            with self.subTest(run=run, attempt=attempt):
+                version, name = preview_installer('0.9.39', '0.9.39', run, attempt)
+                self.assertEqual(version, '0.9.40')
+                self.assertEqual(name, f'Session-Stats-v0.9.40_{suffix}.zip')
+                with self.assertRaises(ValueError):
+                    identity(name)
+        self.assertEqual(preview_installer('0.9.39', '0.9.40', 309, 1)[0], '0.9.41')
+        self.assertEqual(preview_installer('0.10.0', '0.9.39', 309, 1)[0], '0.10.0')
+
+    @patch('sessionstats_pr_installer.github_json')
+    def test_preview_version_comes_from_the_latest_published_stats_installer(self, github):
+        releases = [
+            {'tagName': 'future', 'isDraft': False, 'isPrerelease': True,
+             'isLatest': False, 'isImmutable': False},
+            {'tagName': 'wotmods-v1.0.171', 'isDraft': False, 'isPrerelease': False,
+             'isLatest': True, 'isImmutable': True},
+        ]
+        github.side_effect = [releases, {'assets': [{'name': 'StaySharp-Medkit-v1.8.29.zip'},
+                                                   {'name': 'Session-Stats-v0.9.39.zip'}]}]
+        self.assertEqual(published_stats_version('owner/repo'), '0.9.39')
+        self.assertEqual(github.call_args.args[-1], 'wotmods-v1.0.171')
+
+    @patch('sessionstats_pr_installer.github_json')
+    def test_first_build_uses_the_baseline_when_no_release_is_published(self, github):
+        github.return_value = [{'isDraft': True, 'isPrerelease': False}]
+        previous = published_stats_version('owner/repo')
+        self.assertIsNone(previous)
+        self.assertEqual(preview_installer('0.9.38', previous, 1, 1),
+                         ('0.9.38', 'Session-Stats-v0.9.38_1.zip'))
+
+    @patch('sessionstats_pr_installer.github_json')
+    def test_preview_rejects_ambiguous_or_nonproduction_release_inputs(self, github):
+        latest = {'tagName': 'wotmods-v1.0.171', 'isDraft': False, 'isPrerelease': False,
+                  'isLatest': True, 'isImmutable': True}
+        github.return_value = [latest, latest]
+        with self.assertRaisesRegex(ValueError, 'immutable Latest Release'):
+            published_stats_version('owner/repo')
+        for names in (['Session-Stats-v0.9.39_307.zip'],
+                      ['Session-Stats-v0.9.38.zip', 'Session-Stats-v0.9.39.zip']):
+            with self.subTest(names=names):
+                github.side_effect = [[latest], {'assets': [{'name': name} for name in names]}]
+                with self.assertRaises(ValueError):
+                    published_stats_version('owner/repo')
+
+    def test_complete_browser_phase_prepares_once_before_any_package_is_built(self):
+        workflow = (ROOT/'.github/workflows/sessionstats-ci.yml').read_text()
+        validate = (ROOT/'scripts/sessionstats/validate.sh').read_text()
+        command = 'run: python -I scripts/sessionstats/browser_qa.py --e2e build'
+        self.assertEqual(workflow.count(command), 1)
+        self.assertNotIn('browser_qa.py --prepare', workflow)
+        self.assertEqual(validate.count('python3 -I scripts/sessionstats/browser_qa.py'), 1)
+        _source, downstream = workflow.split('\n  sessionstats_windows:\n', 1)
+        windows, packaging = downstream.split('\n  sessionstats:\n', 1)
+        self.assertIn("if: needs.source.outputs.enabled == 'true'", windows)
+        self.assertIn('runs-on: windows-2025', windows)
+        self.assertIn(command, windows)
+        self.assertIn('needs: [updates, source, sessionstats_windows]', packaging)
+        self.assertIn('WINDOWS_RESULT: ${{ needs.sessionstats_windows.result }}', packaging)
+        self.assertIn('WOT_CLIENT_VERSION: ${{ needs.updates.outputs.client_version }}', packaging)
+        self.assertIn('assert not expected_client or client == expected_client', packaging)
+        self.assertIn('true:success|false:skipped) ;;', packaging)
+        self.assertIn('contents: read', workflow)
+        self.assertNotIn('contents: write', workflow)
+        self.assertNotIn('continue-on-error', windows)
+
+    def test_both_pr_and_production_keep_the_complete_validation_transaction(self):
+        validate = (ROOT/'scripts/sessionstats/validate.sh').read_text()
+        markers = (
+            'python3 -m unittest discover -s mods/sessionstats/tests -v',
+            '"$PYTHON27" -B -m unittest discover -s mods/sessionstats/tests -v',
+            'python3 mods/sessionstats/tools/make_preview.py',
+            'python3 -I scripts/sessionstats/browser_qa.py',
+            'python3 mods/sessionstats/tools/build.py',
+            'python3 scripts/sessionstats/artifacts.py snapshot',
+            'python3 mods/sessionstats/tools/build.py',
+            'python3 scripts/sessionstats/artifacts.py verify',
+            'python3 scripts/sessionstats/integration.py',
+            'python3 scripts/sessionstats/privacy.py --python27 "$PYTHON27" --scan-dist',
+        )
+        offset = 0
+        for marker in markers:
+            with self.subTest(stage=marker):
+                position = validate.find(marker, offset)
+                self.assertGreaterEqual(position, offset, 'The full validation order must remain intact')
+                offset = position + len(marker)
+        self.assertIn('set -euo pipefail', validate)
+        self.assertEqual(validate.count('python3 mods/sessionstats/tools/build.py'), 2)
+        self.assertNotIn('install --with-deps', validate)
+        self.assertNotIn('apt-get', validate)
+        builder = (ROOT/'scripts/build_release_module.sh').read_text()
+        self.assertIn('bash scripts/sessionstats/validate.sh', builder)
+        self.assertIn('run: bash scripts/sessionstats/validate.sh',
+                      (ROOT/'.github/workflows/sessionstats-ci.yml').read_text())
 
     def test_second_installer_blocks_validation_even_with_valid_checksums(self):
         (self.folder/'wot-statystyki-sesji-v0.2.8.zip').write_bytes(b'stale')
