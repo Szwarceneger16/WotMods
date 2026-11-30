@@ -34,7 +34,7 @@ function assertFilterStateSource(source=fs.readFileSync(path.join(__dirname,'../
     viewContext:()=>({account_key:state.payload.account_key,scope:state.scope,period_id:state.payload.scopes[state.scope].period_id}),
     sameContext:owner=>owner.account_key===state.payload.account_key&&owner.scope===state.scope&&owner.period_id===state.payload.scopes[state.scope].period_id,
     cancelBattleNavigation(){},retireFeed(){state.feed=null;},render(){},closeSelect(){},
-    unwrap:value=>value,hasOlderPageReply:()=>false,historyOnlyUpdate:()=>false,applyLanguage(){},applyAppearance(){},consumeBattleReturn(){},
+    unwrap:value=>value,hasOlderPageReply:()=>false,recoveryOnlyUpdate:()=>false,historyOnlyUpdate:()=>false,applyLanguage(){},applyAppearance(){},consumeBattleReturn(){},
     setActionError(message){state.actionError=message;context.renderFilterActivity(scope);},
     invoke:(action,args)=>{commands.push({action,...JSON.parse(JSON.stringify(args))});return true;}};
   vm.createContext(context);

@@ -250,13 +250,17 @@ is reconciled after the next login if the server supplies the result. The mod
 also captures valid results read by the client's own interface before the client
 acknowledges receipt. Shared-cache failures and accounts that are not ready have
 separate retries; old gaps do not block new battles.
+The Battles tab shows the recovery state of each missing or partial report.
+Select "Retry result" to retry that battle from the garage when the native
+cache is ready. Recovery checks reports already posted by WoT first. Its
+retry delays and the shared client cooldown survive a restart.
 
 An incomplete period shows, for example, "Battles with results: 20 / 21". The
 missing battle remains in the list with an unknown outcome. WN8, XP and financial
 coverage use all recorded battles as the denominator. Percentages, averages and
 sums describe received data. A recovered result fills the original battle and
-period without duplication. If the server no longer supplies it, recovery cannot
-be promised; the gap stays explicit. See source/docs/OFFLINE_RESULT_RECOVERY.md.
+period without duplication. An unavailable report remains an explicit gap.
+See source/docs/RESULT_RECOVERY.md.
 
 Resetting starts a new visible period and preserves the old journal on disk.
 A battle started before the reset does not enter the new manual period.

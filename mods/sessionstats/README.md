@@ -180,6 +180,8 @@ Incremental saves, paged history, staged startup with durable pending results,
 benchmarks and remaining limits: [HISTORY_PERFORMANCE.md](docs/HISTORY_PERFORMANCE.md).
 Windows journal creation and checksum-verified recovery of affected saves:
 [WINDOWS_JOURNAL_RECOVERY.md](docs/WINDOWS_JOURNAL_RECOVERY.md).
+Missing and partial reports, guarded per-battle retry and recovery after login
+are described in [RESULT_RECOVERY.md](docs/RESULT_RECOVERY.md).
 
 ## Installation and integration with other mods
 

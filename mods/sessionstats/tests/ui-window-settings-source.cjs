@@ -23,7 +23,7 @@ function assertAccountWindowSource(source=shipped()) {
     setTimeout(callback,delay){timers.set(++nextTimer,{callback,delay});return nextTimer;},
     clearTimeout(id){timers.delete(id);}},
     hasNumber:value=>typeof value==='number' && Number.isFinite(value),t:key=>key,
-    closeSelect(){},historyOnlyUpdate(){return false;},showReset(){},finishBackgroundDrag(){},
+    closeSelect(){},recoveryOnlyUpdate(){return false;},historyOnlyUpdate(){return false;},showReset(){},finishBackgroundDrag(){},
     invalidateCardFlow(){},retireFeed(){},resetViewScroll(){},cancelBattleNavigation(){},applyLanguage(){},
     hasOlderOrderReply(){return false;},hasOlderPageReply(){return false;},
     setActionError(message){assert.notStrictEqual(message,'error.snapshot');state.actionError=message;},
