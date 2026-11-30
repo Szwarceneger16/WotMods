@@ -28,7 +28,7 @@ from . import VERSION
 from .combat_intake import CombatIntake, captured_installation_battle, installation_battle_id
 from .normalize import arena_start, normalize_result, report_diagnostics, _number, _integer, text_type
 from .monitor import ResultMonitor
-from .recovery import RecoveryStore, MAX_ATTEMPTS, MAX_DELAY, valid_id, clean_entry
+from .recovery import RecoveryStore, MAX_ATTEMPTS, MAX_DELAY, valid_id, clean_entry, report_gained_data
 from .storage import GenerationStore, StorageError, check_json_depth, native_data_path
 
 LOG = logging.getLogger('grz.sessionstats')
@@ -1401,6 +1401,8 @@ class Runtime(object):
         for receipt, kind, capture in intake.pending(account_key, limit=2, skip=already_saved):
             record = capture['record']
             is_result = kind == 'result'
+            arena_id = record['arena_id']
+            previous = getattr(service, '_state', {}).get('battles', {}).get(arena_id)
             changed = service.replay_combat_capture(
                 record, capture['at'], capture['launch_id'], is_result=is_result,
                 receipt=intake.identity(receipt))
@@ -1408,7 +1410,7 @@ class Runtime(object):
                 break
             if is_result:
                 self._remember_result(account_key, record)
-                self._record_recovery_result(service, (account_key, record['arena_id']), source='event')
+                self._record_recovery_result(service, (account_key, arena_id), previous, source='event')
             if changed and service is self.active_service:
                 self._window_call('refresh')
 
@@ -1735,6 +1737,8 @@ class Runtime(object):
         # No durable receipt is needed for an unchanged read. The first
         # ledger about to change publishes one for any known installation.
         before_commit = persist if intake is not None and self._combat_installation is not None else None
+        arena_id = record['arena_id']
+        previous = getattr(service, '_state', {}).get('battles', {}).get(arena_id)
         service.last_error = None
         try:
             changed = service.record_result(record, before_commit=before_commit)
@@ -1744,7 +1748,7 @@ class Runtime(object):
         if service.last_error:
             LOG.error('Statistics storage reported an error; previous data preserved.')
             return receipt[0] is not None or self._stage_combat_capture('result', account_key, record, observed=observed)
-        self._record_recovery_result(service, (account_key, record['arena_id']), source, reason)
+        self._record_recovery_result(service, (account_key, arena_id), previous, source, reason)
         installation_changed = self._record_installation(account_key, record, is_result=True, before_commit=before_commit)
         if receipt[0] is not None:
             if installation_changed is not None:
@@ -2009,7 +2013,7 @@ class Runtime(object):
             self._warn_once('recovery:storage', 'Recovery diagnostics could not be saved; battle history is preserved.', visible=False)
         return detail
 
-    def _record_recovery_result(self, service, key, source, reason=None):
+    def _record_recovery_result(self, service, key, previous, source, reason=None):
         if source == 'late_cache' and key in self.inflight:
             return
         record = getattr(service, '_state', {}).get('battles', {}).get(key[1])
@@ -2017,16 +2021,23 @@ class Runtime(object):
             return
         diagnosis = report_diagnostics(record)
         status = diagnosis['report_status']
+        detail = self._recovery_details.get(key, {})
         if status == 'complete':
             if key not in self.inflight:
                 self.retries.pop(key, None)
             if key == self._retry_target:
                 self._retry_target = None
-            if key not in self._recovery_details:
+            if not detail:
                 return
+        progress = status == 'complete' or report_gained_data(previous, record)
+        request_finished = detail.get('status') == 'in_flight' and key not in self.inflight
+        if detail and not progress and not request_finished:
+            return
         if status != 'outcome_missing' or reason not in ('winner_missing', 'team_missing'):
             reason = diagnosis['reason']
-        self._update_recovery(key, status=status, code=None, source=source, reason=reason, unavailable_count=0)
+        unavailable_count = 0 if progress else detail.get('unavailable_count', 0)
+        self._update_recovery(key, status=status, code=None, source=source,
+                              reason=reason, unavailable_count=unavailable_count)
 
     def _recovery_view(self, arena_id, record):
         key = (self.active_key, str(arena_id))

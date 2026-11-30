@@ -9,7 +9,7 @@ from __future__ import unicode_literals
 import hashlib
 import os
 
-from .normalize import _number, text_type
+from .normalize import RESULT_CURRENCIES, RESULT_STATS, _number, text_type
 from .storage import GenerationStore, StateDelta, StorageError
 
 MAX_ENTRIES = 4096
@@ -28,6 +28,24 @@ REASONS = frozenset(('invalid_container', 'invalid_common', 'unsupported_mode',
                     'missing_combat', 'missing_xp', 'missing_finance',
                     'never_received', 'complete', 'deferred_vehicle',
                     'timeout', 'request_failed', 'identity_mismatch', 'invalid_status'))
+
+
+def report_gained_data(previous, record):
+    """Compare confirmed result fields in two validated history rows."""
+    if previous is record:
+        return False
+    previous = previous or {}
+    if previous.get('outcome') is None and record.get('outcome') in ('win', 'loss', 'draw'):
+        return True
+    if any(previous.get(field) is None and record.get(field) is not None for field in RESULT_STATS):
+        return True
+    before, after = previous.get('currencies', {}), record.get('currencies', {})
+    for currency in RESULT_CURRENCIES:
+        old, current = before.get(currency, {}), after.get(currency, {})
+        if any(old.get(field) is None and current.get(field) is not None
+               for field in ('income', 'costs', 'net')):
+            return True
+    return False
 
 
 def valid_id(value):

@@ -217,6 +217,69 @@ class RecoveryMetadataRuntimeTests(unittest.TestCase):
         self.assertEqual(self.mod.active_service.pending_arena_ids(), [])
         self.assertEqual(self.view()['report_state'], 'complete')
 
+    def test_repeated_posted_partial_keeps_unavailable_backoff(self):
+        self.enter_battle()
+        self.garage()
+        partial = raw_result()
+        partial['personal'][1]['xp'] = None
+        self.api.posts[ARENA_ID] = Obj(results=partial)
+        key = (self.mod.active_key, ARENA_ID)
+        for failures, delay in enumerate((5, 10, 1800, 3600), 1):
+            due = self.mod.retries.get(key, (0, self.clock.value))[1]
+            self.tick(seconds=max(5, due - self.clock.value))
+            self.receive(-10, None)
+            self.assertEqual(self.mod._recovery_details[key]['unavailable_count'], failures)
+            self.assertEqual(self.mod.retries[key][1] - self.clock.value, delay)
+
+        due = self.mod.retries[key][1]
+        self.mod.on_action({'action': 'refresh'})
+        self.assertEqual(self.mod.retries[key][1], due)
+        self.assertEqual(self.api.cache.requests, [])
+        self.assertEqual(self.view()['status'], 'unavailable')
+        self.assertEqual(self.view()['report_state'], 'partial_report')
+
+    def test_partial_result_resets_backoff_only_after_a_missing_field_is_filled(self):
+        self.enter_battle()
+        self.garage()
+        partial = raw_result()
+        partial['personal'][1].update(xp=None, originalXP=None)
+        self.api.posts[ARENA_ID] = Obj(results=partial)
+        key = (self.mod.active_key, ARENA_ID)
+        self.tick()
+        self.receive(-10, None)
+
+        corrected = copy.deepcopy(partial)
+        corrected['personal'][1]['damageDealt'] = 2200
+        self.api.events.onBattleResultsReceived(True, corrected)
+        self.assertEqual(self.mod.active_service._state['battles'][ARENA_ID]['damage'], 2200)
+        self.assertEqual(self.mod._recovery_details[key]['unavailable_count'], 1)
+
+        enriched = copy.deepcopy(corrected)
+        enriched['personal'][1]['originalXP'] = 650
+        self.api.posts[ARENA_ID] = Obj(results=enriched)
+        self.tick(seconds=5)
+        self.assertEqual(self.view()['report_state'], 'partial_report')
+        self.assertEqual(self.mod._recovery_details[key]['unavailable_count'], 0)
+        self.receive(-10, None)
+        self.assertEqual(self.mod._recovery_details[key]['unavailable_count'], 1)
+        self.api.events.onBattleResultsReceived(True, raw_result())
+        self.assertEqual(self.mod._recovery_details[key]['unavailable_count'], 0)
+        self.assertEqual(self.mod.active_service.pending_arena_ids(), [])
+
+    def test_positive_cache_reply_with_same_partial_updates_transport_status(self):
+        self.enter_battle()
+        self.garage()
+        partial = raw_result()
+        partial['personal'][1]['xp'] = None
+        self.api.posts[ARENA_ID] = Obj(results=partial)
+        key = (self.mod.active_key, ARENA_ID)
+        self.tick()
+        self.receive(-10, None)
+        self.tick(seconds=5)
+        self.receive(1, partial)
+        self.assertEqual(self.view()['status'], 'partial_report')
+        self.assertEqual(self.mod._recovery_details[key]['unavailable_count'], 1)
+
     def test_foreign_posted_report_leaves_the_native_recovery_available(self):
         self.enter_battle()
         self.garage()
