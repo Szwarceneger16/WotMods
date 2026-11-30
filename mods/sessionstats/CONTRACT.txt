@@ -85,7 +85,7 @@ SNAPSHOT -> Window ViewModel string property `payload`
  version: '0.9.38', account_key: string, generated_at: unix seconds,
  expected: {version: string, ...}, warnings: [string],
  appearance: {panel_css:string, footer_css:string, scroll_speed:number},
- recovery: {pending:int, in_flight:int, states:{status_label:int}},
+ recovery: {pending:int, in_flight:int, states:{status_label:int}, selected?:RECOVERY_ROW},
  scopes: {
   launch: {label:'Since launch', started_at:seconds, pending:number,
            summary:SUMMARY_STATS, vehicles:[GROUP], maps:[GROUP], tiers:[GROUP], battles:[BATTLE_ROW]},
@@ -167,7 +167,12 @@ results/observed and an incomplete-data explanation whenever outcomes are missin
 never silently present the known subset as the whole registered session.
 GROUP = {id:string, name:unicode, tier:integer or null, type:string or null, started_at:latest battle time, first_started_at:earliest battle time, stats:STATS}
 BATTLE_ROW = {id:string, name:vehicle_name, map:map_name, started_at:seconds,
-              outcome:string, tier:int or null, stats:STATS}
+              outcome:string, tier:int or null, stats:STATS, recovery?:RECOVERY_ROW}
+RECOVERY_ROW = {report_state, status, attempts, last_attempt, next_attempt, code,
+                source, reason, retry_allowed}
+retry_result accepts the account key and one pending own battle ID.
+Shared-cache cooldown and report scope apply to automatic and manual requests.
+An optional selected recovery acknowledgement includes the ID of one retained card.
 Scopes and aggregate groups expose extrema_battles = {metric:{min:REFERENCE,max:REFERENCE}}
 independently of active sorting. REFERENCE = {id, name, map, map_id, started_at,
 outcome, wn8, metric, statistic, value}. Canonical XP, WN8 and all five credit
@@ -214,8 +219,8 @@ Prefer live results then earliest-due work. Native cooldown/login/disconnection 
 not inflate per-battle backoff. Log status labels and known codes only, never IDs or
 arbitrary unknown values. A valid same-lifecycle late stream may fill unknowns with
 reconcile=False, without revising newer facts or clearing a replacement request token.
-Unavailable results remain explicit gaps, not fabricated statistics. Server retention
-is not established by synthetic tests. See docs/OFFLINE_RESULT_RECOVERY.md.
+An unavailable result remains an explicit gap. Historical retention depends on
+the report available through the client. See docs/RESULT_RECOVERY.md.
 
 APPEARANCE CONFIGURATION
 The user-facing file is mods/configs/grz.sessionstats.json in the verified game root.
