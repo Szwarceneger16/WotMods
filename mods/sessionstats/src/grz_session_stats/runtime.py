@@ -23,16 +23,24 @@ import os
 import sys
 import time
 import uuid
+from bisect import bisect_right
+from collections import OrderedDict
 
 from . import VERSION
-from .normalize import arena_start, normalize_result, _number, _integer, text_type
+from .combat_intake import CombatIntake, captured_installation_battle, installation_battle_id
+from .normalize import arena_start, normalize_result, report_diagnostics, _number, _integer, integer_types, text_type
 from .monitor import ResultMonitor
-from .storage import check_json_depth
+from .recovery import RecoveryStore, CODES, MAX_ATTEMPTS, MAX_DELAY, valid_id, clean_entry, report_gained_data
+from .storage import GenerationStore, StorageError, check_json_depth, native_data_path
 
 LOG = logging.getLogger('grz.sessionstats')
 LAUNCH_ID = uuid.uuid4().hex
 LAUNCH_STARTED_AT = time.time()
 TICK_SECONDS = 5.0
+COMBAT_TICK_SECONDS = 15.0
+RESULT_RATING_WAIT_SECONDS = 30.0
+POSTED_RESULTS_PER_POLL = 8
+SUMMARY_DISCOVERY_LIMIT = 32
 MAX_EXPECTED_BYTES = 8 * 1024 * 1024
 DEFAULT_LOCAL_CONFIG = {'hotkey': 'CTRL+F10', 'footer_button': True}
 
@@ -72,7 +80,7 @@ def resolve_data_dir(bigworld=None, environ=None):
 
 
 def _load_json_file(path):
-    with io.open(path, 'rb') as handle:
+    with io.open(native_data_path(path), 'rb') as handle:
         raw = handle.read(MAX_EXPECTED_BYTES + 1)
     if len(raw) > MAX_EXPECTED_BYTES:
         raise ValueError('JSON file exceeds size limit')
@@ -164,6 +172,21 @@ class GameAPI(object):
         return dict(('outcome.' + outcome, i18n.makeString('#battle_results:status/' + status))
                     for outcome, status in (('win', 'win'), ('loss', 'lose'), ('draw', 'tie')))
 
+    def date_settings(self):
+        from .date_locale import regional_date_settings
+        language = self.client_language()
+        try:
+            from gui.shared.formatters import date_time
+            from gui.impl.gen.view_models.constants.date_time_formats import DateTimeFormatsEnum
+            return regional_date_settings(
+                lambda stamp: date_time.getRegionalDateTime(stamp, DateTimeFormatsEnum.SHORTDATE),
+                lambda stamp: date_time.getRegionalDateTime(stamp, DateTimeFormatsEnum.SHORTTIME),
+                client_language=language,
+                weekday_formatter=lambda stamp: date_time.getFormattedDateTime(stamp, '%a'),
+                month_formatter=lambda stamp: date_time.getFormattedDateTime(stamp, '%B'))
+        except (ImportError, AttributeError):
+            return regional_date_settings(client_language=language)
+
     def in_battle(self):
         player = self.player()
         return player is not None and getattr(player, 'arena', None) is not None
@@ -216,6 +239,14 @@ class GameAPI(object):
         }
         return context
 
+    def active_crucible(self):
+        from .battle_details import game_active_crucible
+        return game_active_crucible()
+
+    def mission_metadata(self, missions):
+        from .battle_details import game_mission_metadata
+        game_mission_metadata(missions)
+
     def vehicle_info(self, compact):
         from items.vehicles import getVehicleType
         vehicle = getVehicleType(compact)
@@ -249,6 +280,11 @@ class GameAPI(object):
     def result_cache(self):
         return getattr(self.player(), 'battleResultsCache', None)
 
+    def battle_summary_source(self):
+        from chat_shared import SYS_MESSAGE_TYPE
+        from messenger.proto.events import g_messengerEvents
+        return g_messengerEvents.serviceChannel.onChatMessageReceived, SYS_MESSAGE_TYPE.battleResults.index()
+
     def result_status(self, code):
         import AccountCommands
         for name, status in (('RES_COOLDOWN', 'cooldown'),
@@ -269,7 +305,7 @@ class GameAPI(object):
         return controller.getResults() if controller is not None else None
 
     def load_expected(self, data_dir):
-        override = os.path.join(data_dir, 'wn8exp.json')
+        override = os.path.join(native_data_path(data_dir), 'wn8exp.json')
         if os.path.isfile(override):
             try:
                 table = _load_json_file(override)
@@ -307,30 +343,43 @@ class GameAPI(object):
 class Runtime(object):
     def __init__(self, api=None, service_factory=None, data_dir=None,
                  expected_table=None, now=None, window=None, footer_installer=None,
-                 appearance_path=None, installation_dir=None, deferred_loading=True):
+                 appearance_path=None, installation_dir=None, deferred_loading=True,
+                 postbattle_installer=None):
         self.api = api
         self.service_factory = service_factory
         self._deferred_loading = deferred_loading
         self._load_id = None
+        self._load_callback = None
         self._load_cursor = 0
+        self._refresh_after_reload = None
         self.data_dir = data_dir
         self.expected_table = expected_table
         self.now = now or time.time
         self.window = window
         self.footer_installer = footer_installer
         self.footer_handle = None
+        self.postbattle_installer = postbattle_installer
+        self.postbattle_handle = None
+        self._postbattle_refreshing = False
+        self._postbattle_queries = {}
         self._appearance_override_path = appearance_path
         self.appearance_path = None
+        self._appearance_config = None
         self._presentation = {'panel_css': '', 'footer_css': '', 'scroll_speed': 1.0}
+        self._window_settings_result = None
         self.services = {}
         self.active_service = None
         self.active_key = None
         self.contexts = {}
+        self._queued_crucible = None
         self.recent = {}
+        self._metadata_cursor = {}
         self.retries = {}
         self.inflight = {}
         self.subscriptions = []
         self._tick_id = None
+        self._tick_callback = None
+        self._tick_delay = None
         self._bonus_callback_id = None
         self.running = False
         self.last_error = None
@@ -347,9 +396,26 @@ class Runtime(object):
         self._started_at = None
         self._cache_observer = None
         self._recovery_states = {}
+        self._recovery_details = {}
+        self._recovery_stores = {}
+        self._recovery_pause = {}
+        self._recovery_responses = {}
+        self._posted_recovery_cursor = None
+        self._summary_message_type = None
+        self._received_summaries = OrderedDict()
+        self._recovery_live_streak = 0
+        self._retry_target = None
+        self._retry_selection = None
+        self._recovery_dirty = False
         self._instance_tab_enabled = False
         self._instance_session = None
+        self._pending_installation_backfill = set()
         self._installation_dir = installation_dir
+        self._combat_intake = None
+        self._combat_beginnings = {}
+        self._combat_diagnostics = []
+        self._combat_installation = None
+        self._combat_binding_pending = False
         self._footer_activity = None
         self._log_handle = None
         self.log_path = None
@@ -367,15 +433,20 @@ class Runtime(object):
             return
         try:
             from .diagnostics import start_logging
-            self._log_handle = start_logging(self.data_dir)
+            self._log_handle = start_logging(self.data_dir, defer=self._defer_log_flush)
             self.log_path = self._log_handle.path
             self._log_error = self._log_handle.error
         except Exception:
             self._log_error = message('runtime.log_unavailable')
             LOG.exception('Could not initialize the dedicated mod log.')
 
+    def _defer_log_flush(self):
+        return self.api is not None and self.api.in_battle()
+
     def _service_diagnostics(self):
         try:
+            if self.running and self.api.in_battle():
+                return
             self._service_diagnostics_impl()
         except Exception:
             self._warn_once('diagnostics',
@@ -431,7 +502,12 @@ class Runtime(object):
         return (len(waiting), bool(processing))
 
     def _publish_activity(self):
+        if self.running and self.api.in_battle():
+            return
+        if self._recovery_dirty:
+            self._window_call('refresh')
         self._publish_appearance()
+        self._publish_postbattle()
         try:
             state = self.activity_status()
             handle = self.footer_handle
@@ -449,6 +525,107 @@ class Runtime(object):
             self._warn_once('footer:activity', 'Pending-result indicator is unavailable.',
                             exception=True, visible=False)
 
+    def _publish_postbattle(self):
+        if self.postbattle_handle is None or self._postbattle_refreshing:
+            return
+        self._postbattle_refreshing = True
+        try:
+            language_setter = getattr(self.postbattle_handle, 'set_language', None)
+            if callable(language_setter):
+                keys = ('metric.wn8', 'format.thousands', 'format.missing',
+                        'footer.processing', 'coverage.wn8.battle')
+                language_setter(dict((key, self._localizer.messages[key]) for key in keys))
+            self.postbattle_handle.refresh()
+        except Exception:
+            self._warn_once('postbattle:refresh', 'Battle-result WN8 display is unavailable.', visible=False)
+        finally:
+            self._postbattle_refreshing = False
+
+    def result_rating(self, arena_id, account_key=None):
+        """Resolve the displayed result, never the newest or aggregate rating.
+
+        Account identifiers stay inside the Python adapter. The child model
+        publishes only the display state and rating. A missing result gets a
+        bounded grace period; later successful deliveries can still replace it.
+        """
+        answer = {'account_key': account_key, 'state': 'unavailable', 'value': None}
+        if isinstance(arena_id, (text_type, bytes)) and len(arena_id) > 24:
+            return answer
+        number = _integer(arena_id)
+        if number is None or number > 18446744073709551615 or not self.running:
+            return answer
+        identifier = str(number)
+        try:
+            if self.api.is_replay():
+                return answer
+            context = self._capture_cache_request()
+        except Exception:
+            self._warn_once('postbattle:account', 'Battle-result account context is unavailable.', visible=False)
+            return answer
+        if context is None:
+            if account_key is not None:
+                return answer
+            key = (None, identifier)
+            service = None
+        else:
+            unused_lifecycle, active_key, service = context
+            if account_key is not None and account_key != active_key:
+                return answer
+            answer['account_key'] = active_key
+            key = (active_key, identifier)
+        lookup = getattr(service, 'battle_rating', None)
+        if service is not None and not callable(lookup):
+            return answer
+        try:
+            rating = lookup(identifier) if callable(lookup) else {'status': 'pending'}
+            value = _number(rating.get('wn8'))
+            if rating.get('status') == 'ready' and value is not None:
+                self._postbattle_queries.pop(key, None)
+                answer.update(state='ready', value=value)
+                return answer
+            if service is not None and not getattr(service, 'loading', False):
+                if not getattr(service, 'ready', True) or not getattr(service.expected_table, 'values', None):
+                    return answer
+                known = service.result_context(identifier)
+                if rating.get('status') == 'unavailable' and known:
+                    return answer
+            now = self.now()
+            if key not in self._postbattle_queries:
+                if len(self._postbattle_queries) >= 128:
+                    oldest = min(self._postbattle_queries, key=lambda item: self._postbattle_queries[item]['started'])
+                    self._postbattle_queries.pop(oldest, None)
+                self._postbattle_queries[key] = {'started': now, 'attempted': False}
+            query = self._postbattle_queries[key]
+            if now < query['started']:
+                query['started'] = now
+            # Opening an already-posted historical result may not trigger a
+            # cache event again. Reuse its native controller once; this issues
+            # no network request and cannot interfere with the stock reader.
+            if (service is not None and not query['attempted'] and
+                    not getattr(service, 'loading', False) and not self._processing.get(key[0], 0)):
+                bundle = self.api.posted_bundle(identifier)
+                raw = getattr(bundle, 'results', None)
+                if isinstance(raw, dict) and str(raw.get('arenaUniqueID')) == identifier:
+                    query['attempted'] = True
+                    if self._capture_cache_request() != context:
+                        return answer
+                    self._process(raw, key[0], service, getattr(bundle, 'reusable', None), source='postbattle')
+                    if self._capture_cache_request() != context:
+                        return answer
+                    rating = lookup(identifier)
+                    value = _number(rating.get('wn8'))
+                    if rating.get('status') == 'ready' and value is not None:
+                        self._postbattle_queries.pop(key, None)
+                        answer.update(state='ready', value=value)
+                        return answer
+                    if rating.get('status') == 'unavailable':
+                        return answer
+            if now - query['started'] < RESULT_RATING_WAIT_SECONDS:
+                answer['state'] = 'pending'
+        except Exception:
+            self._warn_once('postbattle:lookup', 'Battle-result WN8 lookup is unavailable.', visible=False)
+        return answer
+
     def _client_language(self):
         try:
             getter = getattr(self.api, 'client_language', None)
@@ -465,9 +642,15 @@ class Runtime(object):
             # Optional game labels must not disable configuration or collection.
             return None
 
-    def _load_appearance(self):
-        # Read only on start, opening the panel or explicit Refresh. Never do
-        # file I/O in a render/animation frame or on every result-polling tick.
+    def _date_settings(self):
+        try:
+            getter = getattr(self.api, 'date_settings', None)
+            return getter() if callable(getter) else None
+        except Exception:
+            return None
+
+    def _load_appearance(self, window_settings_only=False):
+        # Read on start, opening, explicit Refresh and after a settings save.
         try:
             from .appearance import load_config, build_presentation
             from .config_path import prepare_config_path
@@ -476,23 +659,41 @@ class Runtime(object):
                 path = prepare_config_path()
             self.appearance_path = path
             config = load_config(path)
+            if (window_settings_only and self._appearance_config is not None and
+                    all(config[key] == self._appearance_config.get(key) for key in config if key != 'window')):
+                self._appearance_config = config
+                self._presentation['window_settings'] = dict(config['window'])
+                self._presentation['window_settings_result'] = dict(self._window_settings_result)
+                return True
+            from .date_locale import resolve_date_settings
+            client_language = self._client_language()
             self._localizer = Localizer(config['language'],
-                                        client_language=self._client_language(),
-                                        native_messages=self._outcome_messages())
+                                        client_language=client_language,
+                                        native_messages=self._outcome_messages(),
+                                        date_settings=resolve_date_settings(
+                                            client_language or config['language'], self._date_settings(), config['date_time']))
             self._presentation = build_presentation(config)
             self._instance_tab_enabled = config['sessions']['instance_tab']
+            self._appearance_config = config
         except Exception:
             # An unavailable optional configuration layer cannot stop result
             # collection. Static styles and the original wheel step remain.
             self._presentation = {'panel_css': '', 'footer_css': '', 'scroll_speed': 1.0}
+            self._appearance_config = None
             self._instance_tab_enabled = False
-            self._localizer = Localizer('auto', client_language=self._client_language())
+            from .date_locale import resolve_date_settings
+            client_language = self._client_language()
+            self._localizer = Localizer('auto', client_language=client_language,
+                                        date_settings=resolve_date_settings(client_language, self._date_settings()))
             LOG.exception('CONFIG appearance unavailable; built-in styles and scrolling remain active.')
         if not self._instance_tab_enabled:
             self.compatibility_warnings.pop('installation:identity', None)
+        if self._window_settings_result is not None:
+            self._presentation['window_settings_result'] = dict(self._window_settings_result)
         if self.running and self.active_service is not None:
             self._ensure_installation_session()
         self._publish_appearance()
+        return False
 
     def _publish_appearance(self):
         if not self.running:
@@ -559,6 +760,8 @@ class Runtime(object):
             return False
         try:
             result = getattr(self.window, method)(*args)
+            if method == 'refresh' and result is not False:
+                self._recovery_dirty = False
             self.compatibility_warnings.pop('window:' + method, None)
             return result
         except Exception:
@@ -581,17 +784,45 @@ class Runtime(object):
         self.footer_handle = None
         return True
 
-    def _schedule_tick(self):
-        if self.running and self._tick_id is None:
-            callback = self._guard(self._tick, 'tick')
+    def _retire_postbattle(self):
+        if self.postbattle_handle is None:
+            return True
+        try:
+            if self.postbattle_handle.uninstall() is False:
+                return False
+        except Exception:
+            self._warn_once('postbattle:stop', 'Could not remove the optional result WN8 display.', visible=False)
+            return False
+        self.postbattle_handle = None
+        return True
+
+    def _cancel_timer(self, callback_id, callback):
+        if callback is not None:
+            # The engine can retain the callback even if cancellation fails.
+            callback._grz_enabled = False
+        if callback_id is not None:
             try:
-                self._tick_id = self.api.schedule(TICK_SECONDS, callback)
-                self.compatibility_warnings.pop('timer:results', None)
+                self.api.cancel(callback_id)
             except Exception:
-                callback._grz_enabled = False
-                self._warn_once('timer:results',
-                                message('runtime.polling'),
-                                exception=True)
+                pass
+
+    def _schedule_tick(self, combat=False):
+        if not self.running:
+            return
+        delay = COMBAT_TICK_SECONDS if combat or self.api.in_battle() else TICK_SECONDS
+        if self._tick_id is not None:
+            if self._tick_delay == delay:
+                return
+            self._cancel_timer(self._tick_id, self._tick_callback)
+            self._tick_id = self._tick_callback = None
+        callback = self._guard(self._tick, 'tick')
+        try:
+            self._tick_id = self.api.schedule(delay, callback)
+            self._tick_callback, self._tick_delay = callback, delay
+            self.compatibility_warnings.pop('timer:results', None)
+        except Exception:
+            callback._grz_enabled = False
+            self._warn_once('timer:results', message('runtime.polling'), exception=True)
 
     def start(self):
         if self.running:
@@ -611,16 +842,29 @@ class Runtime(object):
         if self.service_factory is None:
             from .core import StatsService
             self.service_factory = lambda *args, **kwargs: StatsService(
-                *args, deferred=self._deferred_loading, **kwargs)
+                *args, deferred=self._deferred_loading, timeline_enabled=True, **kwargs)
         if self.data_dir is None:
             self.data_dir = resolve_data_dir(self.api.bw)
             self._start_log()
+        from .config_path import find_installation_root
+        from .sessions import installation_key
+        self._combat_installation = None
+        self._combat_binding_pending = False
+        try:
+            self._installation_dir = self._installation_dir or find_installation_root()
+            if self._installation_dir is not None:
+                self._combat_installation = installation_key(self._installation_dir)
+        except (ValueError, OSError, TypeError):
+            pass  # Account results must survive an unavailable optional installation identity.
+        self._combat_intake = CombatIntake(self.data_dir, LAUNCH_ID)
+        self._combat_beginnings.clear()
+        self._combat_diagnostics = []
         self._load_appearance()
         # Each lifecycle starts from defaults; a rejected replacement file
         # must not silently retain preferences from an earlier start.
         self.config = dict(DEFAULT_LOCAL_CONFIG)
         try:
-            cfg_file = os.path.join(self.data_dir, 'config.json')
+            cfg_file = os.path.join(native_data_path(self.data_dir), 'config.json')
             if os.path.isfile(cfg_file):
                 cfg = _load_json_file(cfg_file)
                 if not isinstance(cfg, dict):
@@ -648,13 +892,26 @@ class Runtime(object):
         self._lifecycle = object()
         self._started_at = self.now()
         self._observed_arenas.clear()
+        self._queued_crucible = None
         self._recovery_states.clear()
+        self._recovery_details.clear()
+        self._recovery_stores.clear()
+        self._recovery_pause.clear()
+        self._recovery_responses.clear()
+        self._posted_recovery_cursor = None
+        self._summary_message_type = None
+        self._received_summaries.clear()
+        self._recovery_live_streak = 0
+        self._retry_target = None
+        self._retry_selection = None
+        self._recovery_dirty = False
         self.retries.clear()
         self.compatibility_warnings.clear()
         self._diagnostics.clear()
         self._hotkey_held = False
         self._processing.clear()
         self._footer_activity = None
+        self._postbattle_queries.clear()
         self._bonus_account_key = None
         self._log_notice_sent = False
         self._log_notice_after = 0
@@ -665,8 +922,9 @@ class Runtime(object):
             ('onAccountBecomePlayer', self._on_account),
             ('onAccountShowGUI', self._on_account),
             ('onClientSynchronize', self._on_account),
+            ('onArenaCreated', self._on_arena_created),
             ('onAvatarReady', self._on_avatar),
-            ('onAvatarBecomePlayer', self._close_for_battle),
+            ('onAvatarBecomePlayer', self._on_avatar_become_player),
             ('onAccountBecomeNonPlayer', self._close_for_battle),
             ('onBattleResultsReceived', self._on_results),
         )
@@ -692,6 +950,15 @@ class Runtime(object):
         if not posted_results:
             self._warn_once('results:posted',
                             message('runtime.posted'))
+        summary_source = getattr(self.api, 'battle_summary_source', None)
+        if callable(summary_source):
+            try:
+                event, message_type = summary_source()
+                if message_type is not None and self._subscribe(
+                        event, self._on_battle_summary, 'battle_summary', optional=True):
+                    self._summary_message_type = message_type
+            except (AttributeError, ImportError, RuntimeError, TypeError):
+                self._warn_once('results:summary', 'Optional battle summary event unavailable.', visible=False)
         if service is None:
             self._warn_once('results:bonus',
                             message('runtime.bonus'))
@@ -725,6 +992,21 @@ class Runtime(object):
                     LOG.warning('Footer button unavailable; configured keyboard shortcut remains active.')
             except Exception:
                 LOG.exception('Footer button unavailable; configured keyboard shortcut remains active.')
+        if self._retire_postbattle():
+            try:
+                if self.postbattle_installer is None:
+                    from .postbattle import install
+                    self.postbattle_installer = install
+                lifecycle = self._lifecycle
+
+                def result_provider(arena_id, account_key=None):
+                    if not self.running or self._lifecycle is not lifecycle or self.api.in_battle():
+                        return {'account_key': account_key, 'state': 'unavailable', 'value': None}
+                    return self.result_rating(arena_id, account_key)
+
+                self.postbattle_handle = self.postbattle_installer(result_provider)
+            except Exception:
+                self._warn_once('postbattle:install', 'Optional battle-result WN8 display is unavailable.', visible=False)
         self._on_account()
         self._guard(self._on_avatar, 'initial_arena')()
         self._publish_activity()
@@ -754,13 +1036,28 @@ class Runtime(object):
     def stop(self):
         self.running = False
         self._lifecycle = None
+        self._flush_recovery_responses()
+        self._flush_battle_summaries()
+        if self._combat_intake is not None:
+            # Shutdown is the last opportunity to publish queued captures,
+            # including when the launcher is exiting directly from a battle.
+            self._bind_combat_installation()
+            self._combat_intake.close(wait=True)
+            if self._combat_intake.failed:
+                self._warn_once('combat_capture', message('storage.failed'))
+            self._combat_intake = None
         self._close_cache_observer()
         self._hotkey_held = False
         self._processing.clear()
         self._bonus_account_key = None
+        self._refresh_after_reload = None
+        self._pending_installation_backfill.clear()
         self._publish_activity()
         for service in list(self.services.values()) + ([self._instance_session.service] if self._instance_session else []):
-            if getattr(service, "loading", False):
+            cancel_timeline = getattr(service, 'cancel_timeline', None)
+            if callable(cancel_timeline):
+                cancel_timeline()
+            if getattr(service, 'loading', False) or getattr(service, 'history_reloading', False):
                 service.cancel_loading()
         for callback_id in (self._tick_id, self._bonus_callback_id, self._load_id):
             if callback_id is not None:
@@ -784,6 +1081,8 @@ class Runtime(object):
                 LOG.warning('Could not remove XP event subscription.')
         self._window_call('close')
         self._retire_footer()
+        self._retire_postbattle()
+        self._postbattle_queries.clear()
         self.inflight.clear()
         if self._log_handle is not None:
             handle = self._log_handle
@@ -795,7 +1094,7 @@ class Runtime(object):
                 LOG.warning('Could not close the dedicated mod log.')
 
     def cleanup_complete(self):
-        if self.footer_handle is not None:
+        if self.footer_handle is not None or self.postbattle_handle is not None:
             return False
         try:
             return self.window is None or not self.window.is_open()
@@ -815,11 +1114,17 @@ class Runtime(object):
             if key not in self.services:
                 self.services[key] = self.service_factory(self.data_dir, key, LAUNCH_ID,
                                                          self.expected_table, now=self.now)
+                if self._combat_intake is not None:
+                    self.services[key].capture_clock_domain = self._combat_intake.clock_domain
                 restored = len(self.services[key].pending_arena_ids())
                 if restored:
                     LOG.info('Restored incomplete results: count=%s; background recovery remains active.', restored)
             self.active_key = key
             self.active_service = self.services[key]
+            self._retry_target = self._retry_selection = None
+            self._recovery_live_streak = 0
+            self._posted_recovery_cursor = None
+            self._ensure_recovery(key)
             self._publish_activity()
         self._ensure_cache_observer()
         self._ensure_installation_session()
@@ -830,32 +1135,50 @@ class Runtime(object):
         services = list(self.services.values())
         if self._instance_session is not None:
             services.append(self._instance_session.service)
-        return [service for service in services if getattr(service, 'loading', False)]
+        return [service for service in services if getattr(service, 'loading', False) or
+                getattr(service, 'history_reloading', False) or getattr(service, 'timeline_loading', False)]
+
+    def _ensure_current_history(self, service):
+        if service.refresh_capture_history(deferred=True):
+            return True
+        if service.history_reloading:
+            self._schedule_loading()
+        return False
 
     def _schedule_loading(self):
-        if not self.running or self._load_id is not None or not self._loading_services():
+        if (not self.running or self._load_id is not None or self.api.in_battle() or
+                not self._loading_services()):
             return
         callback = self._guard(self._advance_loading, 'history_loading')
         try:
-            delay = 1.0 if self.api.in_battle() else 0.01
-            self._load_id = self.api.schedule(delay, callback)
+            self._load_id = self.api.schedule(0.01, callback)
+            self._load_callback = callback
             self.compatibility_warnings.pop('timer:loading', None)
         except Exception:
             callback._grz_enabled = False
             self._warn_once('timer:loading', message('core.loading_timer'))
 
     def _advance_loading(self):
-        self._load_id = None
-        if not self.running:
+        self._load_id = self._load_callback = None
+        if not self.running or self.api.in_battle():
             return
         try:
             services = self._loading_services()
-            if services and not self.api.in_battle():
+            if services:
                 service = services[self._load_cursor % len(services)]
                 self._load_cursor += 1
-                service.advance_loading()
-                if not service.loading:
-                    if service.ready and self._instance_session is not None:
+                history = service.loading
+                reload = getattr(service, 'history_reloading', False)
+                if history:
+                    service.advance_loading()
+                elif reload:
+                    if not service.advance_history_reload():
+                        self._finish_history_reload(service)
+                else:
+                    service.advance_timeline()
+                if (not service.loading and not getattr(service, 'history_reloading', False) and
+                        not getattr(service, 'timeline_loading', False)):
+                    if history and service.ready and self._instance_session is not None:
                         for account_key, account_service in self.services.items():
                             if account_service is service:
                                 self._backfill_installation(account_key, service)
@@ -865,6 +1188,17 @@ class Runtime(object):
                     self._service_diagnostics()
         finally:
             self._schedule_loading()
+
+    def _finish_history_reload(self, service):
+        if not service.last_error:
+            if self._instance_session is not None and service is self._instance_session.service:
+                for account_key in list(self._pending_installation_backfill):
+                    self._backfill_installation(account_key, self.services[account_key])
+            self._drain_combat_intake()
+        if self._refresh_after_reload is service and not service.history_reloading:
+            self._refresh_after_reload = None
+            if service is self.active_service and not service.last_error:
+                self._refresh_pending_results(service)
 
     def _ensure_installation_session(self):
         if self._instance_session is not None:
@@ -880,6 +1214,14 @@ class Runtime(object):
             self._instance_session = InstallationSession(self.data_dir, root, LAUNCH_ID,
                                                         self.expected_table, self.now, self._started_at,
                                                         deferred=self._deferred_loading)
+            if self._combat_intake is not None:
+                self._instance_session.service.capture_clock_domain = self._combat_intake.clock_domain
+            self._installation_dir = root
+            if self._combat_installation is None and self._combat_intake is not None:
+                self._combat_installation = self._instance_session.service.account_key
+                self._combat_binding_pending = True
+                if not self.api.in_battle():
+                    self._bind_combat_installation()
             # Only this process's records have known installation provenance.
             # Account archives from previous processes must not be guessed in.
             for account_key, service in self.services.items():
@@ -894,19 +1236,30 @@ class Runtime(object):
     def _backfill_installation(self, account_key, service):
         # Loading services expose durable live beginnings immediately. Retry
         # once they become ready to include results received before discovery.
+        self._pending_installation_backfill.discard(account_key)
+        target = self._instance_session.service
         for record in service.launch_records():
             self._record_installation(account_key, record)
-            if record.get('_result_seen'):
+            if record.get('_result_seen') and not target.history_reloading:
                 self._record_installation(account_key, record, is_result=True)
+            if target.history_reloading:
+                self._pending_installation_backfill.add(account_key)
+                break
 
-    def _record_installation(self, account_key, record, is_result=False):
+    def _record_installation(self, account_key, record, is_result=False, before_commit=None):
+        """Return None for a failed attempt, including a lost write race."""
         session = self._ensure_installation_session()
         if session is None:
-            return False
+            return None if self._combat_installation is not None else False
         try:
+            if not self._ensure_current_history(session.service):
+                if session.service.history_reloading:
+                    return None
+                raise StorageError(message('installation.save'))
+            session.service.last_error = None
             if is_result:
                 observed = (account_key, str(record['arena_id'])) in self._observed_arenas
-                changed = session.result(account_key, record, allow_new=observed)
+                changed = session.result(account_key, record, allow_new=observed, before_commit=before_commit)
             else:
                 changed = session.begin(account_key, record)
             if session.service.last_error:
@@ -916,7 +1269,7 @@ class Runtime(object):
         except Exception:
             self._warn_once('installation:storage',
                             message('installation.save'))
-            return False
+            return None
 
     def _close_cache_observer(self):
         observer = self._cache_observer
@@ -967,8 +1320,14 @@ class Runtime(object):
             self._process(raw, account_key, service, source='native_cache')
 
     def _on_account(self, *args, **kwargs):
+        if self.api.in_battle():
+            self._close_for_battle()
+            return
+        self._queued_crucible = None
         try:
-            self._ensure_service()
+            if self._ensure_service() is not None:
+                self._drain_combat_intake()
+                self._resume_bonus_refresh()
         except Exception:
             self.last_error = message('runtime.saved')
             self._warn_once('account', 'Could not initialize account statistics.', exception=True, visible=False)
@@ -977,7 +1336,198 @@ class Runtime(object):
         self._service_diagnostics()
 
     def _close_for_battle(self, *args, **kwargs):
-        self._window_call('close')
+        if self._tick_delay != COMBAT_TICK_SECONDS or self._window_call('is_open'):
+            self._window_call('close')
+        self._cancel_timer(self._load_id, self._load_callback)
+        self._load_id = self._load_callback = None
+        self._schedule_tick(combat=True)
+
+    def _read_active_crucible(self):
+        getter = getattr(self.api, 'active_crucible', None)
+        try:
+            return getter() if callable(getter) else {}
+        except Exception:
+            self._warn_once('crucible', 'Active Crucible details are unavailable.', visible=False)
+            return {}
+
+    def _on_arena_created(self, *args, **kwargs):
+        self._queued_crucible = None
+        if self.running and not self.api.is_replay():
+            account_key = self._native_account()
+            if account_key:
+                self._queued_crucible = (account_key, self._read_active_crucible())
+
+    def _on_avatar_become_player(self, *args, **kwargs):
+        self._close_for_battle()
+        self._on_avatar()
+
+    def _native_account(self):
+        dbid = self.api.account_dbid()
+        return '{0}:{1}'.format(self.api.region, int(dbid)) if dbid else None
+
+    def _result_account(self):
+        if self.api.in_battle():
+            return self._native_account()
+        return self.active_key if self._ensure_service() is not None else None
+
+    def _capture_payload(self, account_key, record, observed):
+        return {'at': self.now(), 'launch_id': LAUNCH_ID, 'record': record,
+                'observed': observed, 'installation': self._combat_installation,
+                'installation_battle': installation_battle_id(account_key, record['arena_id'])}
+
+    def _stage_combat_capture(self, kind, account_key, record, observed=False):
+        payload = self._capture_payload(account_key, record, observed)
+        if self._combat_intake is not None and self._combat_intake.submit(account_key, kind, payload):
+            return True
+        self._warn_once('combat_capture', message('storage.failed'))
+        return False
+
+    def _bind_combat_installation(self):
+        if self._combat_binding_pending:
+            if self._combat_intake.bind_installation(LAUNCH_ID, self._combat_installation):
+                self._combat_binding_pending = False
+            else:
+                self._warn_once('combat_capture', message('storage.failed'))
+
+    def _drain_combat_intake(self):
+        intake = self._combat_intake
+        if intake is None or self.api.is_replay() or self.api.in_battle():
+            return
+        self._bind_combat_installation()
+        if intake.failed:
+            self._warn_once('combat_capture', message('storage.failed'))
+        diagnostics, self._combat_diagnostics = self._combat_diagnostics, []
+        for issues, source in diagnostics:
+            self.monitor.report(issues, source)
+        loaded = set()
+        for account_key, service in self.services.items():
+            if not service.ready:
+                continue
+            with intake.account_transaction(account_key) as locked:
+                if not locked or not intake.has_published(account_key):
+                    continue
+                current = self._ensure_current_history(service)
+                if current or service.history_reloading:
+                    loaded.add(intake.account_folder(account_key))
+                if not current:
+                    continue
+                self._drain_account_captures(intake, account_key, service)
+                self._drain_installation_captures(intake, account_key, service)
+        if self._instance_session is not None and self._instance_session.service.ready:
+            for folder in intake.published_folders():
+                if folder not in loaded:
+                    with intake.folder_transaction(folder) as locked:
+                        if locked:
+                            self._drain_installation_captures(intake, None, folder=folder)
+        self._schedule_loading()
+
+    def _drain_account_captures(self, intake, account_key, service):
+        # Each ledger persists its own watermark with its data. A missing or
+        # unwritable optional installation must not block the account ledger.
+        def already_saved(receipt):
+            return service.has_combat_receipt(intake.identity(receipt))
+
+        for receipt, kind, capture in intake.pending(account_key, limit=2, skip=already_saved):
+            record = capture['record']
+            is_result = kind == 'result'
+            arena_id = record['arena_id']
+            previous = getattr(service, '_state', {}).get('battles', {}).get(arena_id)
+            changed = service.replay_combat_capture(
+                record, capture['at'], capture['launch_id'], is_result=is_result,
+                receipt=intake.identity(receipt))
+            if service.last_error:
+                break
+            if is_result:
+                self._remember_result(account_key, record)
+                self._record_recovery_result(service, (account_key, arena_id), previous, source='event')
+            if changed and service is self.active_service:
+                self._window_call('refresh')
+
+    def _capture_installation(self, intake, capture):
+        return capture['installation'] or intake.bound_installation(capture['launch_id'])
+
+    def _owns_capture_installation(self, origin):
+        accepts = getattr(self._instance_session, 'accepts_installation', None)
+        return origin == self._combat_installation or (callable(accepts) and accepts(origin))
+
+    def _legacy_capture_account(self, intake, folder):
+        try:
+            saved = GenerationStore(os.path.join(self.data_dir, folder)).load()
+            account = saved.get('account_key') if isinstance(saved, dict) else None
+            if isinstance(account, text_type) and intake.account_folder(account) == folder:
+                return account
+        except (StorageError, IOError, OSError):
+            pass
+        return None
+
+    def _drain_installation_captures(self, intake, account_key, service=None, folder=None):
+        folder = intake.account_folder(account_key) if folder is None else folder
+        installation = self._instance_session
+        target = installation.service if installation is not None and installation.service.ready else None
+        if target is not None and not self._ensure_current_history(target):
+            return
+        eligible, blocked, pending_beginnings = {}, set(), set()
+        legacy_account = [account_key] if account_key is not None else []
+
+        def already_installed(receipt):
+            return service is None and target.has_combat_receipt(intake.identity(receipt))
+
+        def can_finish(receipt, kind, capture):
+            identity = intake.identity(receipt)
+            producer = identity[0]
+            if producer in blocked:
+                return False
+            try:
+                origin = self._capture_installation(intake, capture)
+                if origin is None:
+                    # Another live launch may publish its marker after we have
+                    # committed the account result. Hold back its producer only.
+                    launch = capture['launch_id']
+                    if launch == LAUNCH_ID or intake.launch_is_alive(launch):
+                        blocked.add(producer)
+                        return False
+                    origin = self._capture_installation(intake, capture)
+            except (IOError, OSError):
+                blocked.add(producer)
+                return False
+            if origin is not None and (target is None or not self._owns_capture_installation(origin)):
+                return False
+            if service is not None and not service.has_combat_receipt(identity):
+                blocked.add(producer)
+                return False
+            identifier = None
+            if origin is not None:
+                identifier = captured_installation_battle(capture.get('installation_battle')) if service is None else None
+                if identifier is None:
+                    if not legacy_account:
+                        legacy_account.append(self._legacy_capture_account(intake, folder))
+                    if legacy_account[0] is None:
+                        blocked.add(producer)
+                        return False
+                    identifier = installation_battle_id(legacy_account[0], capture['record']['arena_id'])
+                if service is None and kind == 'result' and not capture['observed']:
+                    if identifier not in pending_beginnings and not installation.knows_battle(identifier):
+                        return False
+                if kind == 'begin':
+                    pending_beginnings.add(identifier)
+            elif service is None:
+                return False
+            eligible[receipt] = (identity, identifier)
+            return True
+
+        for receipt, kind, capture in intake.pending_in_folder(folder, limit=2, skip=already_installed, accept=can_finish):
+            identity, identifier = eligible[receipt]
+            if identifier is not None:
+                if not self._ensure_current_history(target):
+                    break
+                target.last_error = None
+                changed = installation.replay_capture(identifier, kind, capture, identity)
+                if target.last_error:
+                    break
+                if changed and self._instance_tab_enabled:
+                    self._window_call('refresh')
+            if service is not None and not intake.ack(receipt):
+                break
 
     def _on_avatar(self, *args, **kwargs):
         if not self.running:
@@ -985,22 +1535,40 @@ class Runtime(object):
         try:
             if self.api.is_replay() or not self.api.in_battle():
                 return
-            service = self._ensure_service()
+            account_key = self._result_account()
             context = self.api.battle_context()
-            if service is None or context is None:
+            if account_key is None or context is None:
                 return
+            self._close_for_battle()
             arena_id = str(context['arena_id'])
-            context = dict(context)
-            context['account_key'] = self.active_key
-            self.contexts[(self.active_key, arena_id)] = context
-            service.begin_battle(arena_id, started_at=context.get('started_at'),
-                                 vehicle_id=context.get('vehicle_id'), map_id=context.get('map_id'), mode='random',
-                                 vehicle_name=context.get('vehicle_name'), vehicle_tier=context.get('vehicle_tier'),
-                                 vehicle_type=context.get('vehicle_type'), map_name=context.get('map_name'))
-            self._observed_arenas.add((self.active_key, arena_id))
-            self._record_installation(self.active_key, context)
-            self._window_call('close')
-            self._publish_activity()
+            fields = ('started_at', 'vehicle_id', 'map_id', 'vehicle_name',
+                      'vehicle_tier', 'vehicle_type', 'map_name')
+            record = dict((field, context[field]) for field in fields if context.get(field) is not None)
+            key = (account_key, arena_id)
+            previous = self.contexts.get(key, {})
+            if 'started_at' not in record:
+                record['started_at'] = previous.get('started_at') or self.now()
+            details = previous.get('details')
+            first_observation = details is None
+            if first_observation:
+                queued = self._queued_crucible
+                details = (queued[1] if queued and queued[0] == account_key else self._read_active_crucible()) or {}
+            from .core import _clean_record
+            context = dict(previous)
+            context.update(record)
+            record = _clean_record(dict(context, arena_id=arena_id, mode='random', complete=False, details=details))
+            context = dict(record, details=details)
+            if details.get('active_crucible'):
+                context['active_crucible'] = details['active_crucible']
+            self.contexts[key] = context
+            # Avatar notifications can arrive before the first readable arena.
+            # Keep the lobby's stage until it has been attached to a battle.
+            if first_observation:
+                self._queued_crucible = None
+            self._observed_arenas.add(key)
+            if self._combat_beginnings.get(key) != record:
+                if self._stage_combat_capture('begin', account_key, record):
+                    self._combat_beginnings[key] = record
         except Exception:
             self._warn_once('arena', message('runtime.begin'), exception=True)
 
@@ -1008,32 +1576,74 @@ class Runtime(object):
         if not self.running or not is_player_vehicle or self.api.is_replay():
             return
         try:
-            service = self._ensure_service()
-            if service is not None:
-                self._process(results, self.active_key, service)
+            order = self._capture_result_order()
+            account_key = self._result_account()
+            if account_key is not None:
+                self._process(results, account_key, self.services.get(account_key), order=order)
         except Exception:
             self._warn_once('results:received', message('runtime.results'), exception=True)
             self.monitor.fault('result_reader', 'onBattleResultsReceived', 'readable result', 'exception')
             self._service_diagnostics()
 
-    def _process(self, results, account_key, service, reusable=None, source='event'):
+    def _capture_result_order(self):
+        intake = self._combat_intake
+        return intake.capture_order() if intake is not None else None
+
+    def _process(self, results, account_key, service, reusable=None, source='event', order=None):
         if not self.running:
             return False
+        arena_id = str(results.get('arenaUniqueID', '')) if isinstance(results, dict) else ''
+        intake = self._combat_intake
+        if order is None:
+            order = self._capture_result_order()
+        if self.api.in_battle() or service is None:
+            return self._process_result(results, account_key, service, reusable, source, arena_id, order, stage=True)
+        if intake is None:
+            return self._process_garage_result(results, account_key, service, reusable, source, arena_id, order)
+        with intake.account_transaction(account_key, create=True) as locked:
+            if (not locked or not self._ensure_current_history(service) or
+                    self._combat_backlog(account_key, service, arena_id)):
+                return self._process_result(results, account_key, service, reusable, source, arena_id, order, stage=True)
+            return self._process_garage_result(results, account_key, service, reusable, source, arena_id, order)
+
+    def _process_garage_result(self, results, account_key, service, reusable, source, arena_id, order):
         self._processing[account_key] = self._processing.get(account_key, 0) + 1
         self._publish_activity()
         try:
-            return self._process_result(results, account_key, service, reusable, source)
+            return self._process_result(results, account_key, service, reusable, source, arena_id, order)
         finally:
             remaining = max(0, self._processing.get(account_key, 1) - 1)
             if remaining:
                 self._processing[account_key] = remaining
             else:
                 self._processing.pop(account_key, None)
+            self._schedule_loading()
             self._publish_activity()
             self._service_diagnostics()
 
-    def _process_result(self, results, account_key, service, reusable, source):
-        arena_id = str(results.get('arenaUniqueID', '')) if isinstance(results, dict) else ''
+    def _combat_backlog(self, account_key, service, arena_id):
+        intake = self._combat_intake
+        if intake is None:
+            return False
+
+        def blocks_new_result(receipt, kind, capture):
+            if not service.has_combat_receipt(intake.identity(receipt)):
+                return True
+            if self._combat_installation is None:
+                # Installation discovery can bind a pending result after the
+                # account ledger has saved it. Keep later revisions of that
+                # battle in replay order for the installation ledger too.
+                return kind == 'result' and capture['record']['arena_id'] == arena_id
+            origin = self._capture_installation(intake, capture)
+            if origin is None:
+                launch = capture['launch_id']
+                return (launch == LAUNCH_ID or
+                        (capture['record']['arena_id'] == arena_id and intake.launch_is_alive(launch)))
+            return self._owns_capture_installation(origin)
+
+        return intake.has_backlog(account_key, accept=blocks_new_result)
+
+    def _process_result(self, results, account_key, service, reusable, source, arena_id, order, stage=False):
         context = {}
         context_getter = getattr(service, 'result_context', None)
         if callable(context_getter):
@@ -1044,14 +1654,54 @@ class Runtime(object):
             if value is not None:
                 context[field] = value
         context['account_dbid'] = int(account_key.rsplit(':', 1)[1])
-        context['_loading'] = (getattr(service, 'loading', False) or
+        context['_loading'] = (stage or getattr(service, 'loading', False) or
                                (self._instance_session is not None and self._instance_session.service.loading))
-        self.monitor.check(results, context, self.api.random_bonus_type, source)
-        record = normalize_result(results, context=context,
+        if stage:
+            from .health import inspect_result
+            try:
+                issues = inspect_result(results, context, self.api.random_bonus_type)
+            except Exception:
+                issues = [{'code': 'validator_unavailable', 'path': 'healthcheck',
+                           'expected': 'working result validator', 'actual': 'exception'}]
+            if issues and len(self._combat_diagnostics) < 32:
+                self._combat_diagnostics.append((issues, source))
+        else:
+            self.monitor.check(results, context, self.api.random_bonus_type, source)
+        native_account = account_key == (self._native_account() if self.api.in_battle() else self.active_key)
+        resolver = getattr(self.api, 'mission_metadata', None) if native_account else None
+
+        def resolve_missions(missions):
+            try:
+                resolver(missions)
+            except Exception:
+                self._warn_once('missions', 'Mission names are unavailable.', visible=False)
+
+        diagnostics = None if stage else {}
+        record = normalize_result(results, context=context, diagnostics=diagnostics,
                                   random_bonus_type=self.api.random_bonus_type,
-                                  vehicle_resolver=self.api.vehicle_info, map_resolver=self.api.map_info)
+                                  vehicle_resolver=self.api.vehicle_info, map_resolver=self.api.map_info,
+                                  mission_resolver=resolve_missions if callable(resolver) else None)
         if record is None:
+            if diagnostics is not None:
+                key = (account_key, arena_id)
+                discovered = self._recovery_details.get(key, {}).get('summary_seen_at')
+                reason = diagnostics.get('reason')
+                if discovered and source == 'cache' and reason == 'unsupported_mode' and diagnostics.get('ignored'):
+                    personal = results.get('personal')
+                    avatar = personal.get('avatar') if isinstance(personal, dict) else None
+                    if isinstance(avatar, dict) and _integer(avatar.get('accountDBID')) == context['account_dbid']:
+                        self.retries.pop(key, None)
+                        self._update_recovery(key, status='rejected', code=None, source=source,
+                                              reason=reason, summary_seen_at=None)
+                elif (not diagnostics.get('ignored') and (discovered or arena_id in service.pending_arena_ids()) and
+                      (source != 'late_cache' or key not in self.inflight)):
+                    self._update_recovery(key, status='rejected', code=None, source=source, reason=reason)
             return False
+        if order is not None:
+            record['_capture_order'] = order
+        if source in ('refresh', 'postbattle', 'cache', 'native_cache'):
+            # Reading an existing native bundle is not a new delivery.
+            record['_passive_capture'] = True
         if source == 'late_cache':
             # An expired request can still carry the only available result.
             # Fill unknowns, but never revise facts from a newer delivery.
@@ -1064,7 +1714,8 @@ class Runtime(object):
             # A current result can arrive even when the avatar-ready event was
             # missed. Replayed historical events must not revive waiting.
             self._observed_arenas.add((account_key, record['arena_id']))
-        if reusable is None and source != 'late_cache' and account_key == self.active_key:
+        borrowed_bonus = False
+        if reusable is None and source != 'late_cache' and native_account:
             try:
                 # A cache callback can be older than the displayed result.
                 # Consult the native controller so it cannot undo an applied
@@ -1080,6 +1731,7 @@ class Runtime(object):
                         str(posted_raw.get('arenaUniqueID')) == record['arena_id'] and
                         _integer(avatar.get('accountDBID')) == context['account_dbid']):
                     reusable = getattr(posted, 'reusable', None)
+                    borrowed_bonus = reusable is not None
             except Exception:
                 self.monitor.fault('bonus_reader', 'postedResults.reusable', 'readable bonus data', 'exception', source)
                 self._warn_once('results:bonus',
@@ -1096,34 +1748,113 @@ class Runtime(object):
                     if value is not None and (applied or target['xp_received'] is None):
                         target['xp_received'] = value
                         target['xp_bonus_applied'] = applied
+                        if borrowed_bonus:
+                            target['_passive_bonus'] = True
                 except Exception:
                     self.monitor.fault('bonus_fields', 'reusable.personal.xpProgress', 'supported bonus fields', 'exception', source)
                     self._warn_once('results:bonus',
                                     message('runtime.bonus'),
                                     exception=True)
-        changed = service.record_result(record)
-        installation_changed = self._record_installation(account_key, record, is_result=True)
-        LOG.info('Result normalized: source=%s complete=%s changed=%s', source, record.get('complete'), changed)
+        observed = (account_key, record['arena_id']) in self._observed_arenas
+        if stage:
+            return self._stage_combat_capture(
+                'result', account_key, record, observed=observed)
+        return self._save_garage_result(account_key, service, record, observed, source, diagnostics.get('reason'))
+
+    def _save_garage_result(self, account_key, service, record, observed, source, reason=None):
+        intake = self._combat_intake
+        self._ensure_installation_session()
+        receipt = [None]
+
+        def persist():
+            if receipt[0] is None:
+                receipt[0] = intake.persist_locked_result(account_key, self._capture_payload(account_key, record, observed))
+                if receipt[0] is None:
+                    raise StorageError(message('storage.failed'))
+
+        # No durable receipt is needed for an unchanged read. The first
+        # ledger about to change publishes one for any known installation.
+        before_commit = persist if intake is not None and self._combat_installation is not None else None
+        arena_id = record['arena_id']
+        previous = getattr(service, '_state', {}).get('battles', {}).get(arena_id)
+        service.last_error = None
+        try:
+            changed = service.record_result(record, before_commit=before_commit)
+        except (StorageError, IOError, OSError):
+            changed = False
+            service.last_error = message('storage.failed')
         if service.last_error:
             LOG.error('Statistics storage reported an error; previous data preserved.')
-        self.recent[(account_key, record['arena_id'])] = self.now()
-        if len(self.recent) > 128:
-            oldest = sorted(self.recent, key=self.recent.get)[0]
-            self.recent.pop(oldest, None)
+            return receipt[0] is not None or self._stage_combat_capture('result', account_key, record, observed=observed)
+        self._record_recovery_result(service, (account_key, arena_id), previous, source, reason)
+        installation_changed = self._record_installation(account_key, record, is_result=True, before_commit=before_commit)
+        if receipt[0] is not None:
+            if installation_changed is not None:
+                intake.ack(receipt[0])
+        elif installation_changed is None:
+            self._stage_combat_capture('result', account_key, record, observed=observed)
+        if changed or installation_changed:
+            LOG.info('Result normalized: source=%s complete=%s changed=%s', source, record.get('complete'), changed)
+        self._remember_result(account_key, record)
         if ((changed and service is self.active_service) or
                 (installation_changed and self._instance_tab_enabled)):
             self._window_call('refresh')
         return changed
 
+    def _remember_result(self, account_key, record):
+        self.recent[(account_key, record['arena_id'])] = self.now()
+        if len(self.recent) > 128:
+            oldest = sorted(self.recent, key=self.recent.get)[0]
+            self.recent.pop(oldest, None)
+
+    def _on_battle_summary(self, unused_id, summary):
+        if (self.api.is_replay() or self._summary_message_type is None or
+                _optional_attr(summary, 'type') != self._summary_message_type):
+            return
+        data = _optional_attr(summary, 'data')
+        arena_id = data.get('arenaUniqueID') if type(data) is dict else None
+        if isinstance(arena_id, integer_types) and not isinstance(arena_id, bool):
+            arena_id = text_type(arena_id)
+        if not valid_id(arena_id):
+            return
+        if isinstance(arena_id, bytes) and not isinstance(arena_id, text_type):
+            arena_id = arena_id.decode('ascii')
+        account_key = self._native_account()
+        if account_key is None:
+            return
+        key = (account_key, arena_id)
+        if key not in self._received_summaries:
+            self._received_summaries[key] = self.now()
+            if len(self._received_summaries) > SUMMARY_DISCOVERY_LIMIT:
+                self._received_summaries.popitem(last=False)
+
+    def _flush_battle_summaries(self):
+        # Store only candidate IDs. The native report still has to establish
+        # ownership, battle mode and every stat before a history row exists.
+        while self._received_summaries:
+            key, seen_at = self._received_summaries.popitem(last=False)
+            account_key, arena_id = key
+            service = self.services.get(account_key)
+            if arena_id in getattr(service, '_state', {}).get('battles', {}):
+                continue
+            hints = self._ensure_recovery(account_key)
+            if arena_id in hints.discovered:
+                continue
+            if len(hints.discovered) >= SUMMARY_DISCOVERY_LIMIT:
+                oldest = min(hints.discovered, key=lambda identifier: (hints.discovered[identifier], identifier))
+                self._update_recovery((account_key, oldest), summary_seen_at=None)
+            self._update_recovery(key, summary_seen_at=seen_at)
+
     def _on_posted(self, reusable, controller, results_window=None, *args):
         if not self.running or self.api.is_replay():
             return
         try:
-            service = self._ensure_service()
+            order = self._capture_result_order()
+            account_key = self._result_account()
             bundle = controller.getResults()
             raw = getattr(bundle, 'results', None)
-            if service is not None:
-                self._process(raw, self.active_key, service, reusable, source='posted')
+            if account_key is not None:
+                self._process(raw, account_key, self.services.get(account_key), reusable, source='posted', order=order)
         except Exception:
             self._warn_once('results:posted_callback', message('runtime.processed'), exception=True)
             self.monitor.fault('posted_reader', 'onResultPosted', 'readable posted result', 'exception')
@@ -1132,9 +1863,14 @@ class Runtime(object):
     def _on_bonus(self, *args):
         if self.running and self.active_key is not None and self._bonus_callback_id is None:
             account_key = self.active_key
+            if self.api.in_battle():
+                self._bonus_account_key = account_key
+                return
 
             def refresh_account():
                 self._bonus_callback_id = None
+                if self.api.in_battle():
+                    return
                 self._bonus_account_key = None
                 self._publish_activity()
                 if account_key == self.active_key:
@@ -1150,6 +1886,12 @@ class Runtime(object):
                 self._bonus_account_key = None
                 self._warn_once('timer:bonus', message('runtime.bonus_timer'), exception=True)
 
+    def _resume_bonus_refresh(self):
+        if self._bonus_callback_id is None and self._bonus_account_key is not None:
+            account_key, self._bonus_account_key = self._bonus_account_key, None
+            if account_key == self.active_key:
+                self._on_bonus()
+
     def _refresh_posted(self):
         # Manual refresh targets the active account independently of any timer.
         if not self.running or self.api.is_replay() or self.api.in_battle():
@@ -1158,61 +1900,407 @@ class Runtime(object):
             if account_key != self.active_key:
                 continue
             try:
-                bundle = self.api.posted_bundle(arena_id)
-                raw = getattr(bundle, 'results', None)
-                if raw is not None:
-                    self._process(raw, account_key, self.services[account_key], getattr(bundle, 'reusable', None), source='refresh')
+                self._read_posted_result(self.services[account_key], account_key, arena_id)
             except Exception:
                 self._warn_once('results:bonus', message('runtime.bonus'), exception=True)
                 self.monitor.fault('bonus_reader', 'postedResults.reusable', 'readable bonus data', 'exception', 'refresh')
+        if self.active_service is not None:
+            self._repair_saved_metadata(self.active_service, self.active_key, limit=8)
+            self._repair_installation_metadata(limit=8)
         self._service_diagnostics()
 
+    def _read_posted_result(self, service, account_key, arena_id):
+        bundle = self.api.posted_bundle(arena_id)
+        raw = getattr(bundle, 'results', None)
+        if not isinstance(raw, dict) or str(raw.get('arenaUniqueID')) != arena_id:
+            return False
+        self._process(raw, account_key, service, getattr(bundle, 'reusable', None), source='refresh')
+        return True
+
+    def _refresh_pending_results(self, service):
+        if self._native_account() != self.active_key:
+            return
+        self._refresh_posted()
+        now = self.now()
+        for key, (count, due) in list(self.retries.items()):
+            if key[0] == self.active_key:
+                detail = self._recovery_details.get(key, {})
+                earliest = max(now, detail.get('last_attempt', 0) + TICK_SECONDS,
+                               self._recovery_pause.get(self.active_key, 0))
+                if detail.get('status') in ('cooldown', 'rate_limited', 'not_ready', 'disconnected', 'unavailable'):
+                    earliest = max(earliest, due)
+                self.retries[key] = (count, earliest)
+        self._poll_one(service, self.active_key)
+
+    def _repair_saved_metadata(self, service, account_key, limit=2):
+        """Use bounded garage passes so complete historical results can be repaired."""
+        for arena_id in service.metadata_candidates(self._metadata_cursor.get(account_key), limit):
+            self._metadata_cursor[account_key] = arena_id
+            try:
+                bundle = self.api.posted_bundle(arena_id)
+                raw = getattr(bundle, 'results', None)
+                if isinstance(raw, dict) and str(raw.get('arenaUniqueID')) == arena_id:
+                    self._process(raw, account_key, service, getattr(bundle, 'reusable', None), source='refresh')
+                self._repair_account_metadata(service, account_key, arena_id)
+            except (StorageError, IOError, OSError, KeyError, AttributeError, TypeError, ValueError, RuntimeError):
+                self._warn_once('results:metadata', message('runtime.processed'), exception=True, visible=False)
+
+    def _locally_resolved_metadata(self, service, arena_id):
+        vehicle_id, arena_type = service.metadata_request(arena_id)
+        record = {'arena_id': arena_id, '_passive_capture': True}
+        for identifier, resolver, fields in (
+                (vehicle_id, self.api.vehicle_info, (('vehicle_name', 'name'), ('vehicle_tier', 'tier'), ('vehicle_type', 'type'))),
+                (arena_type, self.api.map_info, (('map_id', 'id'), ('map_name', 'name')))):
+            if identifier is None:
+                continue
+            try:
+                resolved = resolver(identifier)
+            except (LookupError, AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+            if isinstance(resolved, dict):
+                for field, native in fields:
+                    if resolved.get(native) is not None:
+                        record[field] = resolved[native]
+        if len(record) == 2:
+            return None
+        if vehicle_id is not None:
+            record['vehicle_id'] = vehicle_id
+        if arena_type is not None:
+            record['_arena_type_id'] = arena_type
+            if 'map_name' in record and 'map_id' not in record:
+                record['map_id'] = service.result_context(arena_id).get('map_id')
+        order = self._capture_result_order()
+        if order is not None:
+            record['_capture_order'] = order
+        return record
+
+    def _repair_account_metadata(self, service, account_key, arena_id):
+        intake = self._combat_intake
+        if intake is None:
+            record = self._locally_resolved_metadata(service, arena_id)
+            if record is not None:
+                self._save_garage_result(account_key, service, record, False, 'metadata')
+            return
+        with intake.account_transaction(account_key, create=True) as locked:
+            if (locked and self._ensure_current_history(service) and
+                    not self._combat_backlog(account_key, service, arena_id)):
+                record = self._locally_resolved_metadata(service, arena_id)
+                if record is not None:
+                    self._save_garage_result(account_key, service, record, False, 'metadata')
+
+    def _repair_installation_metadata(self, limit=2):
+        installation = self._instance_session
+        if installation is None:
+            return
+        service = installation.service
+        if not service.ready or not service.metadata_candidates(None, 1) or not self._ensure_current_history(service):
+            return
+        key = service.account_key
+        changed = False
+        for arena_id in service.metadata_candidates(self._metadata_cursor.get(key), limit):
+            self._metadata_cursor[key] = arena_id
+            record = self._locally_resolved_metadata(service, arena_id)
+            if record is not None:
+                service.last_error = None
+                changed = service.record_result(record) or changed
+                if service.last_error:
+                    break
+        if changed and self._instance_tab_enabled:
+            self._window_call('refresh')
+
     def _tick(self):
-        self._tick_id = None
+        self._tick_id = self._tick_callback = None
         if not self.running:
             return
+        combat = False
         try:
-            service = self._ensure_service()
-            if service is not None and not self.api.is_replay():
-                if self.api.in_battle():
+            if self.api.is_replay():
+                return
+            combat = self.api.in_battle()
+            if combat:
+                if self._load_id is not None or self._window_call('is_open'):
                     self._close_for_battle()
-                    # Same verified arena API as the event handler. This also
-                    # captures membership if the ready event is removed/late.
-                    self._on_avatar()
-                else:
-                    self._poll_one(service, self.active_key)
+                # Capture membership if the avatar-ready event is late or missing.
+                self._on_avatar()
+                return
+            service = self._ensure_service()
+            if service is not None:
+                self._drain_combat_intake()
+                self._resume_bonus_refresh()
+                self._poll_one(service, self.active_key)
+                self._repair_saved_metadata(service, self.active_key)
+                self._repair_installation_metadata()
         except Exception:
             self._warn_once('tick', message('runtime.tick'), exception=True)
         finally:
-            self._publish_activity()
-            self._service_diagnostics()
-            self._schedule_tick()
+            if not combat:
+                self._publish_activity()
+                self._service_diagnostics()
+            self._schedule_tick(combat=combat)
+
+    def _ensure_recovery(self, account_key):
+        if account_key in self._recovery_stores:
+            return self._recovery_stores[account_key]
+        hints = RecoveryStore(self.data_dir, account_key)
+        self._recovery_stores[account_key] = hints
+        now = self.now()
+        self._recovery_pause[account_key] = min(now + MAX_DELAY, hints.pause_until)
+        for arena_id, entry in hints.entries.items():
+            detail = dict(entry)
+            detail['last_attempt'] = min(now, detail['last_attempt'])
+            detail['next_attempt'] = min(now + MAX_DELAY, detail['next_attempt'])
+            if detail['status'] == 'in_flight':
+                detail['status'] = 'queued'
+            key = (account_key, arena_id)
+            self._recovery_details[key] = detail
+            if detail['status'] != 'complete':
+                self.retries[key] = (detail['failures'], detail['next_attempt'])
+                self._recovery_states[key] = (detail['status'], detail['code'])
+        if hints.warning:
+            self._warn_once('recovery:storage', 'Recovery diagnostics could not be restored; battle history is preserved.', visible=False)
+        return hints
+
+    def _update_recovery(self, key, **updates):
+        hints = self._ensure_recovery(key[0])
+        previous = self._recovery_details.get(key, {})
+        detail = dict(previous)
+        detail.update(updates)
+        detail.setdefault('attempts', 0)
+        detail.setdefault('last_attempt', 0)
+        count, due = self.retries.get(key, (0, 0))
+        detail['failures'] = count
+        detail['next_attempt'] = due if detail.get('status') != 'complete' else 0
+        detail = clean_entry(detail)
+        self._recovery_details[key] = detail
+        if detail != previous and key[0] == self.active_key:
+            self._recovery_dirty = True
+        status = detail.get('status', 'queued')
+        if status == 'complete':
+            self._recovery_states.pop(key, None)
+        else:
+            self._recovery_states[key] = (status, detail.get('code'))
+        hints.put(key[1], detail, self._recovery_pause.get(key[0], 0))
+        for arena_id in hints.evicted:
+            evicted_key = (key[0], arena_id)
+            if evicted_key not in self.inflight:
+                self._recovery_details.pop(evicted_key, None)
+                self._recovery_states.pop(evicted_key, None)
+                self.retries.pop(evicted_key, None)
+        if hints.warning:
+            self._warn_once('recovery:storage', 'Recovery diagnostics could not be saved; battle history is preserved.', visible=False)
+        return detail
+
+    def _record_recovery_result(self, service, key, previous, source, reason=None):
+        if source == 'late_cache' and key in self.inflight:
+            return
+        record = getattr(service, '_state', {}).get('battles', {}).get(key[1])
+        if not record or not record.get('_result_seen'):
+            return
+        diagnosis = report_diagnostics(record)
+        status = diagnosis['report_status']
+        detail = self._recovery_details.get(key, {})
+        if status == 'complete':
+            if key not in self.inflight:
+                self.retries.pop(key, None)
+            if key == self._retry_target:
+                self._retry_target = None
+            if not detail:
+                return
+        progress = status == 'complete' or report_gained_data(previous, record)
+        request_finished = detail.get('status') == 'in_flight' and key not in self.inflight
+        if detail and not progress and not request_finished and not detail.get('summary_seen_at'):
+            return
+        if status != 'outcome_missing' or reason not in ('winner_missing', 'team_missing'):
+            reason = diagnosis['reason']
+        unavailable_count = 0 if progress else detail.get('unavailable_count', 0)
+        self._update_recovery(key, status=status, code=None, source=source,
+                              reason=reason, unavailable_count=unavailable_count, summary_seen_at=None)
+
+    def _recovery_view(self, arena_id, record):
+        key = (self.active_key, str(arena_id))
+        detail = self._recovery_details.get(key, {})
+        diagnosis = report_diagnostics(record)
+        state = diagnosis['report_status']
+        status = detail.get('status', 'queued') if state != 'complete' else 'complete'
+        now = self.now()
+        pause = self._recovery_pause.get(self.active_key, 0)
+        if key in self.inflight:
+            status = 'in_flight'
+        elif state != 'complete' and pause > now and status not in ('cooldown', 'rate_limited', 'not_ready', 'disconnected'):
+            status = 'cooldown'
+        reason = detail.get('reason') if state == 'outcome_missing' or detail.get('status') in ('rejected', 'not_returned', 'not_ready') else None
+        return {'report_state': state, 'status': status,
+                'attempts': detail.get('attempts', 0),
+                'last_attempt': detail.get('last_attempt') or None,
+                'next_attempt': (max(pause, self.retries.get(key, (0, 0))[1]) or None) if state != 'complete' else None,
+                'code': detail.get('code'), 'source': detail.get('source'),
+                'reason': reason or diagnosis['reason'],
+                'retry_allowed': (self.running and self.api is not None and
+                                  state != 'complete' and key not in self.inflight and
+                                  not self.api.in_battle() and not self.api.is_replay() and pause <= now)}
+
+    def _retry_result(self, arena_id):
+        if isinstance(arena_id, bytes) and not isinstance(arena_id, text_type):
+            try:
+                arena_id = arena_id.decode('ascii')
+            except UnicodeError:
+                return False
+        if (not self.running or not valid_id(arena_id) or self.active_service is None or
+                self.api.in_battle() or self.api.is_replay() or
+                self._native_account() != self.active_key or
+                getattr(self.active_service, 'loading', False) or
+                getattr(self.active_service, 'history_reloading', False) or
+                not getattr(self.active_service, 'ready', True) or
+                arena_id not in self.active_service.pending_arena_ids()):
+            return False
+        key = (self.active_key, arena_id)
+        self._retry_selection = key
+        if key in self.inflight:
+            return False
+        now = self.now()
+        count, due = self.retries.get(key, (0, 0))
+        detail = self._recovery_details.get(key, {})
+        # Manual work may shorten local unavailable backoff, never a pause
+        # imposed by the native cache or the minimum spacing between reads.
+        earliest = max(now, detail.get('last_attempt', 0) + TICK_SECONDS,
+                       self._recovery_pause.get(self.active_key, 0))
+        if detail.get('status') in ('cooldown', 'rate_limited', 'not_ready', 'disconnected'):
+            earliest = max(earliest, due)
+        self.retries[key] = (count, earliest)
+        self._retry_target = key
+        self._update_recovery(key)
+        self._poll_one(self.active_service, self.active_key)
+        return True
+
+    def _recovery_pending_ids(self, service, account_key):
+        pending = service.pending_arena_ids()
+        discovered = self._recovery_stores[account_key].discovered
+        if discovered:
+            stored = getattr(service, '_state', {}).get('battles', {})
+            return sorted(pending + [arena_id for arena_id in discovered if arena_id not in stored])
+        return pending
+
+    def _try_read_posted_result(self, service, account_key, arena_id):
+        try:
+            return self._read_posted_result(service, account_key, arena_id)
+        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError, IOError, OSError):
+            self._warn_once('recovery:posted', message('runtime.processed'), visible=False)
+            return False
+
+    def _poll_posted_results(self, service, account_key, pending):
+        if not pending:
+            return set(), False
+        cursor = self._posted_recovery_cursor
+        start = bisect_right(pending, cursor) if cursor is not None else 0
+        batch = pending[start:start + POSTED_RESULTS_PER_POLL]
+        batch.extend(pending[:min(start, POSTED_RESULTS_PER_POLL - len(batch))])
+        self._posted_recovery_cursor = batch[-1]
+        target = self._retry_target
+        if target and target[0] == account_key and target[1] in pending and target[1] not in batch:
+            batch.insert(0, target[1])
+        checked = set()
+        read_report = False
+        for arena_id in batch:
+            if valid_id(arena_id):
+                checked.add(arena_id)
+                if self._try_read_posted_result(service, account_key, arena_id):
+                    read_report = True
+        return checked, read_report
+
+    def _finish_recovery_request(self, key, defer=False, **updates):
+        if defer:
+            self._recovery_responses[key] = updates
+            return
+        if self._recovery_details.get(key, {}).get('status') == 'complete':
+            # The already-posted path may have completed this battle in the
+            # meantime. Persist any shared pause without downgrading its row.
+            self.retries.pop(key, None)
+            updates = {}
+        self._update_recovery(key, **updates)
+
+    def _flush_recovery_responses(self):
+        for key, updates in list(self._recovery_responses.items()):
+            self._finish_recovery_request(key, **updates)
+            self._recovery_responses.pop(key, None)
+
+    def _record_native_recovery_failure(self, service, key, count, code, defer):
+        status_getter = getattr(self.api, 'result_status', None)
+        status = status_getter(code) if callable(status_getter) else 'not_returned'
+        pauses = ('cooldown', 'rate_limited', 'not_ready', 'disconnected')
+        if status not in pauses + ('unavailable', 'rejected'):
+            status = 'not_returned'
+        now = self.now()
+        if status in pauses:
+            resume = now + (30 if status == 'rate_limited' else TICK_SECONDS)
+            self.retries[key] = (count, resume)
+            self._recovery_pause[key[0]] = max(self._recovery_pause.get(key[0], 0), resume)
+        detail = self._recovery_details.get(key, {})
+        unavailable_count = detail.get('unavailable_count', 0)
+        if status == 'unavailable':
+            unavailable_count = min(MAX_ATTEMPTS, unavailable_count + 1)
+            if unavailable_count >= 3:
+                delay = min(MAX_DELAY, 1800 * (2 ** min(unavailable_count - 3, 6)))
+                self.retries[key] = (min(MAX_ATTEMPTS, count + 1), now + delay)
+        safe_code = code if code in CODES else None
+        if not defer and self._recovery_states.get(key) != (status, safe_code):
+            LOG.info('Result recovery: status=%s code=%s attempt=%s pending=%s',
+                     status, safe_code if safe_code is not None else 'unknown', count + 1, len(service.pending_arena_ids()))
+        updates = {'status': status, 'code': safe_code, 'reason': None, 'unavailable_count': unavailable_count}
+        if status == 'rejected' and detail.get('summary_seen_at'):
+            self.retries.pop(key, None)
+            updates['summary_seen_at'] = None
+        self._finish_recovery_request(key, defer=defer, **updates)
 
     def _poll_one(self, service, account_key):
-        if getattr(service, 'loading', False) or not getattr(service, 'ready', True):
+        if (not self.running or self.api.in_battle() or self.api.is_replay() or
+                account_key != self.active_key or self._native_account() != account_key or
+                getattr(service, 'loading', False) or getattr(service, 'history_reloading', False) or
+                not getattr(service, 'ready', True)):
             return
+        self._ensure_recovery(account_key)
+        self._flush_recovery_responses()
+        self._flush_battle_summaries()
         now = self.now()
         for key, request in list(self.inflight.items()):
             if request['expires'] <= now:
                 self.inflight.pop(key, None)
-        if self.inflight:
+                self._finish_recovery_request(key, status='not_returned', reason='timeout')
+        pending = self._recovery_pending_ids(service, account_key)
+        checked, read_report = self._poll_posted_results(service, account_key, pending)
+        if self.inflight or self._recovery_pause.get(account_key, 0) > now:
             return
-        pending = service.pending_arena_ids()
-        # Native requests are serialized with the stock UI and other mods.
-        # Prefer live battles, then the earliest due result, so the first old
-        # failure cannot repeatedly jump ahead of untried results.
-        pending.sort(key=lambda arena_id: ((account_key, str(arena_id)) not in self._observed_arenas,
-                     self.retries.get((account_key, str(arena_id)), (0, 0))[1],
-                     -(arena_start(arena_id) or 0), str(arena_id)))
+        if read_report:
+            pending = self._recovery_pending_ids(service, account_key)
+        prefer_live = self._recovery_live_streak < 3
+
+        def priority(arena):
+            key = (account_key, str(arena))
+            return (key != self._retry_target, (key in self._observed_arenas) != prefer_live,
+                    self.retries.get(key, (0, 0))[1], -(arena_start(arena) or 0), str(arena))
+
+        pending.sort(key=priority)
         for arena_id in pending:
             arena_id = str(arena_id)
+            if not valid_id(arena_id):
+                continue
             key = (account_key, arena_id)
             count, due = self.retries.get(key, (0, 0))
             if due > now:
                 continue
+            if key == self._retry_target:
+                self._retry_target = None
+            self._recovery_live_streak = min(3, self._recovery_live_streak + 1) if key in self._observed_arenas else 0
+            if (arena_id not in checked and self._try_read_posted_result(service, account_key, arena_id) and
+                    arena_id not in self._recovery_pending_ids(service, account_key)):
+                return
+            if self._native_account() != account_key or self.api.in_battle() or not self.running:
+                return
             request = {'expires': now + 30}
             self.inflight[key] = request
-            self.retries[key] = (count + 1, now + min(300, 5 * (2 ** min(count, 6))))
+            self.retries[key] = (min(MAX_ATTEMPTS, count + 1), now + min(300, 5 * (2 ** min(count, 6))))
+            attempts = self._recovery_details.get(key, {}).get('attempts', 0)
+            self._update_recovery(key, status='in_flight', code=None, reason=None,
+                                  attempts=min(MAX_ATTEMPTS, attempts + 1), last_attempt=now)
 
             lifecycle = self._lifecycle
 
@@ -1222,6 +2310,7 @@ class Runtime(object):
                 # extra native callback arguments cannot override them.
                 if not self.running or self._lifecycle is not lifecycle:
                     return
+                combat = self.api.in_battle()
                 # An expired request may finish after its replacement started.
                 # Only the callback owning the current token can consume it.
                 if self.inflight.get(key) is not request:
@@ -1232,9 +2321,10 @@ class Runtime(object):
                             self._process(args[1], key[0], service, source='late_cache')
                         except Exception:
                             self._warn_once('results:late_cache', message('runtime.late'))
-                            self.monitor.fault('cache_callback', 'battleResultsCache.callback',
-                                               'readable late result', 'exception', 'cache')
-                            self._service_diagnostics()
+                            if not combat:
+                                self.monitor.fault('cache_callback', 'battleResultsCache.callback',
+                                                   'readable late result', 'exception', 'cache')
+                                self._service_diagnostics()
                     return
                 self.inflight.pop(key, None)
                 try:
@@ -1242,38 +2332,36 @@ class Runtime(object):
                         raise TypeError('Result cache callback requires status and result')
                     code, raw = args[:2]
                     if _number(code, nonnegative=False) is None:
-                        self.monitor.fault('cache_status', 'battleResultsCache.status', 'numeric status', type(code).__name__, 'cache')
+                        if not combat:
+                            self.monitor.fault('cache_status', 'battleResultsCache.status', 'numeric status', type(code).__name__, 'cache')
+                        self._finish_recovery_request(key, defer=combat, status='rejected', code=None, reason='invalid_status')
                     elif code > 0:
                         if isinstance(raw, dict) and str(raw.get('arenaUniqueID')) == key[1]:
                             self._process(raw, key[0], service, source='cache')
-                            if key[1] not in service.pending_arena_ids():
-                                self.retries.pop(key, None)
-                                self._recovery_states.pop(key, None)
+                            if not combat:
+                                if key[1] not in self._recovery_pending_ids(service, key[0]):
+                                    self.retries.pop(key, None)
+                                    self._recovery_states.pop(key, None)
+                                elif self._recovery_details.get(key, {}).get('status') == 'in_flight':
+                                    self._finish_recovery_request(key, status='not_returned', code=None)
                         else:
-                            self.monitor.check(raw, {'account_dbid': int(key[0].rsplit(':', 1)[1])},
-                                               self.api.random_bonus_type, 'cache')
-                            self.monitor.fault('cache_identity', 'battleResultsCache.arenaUniqueID',
-                                               'requested battle identity', 'missing or mismatched', 'cache')
+                            if not combat:
+                                self.monitor.check(raw, {'account_dbid': int(key[0].rsplit(':', 1)[1])},
+                                                   self.api.random_bonus_type, 'cache')
+                                self.monitor.fault('cache_identity', 'battleResultsCache.arenaUniqueID',
+                                                   'requested battle identity', 'missing or mismatched', 'cache')
+                            self._finish_recovery_request(key, defer=combat, status='rejected', code=None, reason='identity_mismatch')
                     else:
-                        status_getter = getattr(self.api, 'result_status', None)
-                        status = status_getter(code) if callable(status_getter) else 'not_returned'
-                        if status not in ('cooldown', 'rate_limited', 'not_ready', 'disconnected', 'unavailable', 'rejected'):
-                            status = 'not_returned'
-                        if status in ('cooldown', 'not_ready', 'disconnected', 'rate_limited'):
-                            delay = 30 if status == 'rate_limited' else TICK_SECONDS
-                            self.retries[key] = (count, self.now() + delay)
-                        safe_code = code if code in (-14, -13, -10, -7, -6, -5, -4, -3, -2, -1, 0) else 'unknown'
-                        marker = (status, safe_code)
-                        if self._recovery_states.get(key) != marker:
-                            self._recovery_states[key] = marker
-                            LOG.info('Result recovery: status=%s code=%s attempt=%s pending=%s',
-                                     status, safe_code, count + 1, len(service.pending_arena_ids()))
+                        self._record_native_recovery_failure(service, key, count, code, combat)
                 except Exception:
+                    self._finish_recovery_request(key, defer=combat, status='rejected', code=None, reason='malformed_structure')
                     self._warn_once('results:cache_callback', message('runtime.pending'), exception=True)
-                    self.monitor.fault('cache_callback', 'battleResultsCache.callback', 'status and result', 'exception', 'cache')
+                    if not combat:
+                        self.monitor.fault('cache_callback', 'battleResultsCache.callback', 'status and result', 'exception', 'cache')
                 finally:
-                    self._publish_activity()
-                    self._service_diagnostics()
+                    if not combat:
+                        self._publish_activity()
+                        self._service_diagnostics()
             try:
                 from .cache_observer import OWN_CALLBACK
                 setattr(received, OWN_CALLBACK, True)
@@ -1284,6 +2372,8 @@ class Runtime(object):
             if not requested:
                 if self.inflight.get(key) is request:
                     self.inflight.pop(key, None)
+                    self.retries[key] = (count, self.now() + TICK_SECONDS)
+                    self._update_recovery(key, status='not_ready', code=None, reason='request_failed')
                 self._warn_once('results:cache', message('runtime.cache'))
             else:
                 self.compatibility_warnings.pop('results:cache', None)
@@ -1295,6 +2385,10 @@ class Runtime(object):
                     'scopes': {}, 'appearance': dict(self._presentation)})
         result = self.active_service.snapshot()
         result['appearance'] = dict(self._presentation)
+        timeline_snapshot = getattr(self.active_service, 'timeline_snapshot', None)
+        timeline = timeline_snapshot() if callable(timeline_snapshot) else None
+        if timeline is not None:
+            result['scopes']['timeline'] = timeline
         instance_records = {}
         if self._instance_tab_enabled:
             session = self._ensure_installation_session()
@@ -1309,19 +2403,28 @@ class Runtime(object):
                               'in_flight': sum(1 for key in self.inflight if key[0] == self.active_key),
                               'states': {}}
         for arena_id in pending:
-            status = self._recovery_states.get((self.active_key, str(arena_id)), ('queued', None))[0]
+            key = (self.active_key, str(arena_id))
+            status = 'in_flight' if key in self.inflight else self._recovery_states.get(key, ('queued', None))[0]
             states = result['recovery']['states']
             states[status] = states.get(status, 0) + 1
+        source = getattr(self.active_service, '_state', {}).get('battles', {})
+        selected = self._retry_selection
+        if selected and selected[0] == self.active_key and selected[1] in source:
+            result['recovery']['selected'] = dict(self._recovery_view(selected[1], source[selected[1]]), id=selected[1])
+        for scope_name, scope in result['scopes'].items():
+            if scope_name != 'instance':
+                for row in scope.get('battles', []):
+                    if row['id'] in source:
+                        row['recovery'] = self._recovery_view(row['id'], source[row['id']])
         backlog = len(pending - waiting)
         if backlog:
             warnings.append(message('runtime.backlog').format(backlog))
         try:
             from .visuals import enrich_snapshot
-            source = getattr(self.active_service, '_state', {}).get('battles', {})
             ledger = dict((row['id'], source[row['id']]) for scope in result['scopes'].values()
                           for row in scope.get('battles', []) if row['id'] in source)
             ledger.update(instance_records)
-            enrich_snapshot(result, ledger)
+            enrich_snapshot(result, ledger, map_preview_mode=self._presentation.get('map_preview_mode', 'image'))
             self.compatibility_warnings.pop('visuals', None)
         except Exception:
             self._warn_once('visuals', message('runtime.thumbnails'), exception=True)
@@ -1342,7 +2445,13 @@ class Runtime(object):
                 self._notify(message('runtime.garage'))
                 return False
             self._load_appearance()
-            opened = self._ensure_window() and self._window_call('open')
+            opened = False
+            if self._ensure_window():
+                clear_range = getattr(self.active_service, 'set_timeline_range', None)
+                is_open = getattr(self.window, 'is_open', None)
+                if callable(clear_range) and (not callable(is_open) or not is_open()):
+                    clear_range('', '')
+                opened = self._window_call('open')
             if not opened:
                 self._notify(message('runtime.open_files'))
             return opened
@@ -1360,6 +2469,43 @@ class Runtime(object):
         action = getter('action')
         if action == 'close':
             self._window_call('close')
+        elif self.api.in_battle():
+            return
+        elif action in ('time_point', 'timeline_range') and self.active_service is not None:
+            if getter('account_key') != self.active_key:
+                return
+            if action == 'time_point':
+                self.active_service.create_time_point(getter('name'), getter('request_id'))
+            else:
+                dates = []
+                for field in ('from_date', 'to_date'):
+                    raw = getter(field)
+                    if raw is None:
+                        dates.append(None)
+                        continue
+                    if isinstance(raw, bytes) and not isinstance(raw, text_type):
+                        try:
+                            raw = raw.decode('ascii')
+                        except UnicodeError:
+                            return
+                    if isinstance(raw, text_type):
+                        if not raw:
+                            dates.append(None)
+                            continue
+                        if len(raw) > 64:
+                            return
+                        try:
+                            raw = float(raw)
+                        except (ValueError, TypeError, OverflowError):
+                            return
+                    value = _number(raw)
+                    if value is None:
+                        return
+                    dates.append(value)
+                if not self.active_service.set_timeline_range(getter('from_point'), getter('to_point'), *dates):
+                    return
+                self._schedule_loading()
+            self._window_call('refresh')
         elif action == 'reset' and self.active_service is not None:
             # Confirmation is performed by the local UI before emitting reset.
             account_key = getter('account_key')
@@ -1376,7 +2522,7 @@ class Runtime(object):
             else:
                 return
             self._window_call('refresh')
-        elif action in ('page', 'sort') and self.active_service is not None:
+        elif action in ('page', 'sort', 'map_battles', 'vehicle_battles', 'battle_select') and self.active_service is not None:
             if getter('account_key') != self.active_key:
                 return
             scope, group = getter('scope'), getter('group')
@@ -1389,9 +2535,13 @@ class Runtime(object):
             period_id = getter('period_id')
             if not period_id:
                 return
+            order_epoch = getter('order_epoch')
             if action == 'sort':
                 options = dict((key, getter(key)) for key in ('metric', 'statistic', 'direction', 'chronology'))
-                if not service.set_order(scope, group, options, period_id):
+                if not service.set_order(scope, group, options, period_id, getter('request_id'), order_epoch):
+                    return
+            elif action == 'battle_select':
+                if not service.select_battle(scope, getter('id'), period_id, getter('request_id'), order_epoch):
                     return
             else:
                 raw_page = getter('page')
@@ -1402,7 +2552,16 @@ class Runtime(object):
                         return
                 if not isinstance(raw_page, text_type) or len(raw_page) > 8 or not raw_page or any(char not in '0123456789' for char in raw_page):
                     return
-                if not service.set_page(scope, group, int(raw_page), period_id):
+                if action == 'map_battles':
+                    accepted = service.set_map_battles(scope, getter('map_id'), int(raw_page), period_id,
+                                                       getter('chronology'), order_epoch)
+                elif action == 'vehicle_battles':
+                    accepted = service.set_vehicle_battles(scope, getter('vehicle_id'), int(raw_page), period_id,
+                                                           getter('chronology'), order_epoch)
+                else:
+                    accepted = service.set_page(scope, group, int(raw_page), period_id, getter('request_id'),
+                                                getter('anchor_id'), order_epoch, getter('history_anchor_id'))
+                if not accepted:
                     return
             self._window_call('refresh')
         elif action == 'language' and self.active_service is not None:
@@ -1414,14 +2573,51 @@ class Runtime(object):
                 self._window_call('refresh')
             else:
                 self._notify(message('language.save_error'))
+        elif action == 'window_settings' and self.active_service is not None:
+            if getter('account_key') != self.active_key:
+                return
+            request = getter('request_id')
+            if isinstance(request, bytes) and not isinstance(request, text_type):
+                try:
+                    request = request.decode('ascii')
+                except UnicodeError:
+                    return
+            if (not isinstance(request, text_type) or not 1 <= len(request) <= 64 or
+                    any(char not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.:-' for char in request)):
+                return
+            from .appearance import window_settings_patch
+            from .config_files import save_window_settings
+            fields = ('background_transparency', 'maximized', 'restored_width', 'restored_height')
+            values = dict((key, getter(key)) for key in fields if getter(key) is not None)
+            checked = window_settings_patch(values, command=True)
+            allowed = set(fields + ('action', 'account_key', 'request_id'))
+            keys = getattr(arg, 'keys', None)
+            if callable(keys) and any(key not in allowed for key in keys()):
+                checked = None
+            saved = checked is not None and save_window_settings(self.appearance_path, checked)
+            self._window_settings_result = {'request_id': request, 'saved': bool(saved)}
+            # Re-read the actual file even after a rejected concurrent edit or
+            # failed publication. The UI rolls back to persisted settings.
+            window_only = self._load_appearance(window_settings_only=True)
+            if (not window_only or not callable(getattr(self.window, 'publish_window_settings', None)) or
+                    not self._window_call('publish_window_settings', self.active_key,
+                                          self._presentation['window_settings'], self._window_settings_result)):
+                self._window_call('refresh')
+        elif action == 'retry_result':
+            if getter('account_key') == self.active_key and self._retry_result(getter('arena_id')):
+                self._window_call('refresh')
         elif action == 'refresh':
             self._load_appearance()
-            self._refresh_posted()
-            if self.active_service is not None and not self.api.in_battle():
-                for key in list(self.retries):
-                    if key[0] == self.active_key:
-                        self.retries[key] = (0, 0)
-                self._poll_one(self.active_service, self.active_key)
+            service = self.active_service
+            if self._instance_tab_enabled and self._instance_session is not None:
+                self._ensure_current_history(self._instance_session.service)
+            if service is not None:
+                if self._ensure_current_history(service):
+                    self._refresh_pending_results(service)
+                elif service.history_reloading:
+                    self._refresh_after_reload = service
+            self._schedule_loading()
+            self._publish_activity()
             self._window_call('refresh')
         elif action == 'resize':
             self._window_call('resize', getter('width'), getter('height'))
