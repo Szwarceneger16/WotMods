@@ -52,7 +52,8 @@ COLOURS = {
 _FACTOR_BOUNDS = (1e-12, 1e12)
 _AIMING_TIME_BOUNDS = (1e-6, 3600.0)
 _MAX_REMAINING_SECONDS = 86400.0
-_READY_RATIO_EPSILON = 1e-9
+_READY_SECONDS = 0.02
+_READY_RATIO = 1.02
 
 
 def _number(value, minimum, maximum):
@@ -187,7 +188,9 @@ def estimate_remaining(current_factor, base_factor, aiming_time):
     Inputs are dimensionless current/base dispersion factors and the current
     battle aiming-time constant in seconds. The adapter owns native-state
     freshness and mechanic support checks. This estimate assumes no additional
-    movement, firing or other bloom. Invalid or implausible inputs return None.
+    movement, firing or other bloom. Within two hundredths of the floor, the
+    HUD reports ready if the circle is also within 2% of its stationary size.
+    Invalid or implausible inputs return None.
     """
     current = _number(current_factor, *_FACTOR_BOUNDS)
     base = _number(base_factor, *_FACTOR_BOUNDS)
@@ -195,9 +198,14 @@ def estimate_remaining(current_factor, base_factor, aiming_time):
     if current is None or base is None or constant is None:
         return None
     ratio = current / base
-    if ratio <= 1.0 + _READY_RATIO_EPSILON:
+    if ratio <= 1.0:
         return 0.0
-    return _number(constant * math.log(ratio), 0.0, _MAX_REMAINING_SECONDS)
+    remaining = constant * math.log(ratio)
+    # Tiny movement can hold the native circle above the stationary floor.
+    # Bound the tolerance by both time and size, including for very fast guns.
+    if ratio <= _READY_RATIO and remaining <= _READY_SECONDS + 1e-12:
+        return 0.0
+    return _number(remaining, 0.0, _MAX_REMAINING_SECONDS)
 
 
 def format_reading(remaining_s, config, language='en'):
