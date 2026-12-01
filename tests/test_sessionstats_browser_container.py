@@ -72,7 +72,7 @@ class BrowserContainerTests(unittest.TestCase):
         self.assertEqual(qa.IMAGE, EXPECTED_IMAGE)
         self.assertEqual(qa.PLAYWRIGHT_VERSION, '1.62.1')
         self.assertEqual(tuple(qa.UI_TESTS), EXPECTED_SUITES)
-        self.assertEqual(len(set(qa.UI_TESTS)), 6)
+        self.assertEqual(len(set(qa.UI_TESTS)), len(EXPECTED_SUITES))
 
     def test_only_workspace_and_temporary_tools_are_writable_mounts(self):
         payload = ['node', '-e', 'synthetic command with spaces']

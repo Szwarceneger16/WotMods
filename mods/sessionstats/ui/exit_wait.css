@@ -74,17 +74,60 @@ body { width: 540rem; }
 #ew-bonus-count { display: block; }
 #ew-bonus-order-label { margin: 8rem 0 3rem; }
 #ew-bonus-order {
-  max-height: 150rem;
+  position: relative;
+  max-height: 174rem;
   overflow-y: auto;
+  overflow-x: hidden;
+  list-style: none;
   margin: 0;
-  padding: 0 3rem 0 27rem;
+  padding: 2rem 3rem;
 }
-#ew-bonus-order.ew-single-battle { list-style: none; padding-left: 0; margin-top: 6rem; }
-#ew-bonus-order li { padding: 2rem 0; color: #e3dcc1; }
+#ew-bonus-order.ew-single-battle { margin-top: 6rem; }
+.ew-bonus-item { position: relative; margin: 0; padding: 0 0 5rem; }
+.ew-bonus-item:last-child { padding-bottom: 0; }
+.ew-bonus-sortable > .ew-bonus-item { transition: transform 165ms cubic-bezier(.2, .75, .3, 1); }
 .ew-bonus-row {
   display: flex;
   align-items: center;
-  gap: 5rem;
+  gap: 6rem;
+  min-height: 34rem;
+  padding: 3rem 5rem;
+  border: 1rem solid rgba(220, 223, 228, .36);
+  border-radius: 5rem;
+  background: rgba(215, 218, 223, .09);
+  color: #eeece4;
+  user-select: none;
+}
+.ew-bonus-sortable .ew-bonus-row { cursor: grab; touch-action: none; }
+.ew-bonus-sortable .ew-bonus-row:hover {
+  border-color: rgba(244, 246, 249, .59);
+  background: rgba(215, 218, 223, .14);
+}
+.ew-bonus-sortable > .ew-bonus-dragging { z-index: 1; transition: none; }
+.ew-bonus-sortable .ew-bonus-dragging .ew-bonus-row {
+  cursor: grabbing;
+  border-color: #bfc2c7;
+  background: #37393c;
+  box-shadow: 0 3rem 9rem rgba(0, 0, 0, .45);
+}
+.ew-bonus-grip {
+  position: relative;
+  flex: 0 0 13rem;
+  height: 15rem;
+}
+.ew-bonus-grip::before {
+  content: '';
+  position: absolute;
+  left: 3rem;
+  top: 2rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: #b5b7ba;
+  box-shadow: 5rem 0 #b5b7ba, 0 5rem #b5b7ba, 5rem 5rem #b5b7ba, 0 10rem #b5b7ba, 5rem 10rem #b5b7ba;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-bonus-sortable > .ew-bonus-item { transition: none; }
 }
 .ew-bonus-name {
   flex: 1 1 auto;
@@ -99,7 +142,13 @@ body { width: 540rem; }
   min-height: 25rem;
   margin: 0;
   padding: 0;
-  color: #f5e3a5;
+  color: #efefed;
+  border-color: #6f7276;
+  background: linear-gradient(#484a4d, #303235);
+}
+.ew-bonus-row .ew-bonus-move:hover, .ew-bonus-row .ew-bonus-move:focus {
+  border-color: #bcc0c3;
+  background: linear-gradient(#55575a, #3b3d40);
 }
 .ew-bonus + .ew-warning { margin-top: 10rem; }
 .ew-hint { margin: 11rem 0 0; color: #a9a487; font-size: 12rem; line-height: 16rem; }

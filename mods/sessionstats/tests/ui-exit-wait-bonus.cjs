@@ -26,26 +26,35 @@ function prompt(language, generation, quota, width, suppliedBattles = battles) {
   };
 }
 
+async function openExitPreview(page, errors) {
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('http://grz-exit.test/**', async route => {
+    const file = path.basename(new URL(route.request().url()).pathname);
+    if (!['ExitWait.html', 'exit_wait.js', 'exit_wait.css', 'session_stats.css', 'session_stats_camo.png'].includes(file)) {
+      await route.abort();
+      return;
+    }
+    const contentTypes = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png'};
+    await route.fulfill({contentType:contentTypes[path.extname(file)], path:path.join(root, 'ui', file)});
+  });
+  await page.addInitScript(() => {
+    window.actions = [];
+    window.model = {onAction: args => { if (args.action !== 'layout') window.actions.push(args); }};
+  });
+  await page.goto('http://grz-exit.test/ExitWait.html');
+}
+
+async function rowCenter(page, battle) {
+  const box = await page.locator('#ew-bonus-order .ew-bonus-item[data-battle="' + battle.id + '"] .ew-bonus-name').boundingBox();
+  return {x:Math.round(box.x + box.width / 2), y:Math.round(box.y + box.height / 2)};
+}
+
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.GRZ_CHROME || undefined, headless:true});
   try {
     const page = await browser.newPage({viewport:{width:360, height:640}});
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await page.route('http://grz-exit.test/**', async route => {
-      const file = path.basename(new URL(route.request().url()).pathname);
-      if (!['ExitWait.html', 'exit_wait.js', 'exit_wait.css', 'session_stats.css', 'session_stats_camo.png'].includes(file)) {
-        await route.abort();
-        return;
-      }
-      const contentTypes = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png'};
-      await route.fulfill({contentType:contentTypes[path.extname(file)], path:path.join(root, 'ui', file)});
-    });
-    await page.addInitScript(() => {
-      window.actions = [];
-      window.model = {onAction: args => { if (args.action !== 'layout') window.actions.push(args); }};
-    });
-    await page.goto('http://grz-exit.test/ExitWait.html');
+    await openExitPreview(page, errors);
 
     const draw = payload => page.evaluate(value => window.GRZExitWait.update(value), payload);
     const list = page.locator('#ew-bonus-order');
@@ -121,8 +130,93 @@ function prompt(language, generation, quota, width, suppliedBattles = battles) {
       await page.keyboard.press('Escape');
       assert.deepEqual(await lastAction(), {action:'cancel', generation:String(index + 10)});
     }
+
+    const mousePrompt = prompt('pl', 30, 2, 360);
+    await draw(mousePrompt);
+    await choice(battles[0]).click();
+    await choice(battles[1]).click();
+    const third = await rowCenter(page, battles[2]);
+    const first = await rowCenter(page, battles[0]);
+    const thirdRow = list.locator('[data-battle="' + battles[2].id + '"]');
+    const thirdBox = await thirdRow.boundingBox();
+    await page.mouse.move(third.x, third.y);
+    await page.mouse.down();
+    await page.mouse.move(third.x + 70, third.y);
+    assert.equal(await list.locator('.ew-bonus-dragging').count(), 0, 'sideways motion does not start reordering');
+    await page.mouse.move(third.x + 70, first.y - 5, {steps:4});
+    assert.equal(await list.locator('.ew-bonus-dragging').count(), 1);
+    assert.equal((await thirdRow.boundingBox()).x, thirdBox.x, 'the grabbed row keeps its horizontal position');
+    assert.deepEqual(await labels(), battles.map(battle => battle.label), 'hovering does not commit the order');
+    assert.equal(await list.locator('[data-battle]').first().evaluate(row =>
+      Number.parseFloat(getComputedStyle(row).transitionDuration) > 0 && row.style.transform !== ''), true);
+    await draw({...mousePrompt, pending_count:2});
+    assert.equal(await list.locator('.ew-bonus-dragging').count(), 1, 'a count refresh keeps the gesture');
+    await page.mouse.up();
+    const draggedOrder = [battles[2], battles[0], battles[1]];
+    assert.deepEqual(await labels(), draggedOrder.map(battle => battle.label));
+    assert.equal(await choice(battles[0]).getAttribute('aria-checked'), 'true');
+    assert.equal(await choice(battles[2]).getAttribute('aria-checked'), 'false');
+    assert.equal(await choice(battles[1]).count(), 0);
+    await wait.click();
+    assert.deepEqual(await lastAction(), confirmation(30, draggedOrder, 2, [battles[0]]));
+    await list.evaluate(root => Promise.all(root.getAnimations({subtree:true}).map(animation => animation.finished)));
+    const currentFirst = await rowCenter(page, battles[2]);
+    const currentLast = await rowCenter(page, battles[1]);
+    await page.mouse.move(currentFirst.x, currentFirst.y);
+    await page.mouse.down();
+    await page.mouse.move(currentLast.x, currentLast.y + 6, {steps:3});
+    assert.equal(await list.locator('.ew-bonus-dragging').count(), 1);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    assert.equal(await list.locator('.ew-bonus-dragging').count(), 0);
+    assert.deepEqual(await labels(), draggedOrder.map(battle => battle.label));
+    assert.deepEqual(await lastAction(), confirmation(30, draggedOrder, 2, [battles[0]]));
+    await list.evaluate(root => Promise.all(root.getAnimations({subtree:true}).map(animation => animation.finished)));
+    const topSlot = await rowCenter(page, battles[2]);
+    const nextSlot = await rowCenter(page, battles[0]);
+    await page.mouse.move(topSlot.x, topSlot.y);
+    await page.mouse.down();
+    await page.mouse.move(topSlot.x, topSlot.y + Math.round((nextSlot.y - topSlot.y) * 0.65));
+    await page.mouse.up();
+    assert.deepEqual(await labels(), rearranged.map(battle => battle.label), 'crossing half a slot reorders the rows');
+    assert.equal(await choice(battles[0]).getAttribute('aria-checked'), 'true');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await list.locator('[data-battle]').first().evaluate(row =>
+      getComputedStyle(row).transitionDuration), '0s');
+
+    const longList = Array.from({length:9}, (_, index) => ({id:String(610001234580 + index), label:'Battle ' + (index + 1)}));
+    const scaled = prompt('pl', 31, 2, 360, longList);
+    scaled.viewport.scale = 1.25;
+    await draw(scaled);
+    const longStart = await rowCenter(page, longList[0]);
+    const longBox = await list.boundingBox();
+    await page.mouse.move(longStart.x, longStart.y);
+    await page.mouse.down();
+    await page.mouse.move(longStart.x, longBox.y + longBox.height - 2, {steps:4});
+    await page.waitForFunction(() => {
+      const item = document.getElementById('ew-bonus-order');
+      return item.scrollTop >= item.scrollHeight - item.clientHeight - 1;
+    }, undefined, {timeout:3000});
+    await page.mouse.up();
+    assert.equal((await labels()).at(-1), longList[0].label);
+
+    const touchPage = await browser.newPage({viewport:{width:360, height:640}, hasTouch:true});
+    try {
+      await openExitPreview(touchPage, errors);
+      await touchPage.evaluate(value => window.GRZExitWait.update(value), prompt('pl', 35, 2, 360));
+      const start = await rowCenter(touchPage, battles[0]);
+      const last = await rowCenter(touchPage, battles[2]);
+      const input = await touchPage.context().newCDPSession(touchPage);
+      await input.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[start]});
+      await input.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:start.x, y:last.y + 8}]});
+      await input.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+      assert.deepEqual(await touchPage.locator('#ew-bonus-order .ew-bonus-name').allTextContents(),
+        [battles[1], battles[2], battles[0]].map(battle => battle.label));
+    } finally {
+      await touchPage.close();
+    }
     assert.deepEqual(errors, []);
-    console.log('Exit wait bonus UI passed for all catalog languages');
+    console.log('Exit wait bonus UI passed for all catalog languages, mouse drag and touch reorder');
   } finally {
     await browser.close();
   }

@@ -8,8 +8,10 @@
         'bonus-use-label', 'bonus-count', 'bonus-order-label', 'bonus-order'];
     var nodes = {}, index;
     for (index = 0; index < ids.length; index += 1) { nodes[ids[index]] = document.getElementById('ew-' + ids[index]); }
+    var priorityList = nodes['bonus-order'];
     var state = {destroyed:false, payload:null, attempt:null, nativeSeen:false, retry:null, frame:null, focused:null,
-        bonusGeneration:null, bonusKeys:'', bonusOrder:[], bonusSelected:{}, bonusQuota:0, priorityKey:''};
+        bonusGeneration:null, bonusKeys:'', bonusOrder:[], bonusSelected:{}, bonusQuota:0,
+        priorityKey:'', priorityView:null, priorityDrag:null};
     function current(attempt) {
         return !state.destroyed && attempt && attempt.active && state.attempt === attempt &&
             window.engine === attempt.engine && window.viewEnv === attempt.env;
@@ -68,6 +70,7 @@
         node.disabled = !enabled;
         node.onclick = function (event) {
             handled(event);
+            finishPriorityDrag(false, false);
             var extra = null;
             if (action === 'wait' && state.bonusQuota > 0) {
                 var selected = state.bonusOrder.filter(function (id) { return state.bonusSelected[id]; });
@@ -79,24 +82,202 @@
             dispatch(action, generation, extra);
         };
     }
+    function priorityRows() {
+        return Array.prototype.slice.call(priorityList.children);
+    }
+    function visualTops(rows) {
+        var tops = {};
+        rows.forEach(function (row) { tops[row.getAttribute('data-battle')] = row.getBoundingClientRect().top; });
+        return tops;
+    }
+    function translateRow(row, offset) {
+        row.style.transform = offset ? 'translateY(' + offset + 'px)' : '';
+    }
+    function settlePriority(previous) {
+        var rows = priorityRows();
+        var offsets = rows.map(function (row) {
+            return previous[row.getAttribute('data-battle')] - row.getBoundingClientRect().top;
+        });
+        rows.forEach(function (row, at) {
+            row.style.transition = 'none';
+            translateRow(row, offsets[at]);
+        });
+        priorityList.getBoundingClientRect(); // Apply the visual starting positions together.
+        rows.forEach(function (row) {
+            row.style.transition = '';
+            row.style.transform = '';
+        });
+    }
+    function movePriority(from, to, previous) {
+        var view = state.priorityView;
+        var id = state.bonusOrder.splice(from, 1)[0];
+        state.bonusOrder.splice(to, 0, id);
+        renderPriority(view.battles, view.messages, view.generation, view.connected);
+        settlePriority(previous);
+    }
+    function dragCoordinate(event, touchId) {
+        if (touchId === null) { return event.clientY; }
+        var touches = event.changedTouches;
+        for (var index = 0; touches && index < touches.length; index += 1) {
+            if (touches[index].identifier === touchId) { return touches[index].clientY; }
+        }
+        return undefined;
+    }
+    function scrollPriority(drag) {
+        drag.frame = null;
+        if (drag !== state.priorityDrag || !validGeneration(drag.generation)) {
+            if (drag === state.priorityDrag) { finishPriorityDrag(false, false); }
+            return;
+        }
+        var box = priorityList.getBoundingClientRect(), edge = 20 * drag.scale;
+        var maxStep = 12 * drag.scale, step = 0;
+        if (drag.y < box.top + edge) {
+            step = -Math.min(maxStep, (box.top + edge - drag.y) / 2);
+        } else if (drag.y > box.bottom - edge) {
+            step = Math.min(maxStep, (drag.y - box.bottom + edge) / 2);
+        }
+        var before = priorityList.scrollTop;
+        if (step) { priorityList.scrollTop += step; }
+        paintPriorityDrag(drag);
+        // Continue while the list actually scrolls under a held gesture.
+        if (priorityList.scrollTop !== before) {
+            drag.frame = window.requestAnimationFrame(function () { scrollPriority(drag); });
+        }
+    }
+    function paintPriorityDrag(drag) {
+        var slots = drag.slots, from = drag.from, original = slots[from];
+        var offset = drag.y - drag.start + priorityList.scrollTop - drag.scroll;
+        offset = Math.max(slots[0].top - original.top, Math.min(slots[slots.length - 1].top - original.top, offset));
+        var center = original.center + offset, to = from;
+        while (to > 0 && center < (slots[to - 1].center + slots[to].center) / 2) { to -= 1; }
+        while (to < slots.length - 1 && center > (slots[to].center + slots[to + 1].center) / 2) { to += 1; }
+        translateRow(drag.rows[from], offset);
+        if (to !== drag.to) {
+            drag.to = to;
+            drag.rows.forEach(function (row, at) {
+                if (at === from) { return; }
+                var destination = at;
+                if (from < at && at <= to) { destination -= 1; }
+                if (to <= at && at < from) { destination += 1; }
+                translateRow(row, slots[destination].top - slots[at].top);
+            });
+        }
+    }
+    function trackPriorityDrag(event) {
+        var drag = state.priorityDrag, y = drag && dragCoordinate(event, drag.touch);
+        if (typeof y !== 'number' || !isFinite(y)) { return; }
+        if (!validGeneration(drag.generation)) { finishPriorityDrag(false, false); return; }
+        handled(event);
+        drag.y = y;
+        if (!drag.active && Math.abs(y - drag.start) >= 5 * drag.scale) {
+            drag.active = true;
+            drag.rows[drag.from].classList.add('ew-bonus-dragging');
+        }
+        if (!drag.active) { return; }
+        paintPriorityDrag(drag);
+        if (drag.frame === null) {
+            drag.frame = window.requestAnimationFrame(function () { scrollPriority(drag); });
+        }
+    }
+    function releasePriorityDrag(event) {
+        var drag = state.priorityDrag, y = drag && dragCoordinate(event, drag.touch);
+        if (typeof y !== 'number' || !isFinite(y) || (drag.touch === null && event.button !== 0)) { return; }
+        handled(event);
+        drag.y = y;
+        if (drag.active) { paintPriorityDrag(drag); }
+        finishPriorityDrag(true, true);
+    }
+    function cancelPriorityDrag() {
+        finishPriorityDrag(false, false);
+    }
+    function finishPriorityDrag(commit, animated) {
+        var drag = state.priorityDrag;
+        if (!drag) { return; }
+        state.priorityDrag = null;
+        drag.target.removeEventListener(drag.move, trackPriorityDrag);
+        drag.target.removeEventListener(drag.release, releasePriorityDrag);
+        if (drag.touch !== null) { drag.target.removeEventListener('touchcancel', cancelPriorityDrag); }
+        if (drag.frame !== null) { window.cancelAnimationFrame(drag.frame); }
+        if (!drag.active) { return; }
+        var previous = animated ? visualTops(drag.rows) : null;
+        drag.rows.forEach(function (row) {
+            row.style.transition = 'none';
+            row.style.transform = '';
+        });
+        drag.rows[drag.from].classList.remove('ew-bonus-dragging');
+        if (commit && drag.from !== drag.to && validGeneration(drag.generation) &&
+                state.payload.state === 'prompt' && command()) {
+            movePriority(drag.from, drag.to, previous);
+        } else if (previous) {
+            settlePriority(previous);
+        } else {
+            drag.rows.forEach(function (row) { row.style.transition = ''; });
+        }
+    }
+    function beginPriorityDrag(event) {
+        var view = state.priorityView, item = event.target;
+        if (!view || !view.connected || state.bonusOrder.length < 2 ||
+                !validGeneration(view.generation) || state.payload.state !== 'prompt' || !command()) { return; }
+        while (item && item !== priorityList && item.parentNode !== priorityList) {
+            if (item.tagName === 'BUTTON') { return; }
+            item = item.parentNode;
+        }
+        if (!item || item.parentNode !== priorityList) { return; }
+        var touch = null;
+        if (event.type === 'touchstart') {
+            if (state.priorityDrag || !event.touches || event.touches.length !== 1 ||
+                    !event.changedTouches || !event.changedTouches.length) { return; }
+            touch = event.changedTouches[0].identifier;
+        } else if (event.button !== 0 || (state.priorityDrag && state.priorityDrag.touch !== null)) {
+            return;
+        }
+        var y = dragCoordinate(event, touch);
+        if (typeof y !== 'number' || !isFinite(y)) { return; }
+        finishPriorityDrag(false, false);
+        var rows = priorityRows(), from = rows.indexOf(item);
+        if (from < 0) { return; }
+        var slots = rows.map(function (row) {
+            return {top:row.offsetTop, center:row.offsetTop + row.offsetHeight / 2};
+        });
+        var drag = {rows:rows, slots:slots, from:from, to:from, start:y, y:y, touch:touch,
+            scroll:priorityList.scrollTop, scale:parseFloat(document.documentElement.style.fontSize) || 1,
+            generation:view.generation, active:false, frame:null,
+            target:touch === null ? document : priorityList,
+            move:touch === null ? 'mousemove' : 'touchmove', release:touch === null ? 'mouseup' : 'touchend'};
+        state.priorityDrag = drag;
+        drag.target.addEventListener(drag.move, trackPriorityDrag);
+        drag.target.addEventListener(drag.release, releasePriorityDrag);
+        if (touch !== null) { drag.target.addEventListener('touchcancel', cancelPriorityDrag); }
+        handled(event);
+    }
     function renderPriority(battles, messages, generation, connected) {
-        var list = nodes['bonus-order'], multiple = state.bonusOrder.length > 1;
+        var list = priorityList, multiple = state.bonusOrder.length > 1;
         var limit = Math.min(state.bonusOrder.length, state.bonusQuota);
         state.bonusOrder.slice(limit).forEach(function (id) { delete state.bonusSelected[id]; });
         nodes['bonus-order-label'].style.display = multiple ? '' : 'none';
-        list.className = multiple ? '' : 'ew-single-battle';
+        list.className = multiple ? (connected ? 'ew-bonus-sortable' : '') : 'ew-single-battle';
         var order = state.bonusOrder.map(function (id) { return battles[id]; });
         var key = JSON.stringify([generation, order, limit, connected, messages.bonus_use,
             messages.bonus_up, messages.bonus_down]);
         if (key === state.priorityKey) { return; }
+        finishPriorityDrag(false, false);
         state.priorityKey = key;
+        state.priorityView = {battles:battles, messages:messages, generation:generation, connected:connected};
         var scroll = list.scrollTop, focusId = document.activeElement && document.activeElement.id;
         list.textContent = '';
         order.forEach(function (battle, at) {
             var item = document.createElement('li'), row = document.createElement('div'), label = document.createElement('span');
+            item.className = 'ew-bonus-item';
+            item.setAttribute('data-battle', battle.id);
             row.className = 'ew-bonus-row';
             label.className = 'ew-bonus-name';
             label.title = battle.label;
+            if (multiple) {
+                var grip = document.createElement('span');
+                grip.className = 'ew-bonus-grip';
+                grip.setAttribute('aria-hidden', 'true');
+                row.appendChild(grip);
+            }
             text(label, battle.label);
             if (at < limit) {
                 var check = document.createElement('button'), mark = document.createElement('span');
@@ -147,9 +328,8 @@
                     button.onclick = function (event) {
                         handled(event);
                         if (button.disabled || !validGeneration(generation) || state.payload.state !== 'prompt') { return; }
-                        state.bonusOrder[at] = state.bonusOrder[target];
-                        state.bonusOrder[target] = battle.id;
-                        renderPriority(battles, messages, generation, connected);
+                        finishPriorityDrag(false, false);
+                        movePriority(at, target, visualTops(priorityRows()));
                     };
                     row.appendChild(button);
                 });
@@ -229,6 +409,7 @@
         dialog.setAttribute('data-state', value.state);
         var viewport = value.viewport || {}, scale = viewport.scale;
         if (typeof scale !== 'number' || !isFinite(scale) || scale <= 0 || scale > 16) { scale = 1; }
+        if (state.priorityDrag && state.priorityDrag.scale !== scale) { cancelPriorityDrag(); }
         var available = typeof viewport.width === 'number' && isFinite(viewport.width) ? viewport.width : 1024;
         var availableHeight = typeof viewport.height === 'number' && isFinite(viewport.height) ? viewport.height : 768;
         document.documentElement.style.fontSize = scale + 'px';
@@ -246,12 +427,18 @@
         if (state.destroyed || !state.payload) { return; }
         var key = event.key || event.keyCode;
         if (key === 'Escape' || key === 27) {
-            handled(event); dispatch('cancel', state.payload.generation); return;
+            handled(event);
+            if (state.priorityDrag) {
+                finishPriorityDrag(false, true);
+            } else {
+                dispatch('cancel', state.payload.generation);
+            }
+            return;
         }
         if (key === 'Tab' || key === 9) {
             var buttons = [nodes.close];
             if (nodes.bonus.style.display !== 'none') {
-                buttons = buttons.concat(Array.prototype.slice.call(nodes['bonus-order'].querySelectorAll('button')));
+                buttons = buttons.concat(Array.prototype.slice.call(priorityList.querySelectorAll('button')));
             }
             buttons = buttons.concat([nodes.wait, nodes.quit, nodes.cancel]).filter(function (item) {
                 return !item.disabled && item.style.display !== 'none';
@@ -325,13 +512,20 @@
         state.destroyed = true;
         if (state.retry !== null) { window.clearTimeout(state.retry); state.retry = null; }
         if (state.frame !== null) { window.cancelAnimationFrame(state.frame); state.frame = null; }
+        cancelPriorityDrag();
         release(state.attempt); state.attempt = null; state.payload = null;
+        priorityList.removeEventListener('mousedown', beginPriorityDrag);
+        priorityList.removeEventListener('touchstart', beginPriorityDrag);
+        window.removeEventListener('blur', cancelPriorityDrag);
         document.removeEventListener('keydown', onKeyDown);
         [nodes.close, nodes.wait, nodes.quit, nodes.cancel].forEach(function (node) {
             node.onclick = null; node.disabled = true;
         });
     }
     window.GRZExitWait = {update:update, destroy:destroy};
+    priorityList.addEventListener('mousedown', beginPriorityDrag);
+    priorityList.addEventListener('touchstart', beginPriorityDrag);
+    window.addEventListener('blur', cancelPriorityDrag);
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('beforeunload', destroy);
     connect();
