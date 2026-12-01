@@ -28,7 +28,8 @@ class ExitWaitRuntime(object):
             return not garage.restoring and (snapshot['hangar_stable'] or garage.owns_detached(snapshot))
 
         self.resources = QuietWaitLease(WorldDrawLease(bw, stable=stable),
-            OwnerWindowLease(bw, stable=lambda snapshot: not garage.restoring), AudioMuteLease(bw),
+            OwnerWindowLease(bw, stable=lambda snapshot: not garage.restoring, schedule=self.api.schedule),
+            AudioMuteLease(bw),
             self.clock, self.api.schedule, self.api.cancel, garage=garage, scope=self.snapshot)
         if dialog is None:
             dialog = ExitWaitWindow(localizer=lambda: runtime._localizer)

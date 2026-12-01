@@ -23,7 +23,8 @@ MAGIC27 = b'\x03\xf3\r\n'
 INSTALLED_PACKAGE = 'grz_sessions_stats.wotmod'
 EXIT_WAIT_ASSETS = ('ExitWait.html', 'exit_wait.css', 'exit_wait.js')
 EXIT_WAIT_MODULES = ('exit_wait', 'exit_wait_audio', 'exit_wait_garage', 'exit_wait_quiet',
-                     'exit_wait_runtime', 'exit_wait_view', 'exit_wait_window', 'native_battle_reports')
+                     'exit_wait_runtime', 'exit_wait_view', 'exit_wait_window',
+                     'exit_wait_window_system', 'native_battle_reports')
 BUNDLE_DOCS = ('USER_GUIDE.txt', 'CHANGELOG.md', 'LICENSE.txt', 'THIRD_PARTY.txt')
 PREVIEW_HTML = 'PREVIEW.html'
 # Only these release-identifying fields are stamped; historical prose is retained.

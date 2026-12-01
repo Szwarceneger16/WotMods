@@ -157,6 +157,12 @@ class NativeReportClient(object):
         from notification.NotificationMVC import g_instance
         return g_instance.getModel() is not None and self._channel() is not None
 
+    def xp_bonus_available(self, arena):
+        from helpers import dependency
+        from skeletons.gui.battle_results import IBattleResultsService
+        service = dependency.instance(IBattleResultsService)
+        return bool(service.isAddXPBonusEnabled(int(arena)))
+
     def report_path(self, arena):
         from shared_utils.account_helpers import BattleResultsCache
         player = self.bw.player()
@@ -283,6 +289,7 @@ class NativeBattleReports(object):
                                 report=base64.b64encode(raw).decode('ascii'))
                 if still_current() and _write_new(self._archive_path(directory, arena), _json_bytes(envelope)):
                     self.counts['saved'] += 1
+                    self._log_xp_bonus(arena, 'archived')
             except Exception:
                 self._fault()
 
@@ -362,7 +369,15 @@ class NativeBattleReports(object):
             self.counts['restored'] += 1
         else:
             return False
+        self._log_xp_bonus(arena, 'restored')
         return True
+
+    def _log_xp_bonus(self, arena, stage):
+        try:
+            available = self.client.xp_bonus_available(arena)
+            LOG.info('Native battle result XP availability: stage=%s enabled=%d', stage, int(available))
+        except Exception:
+            pass
 
     def _fault(self):
         self.counts['faults'] += 1

@@ -5,6 +5,8 @@ import logging
 import os
 import sys
 
+from .exit_wait_window_system import SystemWindowLease
+
 try:
     _INTS, _TEXT = (int, long), (str, unicode)
 except NameError:
@@ -143,9 +145,11 @@ def _state(value):
 
 
 class OwnerWindowLease(object):
-    def __init__(self, bigworld, backend=None, stable=None):
+    def __init__(self, bigworld, backend=None, stable=None, schedule=None):
         self.bw, self.backend = bigworld, backend
         self.stable = stable
+        self._system = SystemWindowLease(schedule) if callable(schedule) else None
+        self._using_system = False
         self._backend_tried = backend is not None
         self._player = self._account = self._target = None
         self._owned = self._attempted = self._busy = self._restore_requested = False
@@ -194,7 +198,10 @@ class OwnerWindowLease(object):
             if (generation != self._generation or self.bw.player() is not player or
                     not self._scope(snapshot) or generation != self._generation):
                 return False
-            self._supported = bool(_state(target) and _can_minimize(target))
+            if backend is None:
+                self._supported = self._system is not None and self._system.available
+            else:
+                self._supported = bool(_state(target) and _can_minimize(target))
             self.failed = not self._supported
             if self.failed:self._count('unsupported')
             return self._supported
@@ -224,6 +231,11 @@ class OwnerWindowLease(object):
                 return False
             self._player, self._account = self.bw.player(), snapshot['account']
             if self._backend() is None:
+                if self._system is not None and self._system.suspend():
+                    self._using_system = self._supported = True
+                    self.failed = False
+                    outcome = 'system_pending'
+                    return True
                 outcome = 'backend_unavailable'
                 self._count('unsupported');self.failed = True
                 return False
@@ -276,13 +288,15 @@ class OwnerWindowLease(object):
 
     def maintain(self, snapshot):
         # User restoration must remain usable for Exit Now/Return. No setter.
-        if not self._owned:
+        if not self._owned and not self._using_system:
             return not self.failed
         generation = self._generation
         try:
             if not self._scope(snapshot) or snapshot['account'] != self._account or self.bw.player() is not self._player:
                 self._count('source_refusals');self.restore()
                 return False
+            if self._using_system:
+                return not self._system.failed
             current = self.backend.inspect(self._target)
             if generation != self._generation or not self._owned:
                 return False
@@ -307,9 +321,10 @@ class OwnerWindowLease(object):
         self._restore_requested = False
         self._attempted = False
         try:
+            self._using_system = False
             if not self._owned:
                 self._player = self._account = self._target = None
-                return True
+                return self._system.restore() if self._system is not None else True
             # Acquisition is Account-scoped; restoration owns a process
             # window. A battle/account transition must not strand that SAME
             # verified HWND minimized. The backend rechecks its complete

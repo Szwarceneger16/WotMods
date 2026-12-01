@@ -129,6 +129,24 @@ class NativeReportsTests(unittest.TestCase):
             self.assertEqual(source.read(), raw_cache())
         self.assertFalse(os.path.exists(self.archive))
 
+    def test_xp_eligibility_queries_the_same_report_before_and_after_login(self):
+        readings = []
+        account_eligibility = [True]
+
+        def xp_bonus_available(arena):
+            enabled = account_eligibility[0]
+            readings.append((arena, enabled))
+            return enabled
+
+        self.client.xp_bonus_available = xp_bonus_available
+        self.prepare_wait()
+        self.save()
+        following = self.restart()
+        account_eligibility[0] = False
+        following.restore(TOKEN, self.directory, lambda: True)
+        self.assertEqual([(ARENA, True), (ARENA, False)], readings)
+        self.assertEqual(make_notice(), self.client.published[0][0])
+
     def test_same_native_entry_keeps_its_place_and_gets_its_cache_file(self):
         self.prepare_wait()
         self.save()
