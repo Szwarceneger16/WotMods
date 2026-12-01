@@ -107,6 +107,9 @@ class ExitWaitBonus(object):
         self._order, self._budget = (), 0
         self._report = self._eligibility_deadline = None
 
+    def in_flight(self, account):
+        return account == self._account and self._flight is not None
+
     def _scope(self, account):
         if account != self._account:
             self.cancel()
@@ -123,8 +126,14 @@ class ExitWaitBonus(object):
     def _rows(self):
         return self.runtime.active_service._state.get('battles', {})
 
+    def _saved(self, arena):
+        row = self._rows().get(arena, {})
+        return row.get('xp_bonus_applied') is True and _integer(row.get('xp_received')) is not None
+
     def offer(self, account, arenas):
         self._scope(account)
+        if self._flight is not None and self._saved(self._flight[0]):
+            self._flight = None  # The normal refresh can finish after returning to the garage.
         quota = None if self._blocked or self._flight is not None else self._quota()
         if quota is None:
             return None
@@ -164,14 +173,9 @@ class ExitWaitBonus(object):
 
     def _confirm(self, now, still_current):
         arena, deadline = self._flight
-
-        def saved():
-            row = self._rows().get(arena, {})
-            return row.get('xp_bonus_applied') is True and _integer(row.get('xp_received')) is not None
-
-        if not saved():
+        if not self._saved(arena):
             self.native.refresh_if_applied(self._account, arena, still_current)
-        if saved():
+        if self._saved(arena):
             self._flight = None
             LOG.info('Exit wait bonus saved')
             # Re-read pending, account and storage state before any new action.

@@ -223,6 +223,27 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(self.applied, [self.other, self.arena])
         self.assertFalse(self.world.quits)
 
+    def test_returning_to_garage_preserves_previous_bonus_until_saved(self):
+        self.enable_bonuses(quota=2)
+        self.world.quit()
+        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 2))
+        self.finish(self.other)
+        self.timer.run()
+        self.assertEqual(self.applied, [self.other])
+        self.assertTrue(self.dialog.action('cancel'))
+        self.world.quit()
+        self.assertNotIn('bonus', self.dialog.shows[-1])
+        self.confirm_bonus(self.other)
+        self.quota = 1
+        self.timer.run()
+        bonus = self.dialog.updates[-1]['bonus']
+        self.assertEqual(bonus['quota'], 1)
+        self.assertEqual([row[1] for row in bonus['battles']], [self.arena])
+        self.assertTrue(self.dialog.action('wait', (self.arena,), 1))
+        self.finish(self.arena)
+        self.timer.run()
+        self.assertEqual(self.applied, [self.other, self.arena])
+
     def test_no_consent_or_current_quota_means_no_bonus_action(self):
         for selected in (False, True):
             self.enable_bonuses()

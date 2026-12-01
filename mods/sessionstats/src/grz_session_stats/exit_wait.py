@@ -564,6 +564,7 @@ class ExitWaitController(object):
                 return False
             self._state = 'waiting'
             self._remaining_pending(pending, now)
+            self._bonus_busy = self.bonuses is not None and self.bonuses.in_flight(self._account)
             if bonus_order:
                 budget = min(bonus_quota, self._bonus_offer['quota'])
                 if budget:
