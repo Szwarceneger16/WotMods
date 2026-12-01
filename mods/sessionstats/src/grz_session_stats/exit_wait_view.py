@@ -4,8 +4,10 @@ from __future__ import absolute_import, unicode_literals
 
 import json
 import logging
+import time
 
 from . import views
+from .exit_wait import MAX_PENDING, _identity
 from .localization import message
 
 try:
@@ -50,8 +52,24 @@ def _clean_model(model):
             reason = reason.decode('ascii')
         except UnicodeError:
             reason = 'unknown'
-    return {'state': model['state'], 'pending_count': count,
-            'reason': REASON_ALIASES.get(reason, 'unknown')}
+    clean = {'state': model['state'], 'pending_count': count,
+             'reason': REASON_ALIASES.get(reason, 'unknown')}
+    if model['state'] == 'prompt' and 'bonus' in model:
+        clean['bonus'] = model['bonus']
+    if model['state'] == 'waiting' and model.get('bonus_busy') is True:
+        clean['bonus_busy'] = True
+    return clean
+
+
+def _bonus_choice(arg):
+    order, quota = views._read(arg, 'bonusOrder'), views._read(arg, 'bonusQuota')
+    if order is None and quota is None:
+        return ()
+    if (type(order) not in string_types or not 1 <= len(order) <= MAX_PENDING * 21 - 1 or
+            type(quota) not in string_types or not 1 <= len(quota) <= 4 or
+            any(char not in '0123456789' for char in quota)):
+        raise ValueError('invalid_bonus_choice')
+    return tuple(map(_identity, order.split(','))), int(quota)
 
 
 def _layout_id():
@@ -93,8 +111,8 @@ def build_window_class():
 class ExitWaitWindow(object):
     """show(model, on_action), update(model), close(), is_open() -> bool.
 
-    on_action receives exactly 'wait', 'quit_now', or 'cancel'. A programmatic
-    close emits nothing. A stale page/window can never call the current owner.
+    on_action receives 'wait' with optional bonus settings, 'quit_now', or
+    'cancel'. A programmatic close emits nothing. Stale pages cannot act.
     Native objects remain owned until their destruction is confirmed.
     """
     def __init__(self, localizer=None):
@@ -160,15 +178,30 @@ class ExitWaitWindow(object):
             key = 'exit_wait.' + name
             return localizer.text(key, *args) if localizer is not None else message(key).format(*args)
 
-        body = 'body_saving' if state == 'waiting' and count == 0 else 'body_' + state
+        body = 'body_' + state
+        if state == 'waiting' and count == 0:
+            body = 'body_bonus' if spec.get('bonus_busy') else 'body_saving'
         messages = dict((name, caption(name)) for name in
-                        ('pending', 'wait', 'quit_now', 'cancel', 'close', 'hint', 'connection_error'))
+                        ('pending', 'wait', 'quit_now', 'cancel', 'close', 'hint', 'connection_error',
+                         'bonus_use', 'bonus_order', 'bonus_up', 'bonus_down'))
+        bonus = spec.get('bonus')
+        if bonus is not None:
+            battles = []
+            for index, (started_at, arena, vehicle, map_name) in enumerate(bonus['battles'], 1):
+                try:
+                    started = time.strftime('%H:%M:%S', time.localtime(started_at)) if started_at else ''
+                except (ValueError, OverflowError, OSError):
+                    started = ''
+                label = ' · '.join(part for part in (started, vehicle, map_name) if part)
+                battles.append({'id': arena, 'label': label or caption('bonus_battle', index)})
+            bonus = {'quota': bonus['quota'], 'count': caption('bonus_left', bonus['quota']),
+                     'battles': battles}
         reason = caption('reason.' + spec['reason']) if spec['reason'] else ''
         size = views._dimensions(getattr(self._parent, 'size', None)) or (1024, 768)
         return json.dumps({'state': state, 'pending_count': count, 'generation': self._generation,
                            'language': localizer.language if localizer is not None else 'en',
                            'title': caption('title_' + state), 'body': caption(body, count), 'reason': reason,
-                           'messages': messages,
+                           'messages': messages, 'bonus': bonus,
                            'viewport': {'width': size[0], 'height': size[1],
                                         'scale': views._interface_scale()}},
                           ensure_ascii=True, separators=(',', ':'))
@@ -249,12 +282,19 @@ class ExitWaitWindow(object):
             return False
         if action == 'wait' and (self._action_pending or self._spec['state'] != 'prompt'):
             return False
+        try:
+            choice = _bonus_choice(arg) if action == 'wait' else ()
+        except ValueError:
+            return False
         callback = self._on_action
         self._action_pending = True
         if action in ('cancel', 'quit_now'):
             self.close()
         try:
-            callback(action)
+            if callback(action, *choice) is False and action == 'wait':
+                if generation == self._generation and not self._closing:
+                    self._action_pending = False
+                return False
         except Exception:
             # A callback failure must not turn cancellation into permission to
             # quit. The controller owns recovery and all game-side operations.

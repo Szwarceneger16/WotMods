@@ -4,10 +4,12 @@
     if (!dialog) { return; }
     var pageTitle = document.querySelector('title');
     var ids = ['title', 'body', 'close', 'count', 'pending-label', 'wait', 'quit', 'cancel',
-        'reason', 'reason-text', 'connection', 'connection-text', 'hint'];
+        'reason', 'reason-text', 'connection', 'connection-text', 'hint', 'bonus',
+        'bonus-use', 'bonus-use-label', 'bonus-count', 'bonus-priority', 'bonus-order-label', 'bonus-order'];
     var nodes = {}, index;
     for (index = 0; index < ids.length; index += 1) { nodes[ids[index]] = document.getElementById('ew-' + ids[index]); }
-    var state = {destroyed:false, payload:null, attempt:null, nativeSeen:false, retry:null, frame:null, focused:null};
+    var state = {destroyed:false, payload:null, attempt:null, nativeSeen:false, retry:null, frame:null, focused:null,
+        bonusGeneration:null, bonusKeys:'', bonusOrder:[], bonusSelected:false, bonusQuota:0, priorityKey:''};
     function current(attempt) {
         return !state.destroyed && attempt && attempt.active && state.attempt === attempt &&
             window.engine === attempt.engine && window.viewEnv === attempt.env;
@@ -64,7 +66,101 @@
     }
     function button(node, action, generation, enabled) {
         node.disabled = !enabled;
-        node.onclick = function (event) { handled(event); dispatch(action, generation); };
+        node.onclick = function (event) {
+            handled(event);
+            var extra = action === 'wait' && state.bonusSelected && state.bonusQuota > 0 ?
+                {bonusOrder:state.bonusOrder.join(','), bonusQuota:state.bonusQuota} : null;
+            dispatch(action, generation, extra);
+        };
+    }
+    function renderPriority(battles, messages, generation) {
+        var list = nodes['bonus-order'], show = state.bonusSelected && state.bonusOrder.length > 1;
+        nodes['bonus-priority'].style.display = show ? '' : 'none';
+        var order = state.bonusOrder.map(function (id) { return battles[id]; });
+        var key = show ? JSON.stringify([order, messages.bonus_up, messages.bonus_down]) : '';
+        if (key === state.priorityKey) { return; }
+        state.priorityKey = key;
+        var scroll = list.scrollTop, focusId = document.activeElement && document.activeElement.id;
+        list.textContent = '';
+        if (!show) { return; }
+        order.forEach(function (battle, at) {
+            var item = document.createElement('li'), row = document.createElement('div'), label = document.createElement('span');
+            row.className = 'ew-bonus-row';
+            label.className = 'ew-bonus-name';
+            label.title = battle.label;
+            text(label, battle.label);
+            row.appendChild(label);
+            [-1, 1].forEach(function (direction) {
+                var button = document.createElement('button'), target = at + direction;
+                var icon = document.createElement('span');
+                var caption = direction < 0 ? messages.bonus_up : messages.bonus_down;
+                button.type = 'button';
+                button.className = 'ss-control ss-button ew-bonus-move';
+                button.id = 'ew-bonus-' + battle.id + (direction < 0 ? '-up' : '-down');
+                button.disabled = target < 0 || target >= order.length;
+                button.title = caption;
+                button.setAttribute('aria-label', caption + ' ' + battle.label);
+                icon.className = 'ss-control-label';
+                icon.setAttribute('aria-hidden', 'true');
+                text(icon, direction < 0 ? '↑' : '↓');
+                button.appendChild(icon);
+                button.onclick = function (event) {
+                    handled(event);
+                    if (button.disabled || !validGeneration(generation) || !state.bonusSelected) { return; }
+                    state.bonusOrder[at] = state.bonusOrder[target];
+                    state.bonusOrder[target] = battle.id;
+                    renderPriority(battles, messages, generation);
+                };
+                row.appendChild(button);
+            });
+            item.appendChild(row);
+            list.appendChild(item);
+        });
+        list.scrollTop = scroll;
+        var focus = focusId && document.getElementById(focusId);
+        if (focus && focus.disabled && focus.parentNode && focus.parentNode.className === 'ew-bonus-row') {
+            focus = focus.parentNode.querySelector('button:not(:disabled)');
+        }
+        if (focus && String(focusId).indexOf('ew-bonus-') === 0 && !focus.disabled) { focus.focus(); }
+    }
+    function updateBonus(value, connected) {
+        var bonus = value.state === 'prompt' && value.bonus, check = nodes['bonus-use'];
+        var show = bonus && typeof bonus.quota === 'number' && bonus.quota >= 0 && bonus.quota <= 1000 &&
+            bonus.quota % 1 === 0 && Array.isArray(bonus.battles) && bonus.battles.length > 0 && bonus.battles.length <= 64;
+        var battles = {}, keys = [];
+        if (show) {
+            show = bonus.battles.every(function (battle) {
+                if (!battle || typeof battle.id !== 'string' || !/^[1-9][0-9]{0,19}$/.test(battle.id) ||
+                    typeof battle.label !== 'string' || battles[battle.id]) { return false; }
+                battles[battle.id] = battle;
+                keys.push(battle.id);
+                return true;
+            });
+        }
+        var signature = show ? keys.slice().sort().join(',') : '';
+        if (state.bonusGeneration !== value.generation || state.bonusKeys !== signature) {
+            state.bonusGeneration = value.generation;
+            state.bonusKeys = signature;
+            state.bonusOrder = show ? keys : [];
+            state.bonusSelected = false;
+        }
+        state.bonusQuota = show ? bonus.quota : 0;
+        if (!connected || !state.bonusQuota) { state.bonusSelected = false; }
+        nodes.bonus.style.display = show ? '' : 'none';
+        check.disabled = !connected || !state.bonusQuota;
+        check.setAttribute('aria-checked', String(state.bonusSelected));
+        text(check.querySelector('.ew-bonus-mark'), state.bonusSelected ? '✓' : '');
+        text(nodes['bonus-use-label'], value.messages.bonus_use);
+        text(nodes['bonus-count'], show ? bonus.count : '');
+        text(nodes['bonus-order-label'], value.messages.bonus_order);
+        renderPriority(battles, value.messages, value.generation);
+        check.onclick = function (event) {
+            handled(event);
+            if (check.disabled || !validGeneration(value.generation) || state.payload.state !== 'prompt') { return; }
+            state.bonusSelected = !state.bonusSelected;
+            updateBonus(state.payload, true);
+            queueLayout();
+        };
     }
     function update(input) {
         if (state.destroyed) { return false; }
@@ -97,6 +193,7 @@
         button(nodes.quit, 'quit_now', generation, connected);
         button(nodes.cancel, 'cancel', generation, connected);
         button(nodes.close, 'cancel', generation, connected);
+        updateBonus(value, connected);
         dialog.setAttribute('data-state', value.state);
         var viewport = value.viewport || {}, scale = viewport.scale;
         if (typeof scale !== 'number' || !isFinite(scale) || scale <= 0 || scale > 16) { scale = 1; }
@@ -120,7 +217,14 @@
             handled(event); dispatch('cancel', state.payload.generation); return;
         }
         if (key === 'Tab' || key === 9) {
-            var buttons = [nodes.close, nodes.wait, nodes.quit, nodes.cancel].filter(function (item) {
+            var buttons = [nodes.close];
+            if (nodes.bonus.style.display !== 'none') {
+                buttons.push(nodes['bonus-use']);
+                if (nodes['bonus-priority'].style.display !== 'none') {
+                    buttons = buttons.concat(Array.prototype.slice.call(nodes['bonus-order'].querySelectorAll('button')));
+                }
+            }
+            buttons = buttons.concat([nodes.wait, nodes.quit, nodes.cancel]).filter(function (item) {
                 return !item.disabled && item.style.display !== 'none';
             });
             if (!buttons.length) { return; }
@@ -194,7 +298,9 @@
         if (state.frame !== null) { window.cancelAnimationFrame(state.frame); state.frame = null; }
         release(state.attempt); state.attempt = null; state.payload = null;
         document.removeEventListener('keydown', onKeyDown);
-        [nodes.close, nodes.wait, nodes.quit, nodes.cancel].forEach(function (node) { node.onclick = null; node.disabled = true; });
+        [nodes.close, nodes.wait, nodes.quit, nodes.cancel, nodes['bonus-use']].forEach(function (node) {
+            node.onclick = null; node.disabled = true;
+        });
     }
     window.GRZExitWait = {update:update, destroy:destroy};
     document.addEventListener('keydown', onKeyDown);

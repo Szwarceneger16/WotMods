@@ -6,6 +6,7 @@ import time
 
 from .exit_wait import ExitWaitController, ExitWaitQuitHook, LobbyMenuQuitHook, WorldDrawLease
 from .exit_wait_audio import AudioMuteLease
+from .exit_wait_bonus import ExitWaitBonus
 from .exit_wait_garage import GarageSpaceLease
 from .exit_wait_quiet import QuietWaitLease
 from .exit_wait_view import ExitWaitWindow
@@ -34,7 +35,8 @@ class ExitWaitRuntime(object):
         if dialog is None:
             dialog = ExitWaitWindow(localizer=lambda: runtime._localizer)
         self.controller = ExitWaitController(self.snapshot, self.api.schedule, self.api.cancel, dialog,
-            self.resources, self.clock, self._notice, on_dispatch=self._dispatched, on_wait=self._waiting)
+            self.resources, self.clock, self._notice, on_dispatch=self._dispatched, on_wait=self._waiting,
+            bonuses=ExitWaitBonus(runtime))
         self.quit = ExitWaitQuitHook(bw, self.controller)
         self._bind_reports(launch)
 

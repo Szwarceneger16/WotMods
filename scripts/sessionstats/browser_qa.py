@@ -18,7 +18,7 @@ PLAYWRIGHT_VERSION = '1.62.1'
 IMAGE = ('mcr.microsoft.com/playwright:v1.62.1-noble@sha256:'
          'dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e')
 UI_TESTS = ('ui_contract', 'ui-wheel', 'ui-footer', 'ui-footer-activity',
-            'ui-footer-compat', 'ui-appearance')
+            'ui-footer-compat', 'ui-appearance', 'ui-exit-wait-bonus')
 E2E_MODES = {'build': ('build', 'failures'), 'smoke': ('build', 'all'),
              'full': ('full', 'final'), 'exhaustive': ('full', 'final')}
 PULL_TIMEOUT = 600

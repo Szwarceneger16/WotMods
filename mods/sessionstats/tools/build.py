@@ -22,7 +22,7 @@ ZIP_DATE = (2026, 10, 21, 0, 0, 0)
 MAGIC27 = b'\x03\xf3\r\n'
 INSTALLED_PACKAGE = 'grz_sessions_stats.wotmod'
 EXIT_WAIT_ASSETS = ('ExitWait.html', 'exit_wait.css', 'exit_wait.js')
-EXIT_WAIT_MODULES = ('exit_wait', 'exit_wait_audio', 'exit_wait_garage', 'exit_wait_quiet',
+EXIT_WAIT_MODULES = ('exit_wait', 'exit_wait_audio', 'exit_wait_bonus', 'exit_wait_garage', 'exit_wait_quiet',
                      'exit_wait_runtime', 'exit_wait_view', 'exit_wait_window',
                      'exit_wait_window_system', 'native_battle_reports')
 BUNDLE_DOCS = ('USER_GUIDE.txt', 'CHANGELOG.md', 'LICENSE.txt', 'THIRD_PARTY.txt')

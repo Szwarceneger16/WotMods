@@ -6,6 +6,7 @@ import sys
 import unittest
 
 from test_exit_wait import BigWorld, Clock, Dialog, Render, Scheduler, State
+from grz_session_stats.exit_wait_bonus import CONFIRM_SECONDS, ELIGIBILITY_SECONDS, NativeExitBonus
 from grz_session_stats.exit_wait_runtime import ExitWaitRuntime
 from grz_session_stats.exit_wait_view import ExitWaitWindow
 from grz_session_stats.localization import Localizer, SUPPORTED, bundled_catalog, message
@@ -143,6 +144,202 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.runtime.api.exit_wait_state = switch_account
         self.assertEqual(self.world.quit(), 'native-return')
         self.assertFalse(self.dialog.shows)
+
+    def enable_bonuses(self, quota=1):
+        self.exit.reports = None
+        self.other = '610009999999'
+        self.runtime._observed_arenas.update(((self.account, self.arena), (self.account, self.other)))
+        self.rows[self.arena] = {'started_at': 2, 'vehicle_name': 'Tank A', 'map_name': 'Map A'}
+        self.rows[self.other] = {'started_at': 1, 'vehicle_name': 'Tank B', 'map_name': 'Map B'}
+        self.applied, self.requests = [], []
+        self.reports = {self.arena: object(), self.other: object()}
+        self.status = {self.arena: 'ready', self.other: 'ready'}
+        self.quota = quota
+        self.exit.controller.bonuses.native = State(
+            quota=lambda: self.quota, report=lambda account, arena: self.reports.get(arena),
+            request_report=lambda arena, callback: self.requests.append((arena, callback)),
+            eligibility=lambda arena, report: self.status[arena], apply=self.applied.append,
+            refresh_if_applied=lambda *args: None)
+
+    def finish(self, arena, outcome='win'):
+        self.rows[arena].update(_result_seen=True, complete=True, outcome=outcome, xp_received=500)
+
+    def confirm_bonus(self, arena):
+        self.rows[arena].update(xp_bonus_applied=True, xp_received=1500)
+
+    def test_lower_priority_victory_waits_for_higher_priority_result(self):
+        self.enable_bonuses()
+        self.world.quit()
+        bonus = self.dialog.shows[-1]['bonus']
+        self.assertEqual(bonus['quota'], 1)
+        self.assertEqual([row[1] for row in bonus['battles']], [self.other, self.arena])
+        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.finish(self.arena)
+        self.timer.run()
+        self.assertEqual(self.applied, [])
+        self.finish(self.other, 'loss')
+        self.timer.run()
+        self.assertEqual(self.applied, [self.arena])
+        self.assertTrue(self.dialog.updates[-1]['bonus_busy'])
+        self.timer.run()
+        self.assertFalse(self.world.quits)
+        self.confirm_bonus(self.arena)
+        self.timer.run()
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(len(self.world.quits), 1)
+        self.assertEqual(self.applied, [self.arena])
+
+    def test_reordered_wins_use_only_the_quota_the_user_saw(self):
+        self.enable_bonuses()
+        self.world.quit()
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.quota = 2
+        self.timer.run()
+        self.assertEqual(self.dialog.updates[-1]['bonus']['quota'], 2)
+        self.assertTrue(self.dialog.action('wait', (self.arena, self.other), 1))
+        self.timer.run()
+        self.assertEqual(self.applied, [self.arena])
+        self.confirm_bonus(self.arena)
+        self.timer.run()
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(len(self.world.quits), 1)
+        self.assertEqual(self.applied, [self.arena])
+
+    def test_two_bonuses_are_applied_only_after_each_previous_save(self):
+        self.enable_bonuses(quota=2)
+        self.world.quit()
+        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 2))
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(self.applied, [self.other])
+        self.confirm_bonus(self.other)
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(self.applied, [self.other, self.arena])
+        self.assertFalse(self.world.quits)
+
+    def test_no_consent_or_current_quota_means_no_bonus_action(self):
+        for selected in (False, True):
+            self.enable_bonuses()
+            self.world.quit()
+            self.finish(self.other)
+            self.finish(self.arena)
+            choice = ((self.arena, self.other), 1) if selected else ()
+            if selected:
+                self.quota = 0
+                self.timer.run()
+                self.assertEqual(self.dialog.updates[-1]['bonus']['quota'], 0)
+            self.assertTrue(self.dialog.action('wait', *choice))
+            self.timer.run()
+            self.assertEqual(self.applied, [])
+        self.assertEqual(len(self.world.quits), 2)
+
+    def test_one_missing_native_report_requested_then_next_win_can_get_bonus(self):
+        self.enable_bonuses()
+        self.reports.pop(self.other)
+        self.world.quit()
+        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual([arena for arena, unused in self.requests], [self.other])
+        self.assertEqual(self.applied, [])
+        self.requests[0][1](False)
+        self.timer.run()
+        self.assertEqual(self.applied, [self.arena])
+
+    def test_native_eligibility_can_catch_up_after_the_result(self):
+        self.enable_bonuses()
+        self.status[self.other] = 'sync'
+        self.world.quit()
+        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(self.applied, [])
+        self.status[self.other] = 'ready'
+        self.timer.run()
+        self.assertEqual(self.applied, [self.other])
+
+    def test_persistent_native_restriction_passes_to_next_win(self):
+        self.enable_bonuses()
+        self.status[self.other] = 'sync'
+        self.world.quit()
+        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.timer.run()
+        self.clock.value += ELIGIBILITY_SECONDS
+        self.timer.run()
+        self.assertEqual(self.applied, [self.arena])
+
+    def test_unconfirmed_bonus_never_gets_retried_or_closes_game(self):
+        self.enable_bonuses(quota=2)
+        self.world.quit()
+        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 2))
+        self.finish(self.other)
+        self.timer.run()
+        self.assertEqual(self.applied, [self.other])
+        self.clock.value += CONFIRM_SECONDS
+        self.timer.run()
+        self.assertEqual(self.exit.controller.model()['reason'], 'bonus_failed')
+        self.assertFalse(self.world.quits)
+        self.world.quit()
+        self.assertNotIn('bonus', self.dialog.shows[-1])
+
+    def test_invalid_priorities_and_cancellation_never_apply_bonus(self):
+        self.enable_bonuses()
+        self.world.quit()
+        window = ExitWaitWindow()
+        window._window = object()
+        window._generation = 1
+        window._spec = self.dialog.shows[-1]
+        window._on_action = self.dialog.action
+        choice = {'action': 'wait', 'generation': '1', 'bonusQuota': '1'}
+        self.assertFalse(window._dispatch(1, dict(choice, bonusOrder=self.arena + ',' + self.arena)))
+        self.assertFalse(window._dispatch(1, dict(choice, bonusOrder='-1,' + self.arena)))
+        self.assertTrue(window._dispatch(1, dict(choice, bonusOrder=self.other + ',' + self.arena)))
+        self.assertTrue(self.dialog.action('cancel'))
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.assertEqual(self.applied, [])
+        self.assertFalse(self.timer.jobs)
+
+    def test_native_account_is_checked_again_after_reading_bonus_eligibility(self):
+        self.enable_bonuses()
+
+        def eligibility(*args):
+            self.native_account = 'EU:8'
+            return 'ready'
+
+        self.exit.controller.bonuses.native.eligibility = eligibility
+        self.world.quit()
+        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.finish(self.other)
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(self.applied, [])
+        self.assertEqual(self.exit.controller.model()['reason'], 'disconnected')
+
+    def test_native_report_must_match_both_the_account_and_the_arena(self):
+        arena = int(self.arena)
+        bundle = State(results={'arenaUniqueID': arena, 'personal': {'avatar': {'accountDBID': 7}}},
+                       reusable=State(arenaUniqueID=arena))
+        self.runtime.api.posted_bundle = lambda _: bundle
+        native = NativeExitBonus(self.runtime)
+        self.assertIs(native.report((self.account,), self.arena), bundle)
+        with self.assertRaises(ValueError):
+            native.report(('EU:8',), self.arena)
+        bundle.reusable.arenaUniqueID += 1
+        with self.assertRaises(ValueError):
+            native.report((self.account,), self.arena)
 
 
 class ExitWaitGameAPITests(unittest.TestCase):

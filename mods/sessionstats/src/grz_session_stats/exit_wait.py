@@ -164,7 +164,7 @@ class WorldDrawLease(object):
 
 class ExitWaitController(object):
     def __init__(self, snapshot, schedule, cancel, dialog, render, clock, notice=None, on_dispatch=None,
-                 on_wait=None):
+                 on_wait=None, bonuses=None):
         if not all(callable(value) for value in (snapshot, schedule, cancel, clock)):
             raise ValueError('invalid_exit_wait')
         self.snapshot, self.schedule, self.cancel = snapshot, schedule, cancel
@@ -172,6 +172,7 @@ class ExitWaitController(object):
         self.notice = notice or (lambda reason: None)
         self.on_dispatch = on_dispatch
         self.on_wait = on_wait
+        self.bonuses = bonuses
         self._state, self._reason = 'idle', 'pending'
         self._generation = 0
         self._disposed = self._busy = self._releasing = False
@@ -183,16 +184,51 @@ class ExitWaitController(object):
         self._remaining, self._count = None, 0
         self._timer = self._timer_marker = None
         self._release_seen = set()
-        self._queued_wait = False
+        self._queued_wait = None
         self._force_requested = False
+        self._bonus_offer, self._bonus_busy = None, False
 
     @property
     def active(self):
         return self._state in ('checking', 'prompt', 'waiting', 'releasing', 'error')
 
     def model(self):
-        return dict(state=self._state, reason=self._reason,
-                    pending_count=self._count, remaining_seconds=self._remaining)
+        value = dict(state=self._state, reason=self._reason,
+                     pending_count=self._count, remaining_seconds=self._remaining)
+        if self._state == 'prompt' and self._bonus_offer is not None:
+            value['bonus'] = self._bonus_offer
+        if self._state == 'waiting' and self._bonus_busy:
+            value['bonus_busy'] = True
+        return value
+
+    def _offer_bonuses(self, generation):
+        if self.bonuses is None:
+            return
+        try:
+            offer = self.bonuses.offer(self._account, self._pending)
+        except Exception as error:
+            offer = None
+            LOG.debug('Exit wait bonus offer unavailable: %s', type(error).__name__)
+        if self._generation == generation and self._state == 'prompt':
+            self._bonus_offer = offer
+
+    def _advance_bonuses(self, generation, pending, now, expired):
+        if self.bonuses is None:
+            return None
+
+        def still_current():
+            if self._generation != generation or self._state != 'waiting':
+                return False
+            value, live_pending = self._read()
+            return (self._generation == generation and self._state == 'waiting' and
+                    self._valid(value, live_pending) is None)
+
+        return self.bonuses.advance(self._account, pending, now, still_current, allow_spend=not expired)
+
+    def _run_queued_wait(self):
+        queued, self._queued_wait = self._queued_wait, None
+        if queued is not None and self._state == 'prompt':
+            self.action('wait', *queued)
 
     def _notice(self, reason):
         try:
@@ -285,8 +321,11 @@ class ExitWaitController(object):
         self._args, self._kwargs = (), {}
         self._count = 0
         self._remaining = None
-        self._queued_wait = False
+        self._queued_wait = None
         self._force_requested = False
+        self._bonus_offer, self._bonus_busy = None, False
+        if self.bonuses is not None:
+            self.bonuses.cancel()
 
     def _abort(self, reason, notify=True):
         self._generation += 1
@@ -379,9 +418,9 @@ class ExitWaitController(object):
         if already_open:
             self._update()
             return
-        def action(value):
+        def action(value, bonus_order=None, bonus_quota=None):
             if self._generation == generation:
-                return self.action(value)
+                return self.action(value, bonus_order, bonus_quota)
             return False
         result = self.dialog.show(self.model(), action)
         if self._generation == generation and result is False:
@@ -418,9 +457,7 @@ class ExitWaitController(object):
                 return self._invoke()
             finally:
                 self._busy = False
-                if self._queued_wait and self._state == 'prompt':
-                    self._queued_wait = False
-                    self.action('wait')
+                self._run_queued_wait()
             return None
         self._generation += 1
         generation = self._generation
@@ -466,6 +503,9 @@ class ExitWaitController(object):
                 self._notice('timeout')
                 return self._invoke()
             self._state = 'prompt'
+            self._offer_bonuses(generation)
+            if self._generation != generation or self._disposed:
+                return None
             phase = 'show'
             self._show()
             if self._generation == generation and self.active:
@@ -482,12 +522,10 @@ class ExitWaitController(object):
             return None
         finally:
             self._busy = False
-            if self._queued_wait and self._state == 'prompt':
-                self._queued_wait = False
-                self.action('wait')
+            self._run_queued_wait()
         return None
 
-    def action(self, action):
+    def action(self, action, bonus_order=None, bonus_quota=None):
         if action not in _ACTIONS or not self.active or self._disposed:
             return False
         if action == 'quit_now':
@@ -499,8 +537,19 @@ class ExitWaitController(object):
             return True
         if self._state != 'prompt':
             return False
+        if bonus_order is not None:
+            if (self._bonus_offer is None or type(bonus_quota) not in _INTS or not 1 <= bonus_quota <= 1000 or
+                    type(bonus_order) is not tuple or len(bonus_order) != len(self._pending)):
+                return False
+            try:
+                bonus_order = tuple(map(_identity, bonus_order))
+            except ValueError:
+                return False
+            if set(bonus_order) != set(self._pending):
+                return False
         if self._busy:
-            self._queued_wait = True
+            if self._queued_wait is None:
+                self._queued_wait = bonus_order, bonus_quota
             return True
         generation = self._generation
         self._busy = True
@@ -515,6 +564,11 @@ class ExitWaitController(object):
                 return False
             self._state = 'waiting'
             self._remaining_pending(pending, now)
+            if bonus_order:
+                budget = min(bonus_quota, self._bonus_offer['quota'])
+                if budget:
+                    self.bonuses.start(self._account, bonus_order, budget)
+                    self._bonus_busy = True
             if callable(self.on_wait):
                 # Preserve native reports for every battle shown by the prompt,
                 # including results saved while the user was making a choice.
@@ -524,7 +578,7 @@ class ExitWaitController(object):
                     pass  # The stats wait still works if preserving the native report is unavailable.
                 if self._generation != generation or self._disposed:
                     return False
-            if not pending and not value['processing'] or self._expired(now):
+            if self._expired(now) or (not pending and not value['processing'] and not self._bonus_busy):
                 self._state = 'releasing'
                 self._reason = 'timeout' if self._expired(now) else 'complete'
                 if self._reason == 'timeout':self._notice('timeout')
@@ -557,20 +611,32 @@ class ExitWaitController(object):
                 self._abort(reason)
                 return
             self._remaining_pending(pending, now)
+            expired = self._expired(now)
             if self._state == 'prompt':
+                self._offer_bonuses(generation)
+                if self._generation != generation or self._disposed:
+                    return
                 if not pending and not value['processing']:
                     self._reason = 'complete'
-                elif self._expired(now):
+                elif expired:
                     self._reason = 'timeout'
-            if self._state == 'waiting' and not pending and not value['processing']:
-                self._reason, self._state = 'complete', 'releasing'
-                self._queue(0.0, release=True)
-                return
-            if self._state == 'waiting' and self._expired(now):
-                self._reason, self._state = 'timeout', 'releasing'
-                self._notice('timeout')
-                self._queue(0.0, release=True)
-                return
+            if self._state == 'waiting':
+                bonus = self._advance_bonuses(generation, pending, now, expired)
+                if self._generation != generation or self._disposed:
+                    return
+                if bonus == 'failed':
+                    self._abort('bonus_failed')
+                    return
+                self._bonus_busy = bonus == 'busy'
+                if not pending and not value['processing'] and not self._bonus_busy:
+                    self._reason, self._state = 'complete', 'releasing'
+                    self._queue(0.0, release=True)
+                    return
+                if expired and not self._bonus_busy:
+                    self._reason, self._state = 'timeout', 'releasing'
+                    self._notice('timeout')
+                    self._queue(0.0, release=True)
+                    return
             if self._state == 'waiting':
                 self.render.maintain(value)
                 if self._generation == generation and getattr(self.render, 'failed', False):
@@ -580,7 +646,7 @@ class ExitWaitController(object):
                 return
             self._update()
             if self._generation == generation:
-                self._queue(1.0 if self._state == 'prompt' else self._poll_delay(now))
+                self._queue(1.0 if self._state == 'prompt' or expired else self._poll_delay(now))
         except Exception:
             if self._generation == generation:
                 self._abort('callback_error')

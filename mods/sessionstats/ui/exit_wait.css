@@ -44,6 +44,71 @@ body { width: 540rem; }
 }
 .ew-progress + .ew-warning { margin-top: 10rem; }
 .ew-progress strong { margin-left: 10rem; color: #f0eddc; font-size: 18rem; }
+.ew-bonus {
+  margin-top: 10rem;
+  padding: 8rem 10rem;
+  border: 1rem solid #555944;
+  border-radius: 5rem;
+  background: #111309;
+  color: #bcb693;
+  font-size: 14rem;
+  line-height: 20rem;
+}
+.ew-bonus .ew-bonus-use {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 28rem;
+  text-align: left;
+  white-space: normal;
+  color: #f0eddc;
+}
+.ew-bonus-mark {
+  flex: 0 0 16rem;
+  height: 16rem;
+  margin-right: 8rem;
+  border: 1rem solid #827747;
+  border-radius: 3rem;
+  background: #252617;
+  text-align: center;
+  font-size: 13rem;
+  line-height: 14rem;
+}
+.ew-bonus-use[aria-checked="true"] .ew-bonus-mark {
+  border-color: #d5bf84;
+  color: #f5e3a5;
+}
+#ew-bonus-count { display: block; padding-left: 24rem; }
+#ew-bonus-order-label { margin: 8rem 0 3rem; }
+#ew-bonus-order {
+  max-height: 150rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 3rem 0 27rem;
+}
+#ew-bonus-order li { padding: 2rem 0; color: #e3dcc1; }
+.ew-bonus-row {
+  display: flex;
+  align-items: center;
+  gap: 5rem;
+}
+.ew-bonus-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ew-bonus-row .ew-bonus-move {
+  flex: 0 0 30rem;
+  min-width: 0;
+  min-height: 25rem;
+  margin: 0;
+  padding: 0;
+  color: #f5e3a5;
+}
+.ew-bonus + .ew-warning { margin-top: 10rem; }
 .ew-hint { margin: 11rem 0 0; color: #a9a487; font-size: 12rem; line-height: 16rem; }
 .ew-hint:empty { display: none; }
 

@@ -24,6 +24,17 @@
       <div id="ew-progress" class="ew-progress" role="status" aria-live="polite" aria-atomic="true">
         <span id="ew-pending-label">Battles still waiting</span><strong id="ew-count">—</strong>
       </div>
+      <div id="ew-bonus" class="ew-bonus" style="display:none">
+        <button id="ew-bonus-use" class="ss-control ew-bonus-use" type="button" role="checkbox" aria-checked="false" disabled>
+          <span class="ew-bonus-mark" aria-hidden="true"></span>
+          <span id="ew-bonus-use-label"></span>
+        </button>
+        <span id="ew-bonus-count" aria-live="polite"></span>
+        <div id="ew-bonus-priority" style="display:none">
+          <p id="ew-bonus-order-label"></p>
+          <ol id="ew-bonus-order" aria-labelledby="ew-bonus-order-label"></ol>
+        </div>
+      </div>
       <div id="ew-reason" class="ss-client-warning ew-warning" role="alert" style="display:none">
         <span id="ew-reason-text" class="ss-warning-message"></span>
         <span class="ss-warning-icon" aria-hidden="true"></span>
