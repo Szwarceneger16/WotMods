@@ -149,6 +149,31 @@ class GameAPI(object):
         from gui.Scaleform.daapi.view.lobby.LobbyMenu import LobbyMenu
         return LobbyMenu
 
+    def exit_wait_damage_source(self, arena_id):
+        from gui.battle_control.battle_constants import PERSONAL_EFFICIENCY_TYPE
+        from helpers import dependency
+        from skeletons.gui.battle_session import IBattleSessionProvider
+
+        avatar = self.player()
+        if avatar is None or str(getattr(avatar, 'arenaUniqueID', '')) != arena_id:
+            return None
+        session = dependency.instance(IBattleSessionProvider)
+        efficiency = session.shared.personalEfficiencyCtrl
+        vehicle_state = session.shared.vehicleState
+        own_vehicle = getattr(avatar, 'playerVehicleID', None)
+        if (efficiency is None or vehicle_state is None or not own_vehicle or
+                session.getArenaDP().getPlayerVehicleID() != own_vehicle):
+            return None
+
+        def damage():
+            # The stock damage panel uses the same ownership check when
+            # the user starts observing another player after destruction.
+            if self.player() is avatar and vehicle_state.getControllingVehicleID() == own_vehicle:
+                return efficiency.getTotalEfficiency(PERSONAL_EFFICIENCY_TYPE.DAMAGE)
+            return None
+
+        return efficiency.onTotalEfficiencyUpdated, damage
+
     def exit_wait_state(self):
         player = self.player()
         if player is None:
@@ -1597,6 +1622,8 @@ class Runtime(object):
             if first_observation:
                 self._queued_crucible = None
             self._observed_arenas.add(key)
+            if self._exit_wait is not None:
+                self._exit_wait.live_damage.track(key)
             if self._combat_beginnings.get(key) != record:
                 if self._stage_combat_capture('begin', account_key, record):
                     self._combat_beginnings[key] = record

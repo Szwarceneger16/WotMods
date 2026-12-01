@@ -26,7 +26,7 @@ function prompt(language, generation, quota, width, suppliedBattles = battles) {
   };
 }
 
-async function openExitPreview(page, errors) {
+async function openExitPreview(page, errors, nativePayload = null) {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('http://grz-exit.test/**', async route => {
     const file = path.basename(new URL(route.request().url()).pathname);
@@ -37,10 +37,16 @@ async function openExitPreview(page, errors) {
     const contentTypes = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png'};
     await route.fulfill({contentType:contentTypes[path.extname(file)], path:path.join(root, 'ui', file)});
   });
-  await page.addInitScript(() => {
+  await page.addInitScript(payload => {
     window.actions = [];
     window.model = {onAction: args => { if (args.action !== 'layout') window.actions.push(args); }};
-  });
+    if (payload) {
+      window.model.payload = payload;
+      window.isDomBuilt = true;
+      window.engine = {whenReady:Promise.resolve(), on() {}, off() {}};
+      window.viewEnv = {};
+    }
+  }, nativePayload);
   await page.goto('http://grz-exit.test/ExitWait.html');
 }
 
@@ -131,8 +137,12 @@ async function rowCenter(page, battle) {
       assert.deepEqual(await lastAction(), {action:'cancel', generation:String(index + 10)});
     }
 
-    const mousePrompt = prompt('pl', 30, 2, 360);
+    const estimate = {...battles[0], wn8:'WN8 ≈ 980', wn8_hint:catalog.pl['exit_wait.wn8_damage_hint']};
+    const mousePrompt = prompt('pl', 30, 2, 360, [estimate, battles[1], battles[2]]);
     await draw(mousePrompt);
+    const rating = list.locator('[data-battle="' + battles[0].id + '"] .ew-bonus-wn8');
+    assert.equal(await rating.textContent(), estimate.wn8);
+    assert.equal(await rating.getAttribute('title'), estimate.wn8_hint);
     await choice(battles[0]).click();
     await choice(battles[1]).click();
     const third = await rowCenter(page, battles[2]);
@@ -149,8 +159,11 @@ async function rowCenter(page, battle) {
     assert.deepEqual(await labels(), battles.map(battle => battle.label), 'hovering does not commit the order');
     assert.equal(await list.locator('[data-battle]').first().evaluate(row =>
       Number.parseFloat(getComputedStyle(row).transitionDuration) > 0 && row.style.transform !== ''), true);
-    await draw({...mousePrompt, pending_count:2});
-    assert.equal(await list.locator('.ew-bonus-dragging').count(), 1, 'a count refresh keeps the gesture');
+    await draw({...mousePrompt, pending_count:2, bonus:{...mousePrompt.bonus,
+      battles:[{...battles[0], wn8:'WN8 2250'}, battles[1], battles[2]]}});
+    assert.equal(await list.locator('.ew-bonus-dragging').count(), 1, 'a result refresh keeps the gesture');
+    assert.equal(await rating.textContent(), 'WN8 2250');
+    assert.equal(await rating.getAttribute('title'), '');
     await page.mouse.up();
     const draggedOrder = [battles[2], battles[0], battles[1]];
     assert.deepEqual(await labels(), draggedOrder.map(battle => battle.label));
@@ -215,8 +228,44 @@ async function rowCenter(page, battle) {
     } finally {
       await touchPage.close();
     }
+
+    await draw(prompt('pl', 36, 2, 360));
+    const wheel = (battle, deltaY, time, deltaX = 0) => list.locator('[data-battle="' + battle.id + '"]').evaluate(
+      (row, event) => {
+        const now = Date.now;
+        Date.now = () => event.time;
+        try {
+          return !row.dispatchEvent(new WheelEvent('wheel', {...event, bubbles:true, cancelable:true}));
+        } finally {
+          Date.now = now;
+        }
+      }, {deltaY,time,deltaX});
+    assert.equal(await wheel(battles[1], -980, 1000), true);
+    const afterWheel = [battles[1], battles[0], battles[2]];
+    assert.deepEqual(await labels(), afterWheel.map(row => row.label));
+    assert.equal(await wheel(battles[2], -140, 1230), true);
+    assert.equal(await wheel(battles[2], -140, 1599), true);
+    assert.deepEqual(await labels(), afterWheel.map(row => row.label), 'a long burst keeps the cooldown active');
+    assert.equal(await wheel(battles[2], -25, 1999, 100), false, 'horizontal input stays available');
+    assert.equal(await wheel(battles[2], -980, 1999), true);
+    const afterQuiet = [battles[1], battles[2], battles[0]];
+    assert.deepEqual(await labels(), afterQuiet.map(row => row.label));
+    assert.equal(await wheel(battles[2], 980, 2400), true);
+    assert.deepEqual(await labels(), afterWheel.map(row => row.label));
+    assert.equal(await list.evaluate(node => node.dispatchEvent(new WheelEvent('wheel', {deltaY:40, bubbles:true,
+      cancelable:true}))), true, 'scrolling the gutter is left to the list');
+
+    const nativePage = await browser.newPage({viewport:{width:360, height:640}});
+    try {
+      await openExitPreview(nativePage, errors, prompt('pl', 37, 2, 360));
+      const nativeList = nativePage.locator('#ew-bonus-order');
+      await nativeList.locator('[data-battle="' + battles[1].id + '"]').dispatchEvent('wheel', {deltaY:120, cancelable:true});
+      assert.deepEqual(await nativeList.locator('.ew-bonus-name').allTextContents(), afterWheel.map(row => row.label));
+    } finally {
+      await nativePage.close();
+    }
     assert.deepEqual(errors, []);
-    console.log('Exit wait bonus UI passed for all catalog languages, mouse drag and touch reorder');
+    console.log('Exit wait bonus UI passed for all catalog languages, mouse drag, touch and wheel reorder');
   } finally {
     await browser.close();
   }

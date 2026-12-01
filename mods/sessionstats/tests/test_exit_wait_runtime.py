@@ -3,14 +3,32 @@ from __future__ import absolute_import, unicode_literals
 
 import json
 import sys
+import types
 import unittest
 
 from test_exit_wait import BigWorld, Clock, Dialog, Render, Scheduler, State
 from grz_session_stats.exit_wait_bonus import CONFIRM_SECONDS, ELIGIBILITY_SECONDS, NativeExitBonus
-from grz_session_stats.exit_wait_runtime import ExitWaitRuntime
-from grz_session_stats.exit_wait_view import ExitWaitWindow
+from grz_session_stats.exit_wait_runtime import ExitWaitRuntime, LiveBattleDamage
+from grz_session_stats.exit_wait_view import ExitWaitWindow, _clean_model
 from grz_session_stats.localization import Localizer, SUPPORTED, bundled_catalog, message
 from grz_session_stats.runtime import GameAPI
+
+
+class DamageEvent(object):
+    def __init__(self):
+        self.handlers = []
+
+    def __iadd__(self, handler):
+        self.handlers.append(handler)
+        return self
+
+    def __isub__(self, handler):
+        self.handlers.remove(handler)
+        return self
+
+    def fire(self):
+        for handler in list(self.handlers):
+            handler({})
 
 
 class ExitWaitRuntimeTests(unittest.TestCase):
@@ -395,8 +413,92 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             native.report((self.account,), self.arena)
 
+    def test_exit_payload_keeps_numeric_pending_count_and_upgrades_damage_estimate_to_report(self):
+        self.enable_bonuses(quota=2, three_battles=True)
+        self.rows[self.arena]['vehicle_id'] = 7
+        self.service.expected_table = State(values={'7': {
+            'damage': 1000, 'frags': 1, 'spots': 1, 'defense': 1, 'wins': 0.5
+        }})
+        self.service.battle_rating = lambda arena: {'status': 'pending'}
+        events = DamageEvent()
+        self.runtime.api.exit_wait_damage_source = lambda arena: (events, lambda: 1000)
+        self.exit.live_damage.track((self.account, self.arena))
+        self.world.quit()
+        window = ExitWaitWindow(localizer=lambda: Localizer('pl'))
+        window._generation = 1
+        window._spec = _clean_model(self.dialog.shows[-1])
+        payload = json.loads(window._payload())
+        self.assertEqual(payload['pending_count'], 3)
+        self.assertIsInstance(payload['pending_count'], int)
+        self.assertEqual(payload['bonus']['quota'], 2)
+        self.assertIn('2', payload['bonus']['count'])
+        rows = dict((battle['id'], battle) for battle in payload['bonus']['battles'])
+        self.assertEqual(rows[self.arena]['wn8'], 'WN8 \u2248 980')
+        self.assertTrue(rows[self.arena]['wn8_hint'])
+        self.assertNotIn('wn8', rows[self.other])
+
+        self.finish(self.arena)
+        self.service.battle_rating = lambda arena: (
+            {'status': 'ready', 'wn8': 2250.4} if arena == self.arena else {'status': 'pending'})
+        self.timer.run()
+        window._spec = _clean_model(self.dialog.updates[-1])
+        payload = json.loads(window._payload())
+        self.assertEqual(payload['pending_count'], 2)
+        row = next(battle for battle in payload['bonus']['battles'] if battle['id'] == self.arena)
+        self.assertEqual(row['wn8'], 'WN8 2250')
+        self.assertNotIn('wn8_hint', row)
+
 
 class ExitWaitGameAPITests(unittest.TestCase):
+    def test_live_damage_uses_own_vehicle_and_ignores_spectator_and_retired_callbacks(self):
+        key = ('EU:7', '610001234567')
+        avatar = State(arenaUniqueID=int(key[1]), playerVehicleID=11)
+        sample = State(vehicle=11, damage=720, player=avatar)
+        totals = DamageEvent()
+        efficiency = State(onTotalEfficiencyUpdated=totals, getTotalEfficiency=lambda kind: sample.damage)
+        locator = State(personalEfficiencyCtrl=efficiency,
+                        vehicleState=State(getControllingVehicleID=lambda: sample.vehicle))
+        session = State(shared=locator, getArenaDP=lambda: State(getPlayerVehicleID=lambda: 11))
+        modules = dict((name, types.ModuleType(str(name))) for name in
+                       ('gui', 'gui.battle_control', 'gui.battle_control.battle_constants', 'helpers',
+                        'skeletons', 'skeletons.gui', 'skeletons.gui.battle_session'))
+        for name, module in modules.items():
+            parent, _, attribute = name.rpartition('.')
+            if parent:
+                modules[parent].__path__ = []
+                setattr(modules[parent], attribute, module)
+        modules['gui.battle_control.battle_constants'].PERSONAL_EFFICIENCY_TYPE = State(DAMAGE=3)
+        modules['helpers'].dependency = State(instance=lambda interface: session)
+        modules['skeletons.gui.battle_session'].IBattleSessionProvider = object()
+        previous = dict((name, sys.modules.get(name)) for name in modules)
+        sys.modules.update(modules)
+        try:
+            api = GameAPI.__new__(GameAPI)
+            api.bw = State(player=lambda: sample.player)
+            self.assertIsNotNone(api.exit_wait_damage_source(key[1]))
+            tracker = LiveBattleDamage(api)
+            tracker.track(key)
+            self.assertEqual(tracker.get(key), 720)
+            sample.damage = 1030
+            totals.fire()
+            self.assertEqual(tracker.get(key), 1030)
+            sample.vehicle, sample.damage = 12, 3400
+            totals.fire()
+            self.assertEqual(tracker.get(key), 1030)
+
+            old_sample = totals.handlers[0]
+            tracker.detach()
+            sample.vehicle = 11
+            old_sample({})
+            self.assertEqual(tracker.get(key), 1030)
+            self.assertEqual(totals.handlers, [])
+        finally:
+            for name, old in previous.items():
+                if old is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = old
+
     def test_live_account_subclass_does_not_depend_on_private_result_cache(self):
         class PlayerAccount(object):
             databaseID = 7

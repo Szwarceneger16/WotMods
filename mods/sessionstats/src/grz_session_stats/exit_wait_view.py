@@ -188,16 +188,21 @@ class ExitWaitWindow(object):
         bonus = spec.get('bonus')
         if bonus is not None:
             battles = []
-            for index, (started_at, arena, vehicle, map_name) in enumerate(bonus['battles'], 1):
+            for index, (started_at, arena, vehicle, map_name, rating, estimated) in enumerate(bonus['battles'], 1):
                 try:
                     started = time.strftime('%H:%M:%S', time.localtime(started_at)) if started_at else ''
                 except (ValueError, OverflowError, OSError):
                     started = ''
                 label = ' · '.join(part for part in (started, vehicle, map_name) if part)
-                battles.append({'id': arena, 'label': label or caption('bonus_battle', index)})
+                battle = {'id': arena, 'label': label or caption('bonus_battle', index)}
+                if rating is not None:
+                    battle['wn8'] = ('WN8 ≈ {0}' if estimated else 'WN8 {0}').format(rating)
+                    if estimated:
+                        battle['wn8_hint'] = caption('wn8_damage_hint')
+                battles.append(battle)
             quota = bonus['quota']
-            count = caption('bonus_unavailable') if quota is None else caption('bonus_left', quota)
-            bonus = {'quota': quota, 'count': count, 'battles': battles}
+            bonus_count = caption('bonus_unavailable') if quota is None else caption('bonus_left', quota)
+            bonus = {'quota': quota, 'count': bonus_count, 'battles': battles}
         reason = caption('reason.' + spec['reason']) if spec['reason'] else ''
         size = views._dimensions(getattr(self._parent, 'size', None)) or (1024, 768)
         return json.dumps({'state': state, 'pending_count': count, 'generation': self._generation,

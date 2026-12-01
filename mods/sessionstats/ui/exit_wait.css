@@ -136,6 +136,12 @@ body { width: 540rem; }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.ew-bonus-wn8 {
+  flex: 0 0 auto;
+  color: #d3d5d8;
+  font-size: 12rem;
+  white-space: nowrap;
+}
 .ew-bonus-row .ew-bonus-move {
   flex: 0 0 30rem;
   min-width: 0;

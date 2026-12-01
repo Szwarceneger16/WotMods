@@ -11,7 +11,8 @@
     var priorityList = nodes['bonus-order'];
     var state = {destroyed:false, payload:null, attempt:null, nativeSeen:false, retry:null, frame:null, focused:null,
         bonusGeneration:null, bonusKeys:'', bonusOrder:[], bonusSelected:{}, bonusQuota:0,
-        priorityKey:'', priorityView:null, priorityDrag:null};
+        priorityKey:'', priorityView:null, priorityDrag:null, priorityWheelAt:null};
+    var WHEEL_QUIET_MS = 400;
     function current(attempt) {
         return !state.destroyed && attempt && attempt.active && state.attempt === attempt &&
             window.engine === attempt.engine && window.viewEnv === attempt.env;
@@ -115,6 +116,32 @@
         renderPriority(view.battles, view.messages, view.generation, view.connected);
         settlePriority(previous);
     }
+    function priorityRow(target, excludeButtons) {
+        while (target && target !== priorityList && target.parentNode !== priorityList) {
+            if (excludeButtons && target.tagName === 'BUTTON') { return null; }
+            target = target.parentNode;
+        }
+        return target && target.parentNode === priorityList ? target : null;
+    }
+    function wheelPriority(event) {
+        var view = state.priorityView, delta = event.deltaY;
+        if (!view || !view.connected || state.bonusOrder.length < 2 || !validGeneration(view.generation) ||
+                state.payload.state !== 'prompt' || !command() || event.defaultPrevented || event.shiftKey ||
+                typeof delta !== 'number' || !isFinite(delta) || !delta ||
+                Math.abs(event.deltaX || 0) >= Math.abs(delta)) { return; }
+        var row = priorityRow(event.target, false);
+        if (!row) { return; } // The list gutter retains the regular overflow scroll.
+        var now = Date.now(), previous = state.priorityWheelAt;
+        state.priorityWheelAt = now;
+        if (event.cancelable === false) { return; }
+        handled(event);
+        if (state.priorityDrag || (previous !== null && now - previous < WHEEL_QUIET_MS)) { return; }
+        var rows = priorityRows(), from = rows.indexOf(row);
+        // The native wheel has the opposite vertical sign from the HTML preview.
+        var direction = delta > 0 ? 1 : -1;
+        var to = from + (state.nativeSeen ? -direction : direction);
+        if (from >= 0 && to >= 0 && to < rows.length) { movePriority(from, to, visualTops(rows)); }
+    }
     function dragCoordinate(event, touchId) {
         if (touchId === null) { return event.clientY; }
         var touches = event.changedTouches;
@@ -215,14 +242,11 @@
         }
     }
     function beginPriorityDrag(event) {
-        var view = state.priorityView, item = event.target;
+        var view = state.priorityView;
         if (!view || !view.connected || state.bonusOrder.length < 2 ||
                 !validGeneration(view.generation) || state.payload.state !== 'prompt' || !command()) { return; }
-        while (item && item !== priorityList && item.parentNode !== priorityList) {
-            if (item.tagName === 'BUTTON') { return; }
-            item = item.parentNode;
-        }
-        if (!item || item.parentNode !== priorityList) { return; }
+        var item = priorityRow(event.target, true);
+        if (!item) { return; }
         var touch = null;
         if (event.type === 'touchstart') {
             if (state.priorityDrag || !event.touches || event.touches.length !== 1 ||
@@ -250,6 +274,13 @@
         if (touch !== null) { drag.target.addEventListener('touchcancel', cancelPriorityDrag); }
         handled(event);
     }
+    function paintRating(node, battle) {
+        var rating = typeof battle.wn8 === 'string' ? battle.wn8 : '';
+        text(node, rating);
+        node.style.display = rating ? '' : 'none';
+        var hint = typeof battle.wn8_hint === 'string' ? battle.wn8_hint : '';
+        if (node.title !== hint) { node.title = hint; }
+    }
     function renderPriority(battles, messages, generation, connected) {
         var list = priorityList, multiple = state.bonusOrder.length > 1;
         var limit = Math.min(state.bonusOrder.length, state.bonusQuota);
@@ -257,12 +288,16 @@
         nodes['bonus-order-label'].style.display = multiple ? '' : 'none';
         list.className = multiple ? (connected ? 'ew-bonus-sortable' : '') : 'ew-single-battle';
         var order = state.bonusOrder.map(function (id) { return battles[id]; });
-        var key = JSON.stringify([generation, order, limit, connected, messages.bonus_use,
+        var labels = order.map(function (battle) { return [battle.id, battle.label]; });
+        var key = JSON.stringify([generation, labels, limit, connected, messages.bonus_use,
             messages.bonus_up, messages.bonus_down]);
-        if (key === state.priorityKey) { return; }
+        state.priorityView = {battles:battles, messages:messages, generation:generation, connected:connected};
+        if (key === state.priorityKey) {
+            priorityRows().forEach(function (item, at) { paintRating(item.querySelector('.ew-bonus-wn8'), order[at]); });
+            return;
+        }
         finishPriorityDrag(false, false);
         state.priorityKey = key;
-        state.priorityView = {battles:battles, messages:messages, generation:generation, connected:connected};
         var scroll = list.scrollTop, focusId = document.activeElement && document.activeElement.id;
         list.textContent = '';
         order.forEach(function (battle, at) {
@@ -310,6 +345,10 @@
                 row.appendChild(spacer);
             }
             row.appendChild(label);
+            var rating = document.createElement('span');
+            rating.className = 'ew-bonus-wn8';
+            paintRating(rating, battle);
+            row.appendChild(rating);
             if (multiple) {
                 [-1, 1].forEach(function (direction) {
                     var button = document.createElement('button'), target = at + direction;
@@ -365,6 +404,7 @@
             state.bonusKeys = signature;
             state.bonusOrder = show ? keys : [];
             state.bonusSelected = {};
+            state.priorityWheelAt = null;
         }
         state.bonusQuota = show ? (bonus.quota || 0) : 0;
         if (!connected || !state.bonusQuota) { state.bonusSelected = {}; }
@@ -516,6 +556,7 @@
         release(state.attempt); state.attempt = null; state.payload = null;
         priorityList.removeEventListener('mousedown', beginPriorityDrag);
         priorityList.removeEventListener('touchstart', beginPriorityDrag);
+        priorityList.removeEventListener('wheel', wheelPriority);
         window.removeEventListener('blur', cancelPriorityDrag);
         document.removeEventListener('keydown', onKeyDown);
         [nodes.close, nodes.wait, nodes.quit, nodes.cancel].forEach(function (node) {
@@ -525,6 +566,7 @@
     window.GRZExitWait = {update:update, destroy:destroy};
     priorityList.addEventListener('mousedown', beginPriorityDrag);
     priorityList.addEventListener('touchstart', beginPriorityDrag);
+    priorityList.addEventListener('wheel', wheelPriority);
     window.addEventListener('blur', cancelPriorityDrag);
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('beforeunload', destroy);

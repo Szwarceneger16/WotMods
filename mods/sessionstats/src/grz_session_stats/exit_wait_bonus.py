@@ -3,7 +3,8 @@ from __future__ import absolute_import, unicode_literals
 
 import logging
 
-from .normalize import _integer, integer_types
+from .core import wn8_from_totals
+from .normalize import _integer, _number, integer_types
 
 LOG = logging.getLogger('grz.sessionstats')
 REPORT_SECONDS = 12.0
@@ -96,9 +97,10 @@ class NativeExitBonus(object):
 
 class ExitWaitBonus(object):
     """Spend one official daily XP bonus at a time, in the chosen order."""
-    def __init__(self, runtime, native=None):
+    def __init__(self, runtime, native=None, live_damage=None):
         self.runtime = runtime
         self.native = native if native is not None else NativeExitBonus(runtime)
+        self.live_damage = live_damage
         self._account = self._flight = None
         self._blocked = False
         self.cancel()
@@ -130,6 +132,25 @@ class ExitWaitBonus(object):
         row = self._rows().get(arena, {})
         return row.get('xp_bonus_applied') is True and _integer(row.get('xp_received')) is not None
 
+    def _rating(self, account, arena, row):
+        service = self.runtime.active_service
+        try:
+            read_rating = getattr(service, 'battle_rating', None)
+            rating = read_rating(arena) if callable(read_rating) else {}
+            if rating.get('status') == 'ready' and _number(rating.get('wn8')) is not None:
+                return int(round(rating['wn8'])), False
+            damage = self.live_damage((account[0], arena)) if self.live_damage is not None else None
+            if damage is not None:
+                expected = service.expected_table.values.get(str(row.get('vehicle_id')))
+                if expected is not None:
+                    actual = dict(damage=damage, frags=0, spots=0, defense=0, wins=0)
+                    value = wn8_from_totals(actual, expected)
+                    if value is not None:
+                        return int(round(value)), True
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+            pass
+        return None, False
+
     def offer(self, account, arenas):
         self._scope(account)
         if self._flight is not None and self._saved(self._flight[0]):
@@ -140,8 +161,9 @@ class ExitWaitBonus(object):
         battles = []
         for arena in arenas:
             row = rows.get(arena) or contexts.get((account[0], arena), {})
+            rating, estimated = self._rating(account, arena, row)
             battles.append((row.get('started_at') or 0, arena,
-                            row.get('vehicle_name') or '', row.get('map_name') or ''))
+                            row.get('vehicle_name') or '', row.get('map_name') or '', rating, estimated))
         battles.sort(key=lambda row: (not row[0], row[0], int(row[1])))
         return {'quota': quota, 'battles': tuple(battles)}
 

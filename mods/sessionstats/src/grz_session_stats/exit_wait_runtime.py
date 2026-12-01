@@ -1,10 +1,11 @@
 """Connect the exit dialog to this launch's battle results and native UI."""
 from __future__ import absolute_import, unicode_literals
 
+from collections import OrderedDict
 import logging
 import time
 
-from .exit_wait import ExitWaitController, ExitWaitQuitHook, LobbyMenuQuitHook, WorldDrawLease
+from .exit_wait import ExitWaitController, ExitWaitQuitHook, LobbyMenuQuitHook, MAX_PENDING, WorldDrawLease
 from .exit_wait_audio import AudioMuteLease
 from .exit_wait_bonus import ExitWaitBonus
 from .exit_wait_garage import GarageSpaceLease
@@ -12,8 +13,63 @@ from .exit_wait_quiet import QuietWaitLease
 from .exit_wait_view import ExitWaitWindow
 from .exit_wait_window import OwnerWindowLease
 from .native_battle_reports import NativeBattleReports, NativeReportClient, _arena
+from .normalize import _number
 
 LOG = logging.getLogger('grz.sessionstats')
+
+
+class LiveBattleDamage(object):
+    """Keep the damage read from the player's own battle HUD for this launch."""
+    def __init__(self, api):
+        self.api = api
+        self._values = OrderedDict()
+        self._binding = None
+
+    def get(self, key):
+        return self._values.get(key)
+
+    def track(self, key):
+        if self._binding is not None and self._binding[0] == key:
+            self._binding[2]()
+            return
+        self.detach()
+        try:
+            source = getattr(self.api, 'exit_wait_damage_source', None)
+            if not callable(source):
+                return
+            binding = source(key[1])
+            if binding is None:
+                return
+            event, read = binding
+
+            def sample(*unused):
+                if self._binding is None or self._binding[2] is not sample:
+                    return
+                try:
+                    damage = _number(read())
+                except Exception:
+                    return
+                if damage is not None:
+                    self._values.pop(key, None)
+                    self._values[key] = damage
+                    if len(self._values) > MAX_PENDING:
+                        self._values.popitem(last=False)
+
+            self._binding = key, event, sample
+            event += sample
+            sample()
+        except Exception:
+            self.detach()
+
+    def detach(self):
+        binding, self._binding = self._binding, None
+        if binding is None:
+            return
+        _, event, callback = binding
+        try:
+            event -= callback
+        except Exception:
+            pass
 
 
 class ExitWaitRuntime(object):
@@ -22,6 +78,7 @@ class ExitWaitRuntime(object):
         self.clock = clock or getattr(time, 'monotonic', getattr(time, 'clock', time.time))
         self.reports, self.menu = None, None
         self._hook_diagnostics = None
+        self.live_damage = LiveBattleDamage(self.api)
         bw = self.api.bw
         garage = GarageSpaceLease(bw)
 
@@ -36,7 +93,7 @@ class ExitWaitRuntime(object):
             dialog = ExitWaitWindow(localizer=lambda: runtime._localizer)
         self.controller = ExitWaitController(self.snapshot, self.api.schedule, self.api.cancel, dialog,
             self.resources, self.clock, self._notice, on_dispatch=self._dispatched, on_wait=self._waiting,
-            bonuses=ExitWaitBonus(runtime))
+            bonuses=ExitWaitBonus(runtime, live_damage=self.live_damage.get))
         self.quit = ExitWaitQuitHook(bw, self.controller)
         self._bind_reports(launch)
 
@@ -156,6 +213,7 @@ class ExitWaitRuntime(object):
             lambda arena: self._saved(service._state['battles'], arena), lambda: self._token() == token)
 
     def poll(self, service):
+        self.live_damage.detach()
         self.ensure()
         self.resources.recover_if_needed()
         self.resources.prepare(self.snapshot())
@@ -165,6 +223,7 @@ class ExitWaitRuntime(object):
                 self.reports.restore(token, service.store.directory, lambda: self._token() == token)
 
     def close(self):
+        self.live_damage.detach()
         try:
             self.controller.dispose()
         finally:
