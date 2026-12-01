@@ -65,33 +65,52 @@ class AimSettlingTest(unittest.TestCase):
         return reading['text'], reading['condition']
 
     def test_green_waits_for_the_native_floor_and_a_fresh_confirmation(self):
-        self.assertEqual(('~0.02 s', None), self._reading(self._sample(10.0, 1.009, 1.003)))
-        self.assertEqual(('~0.01 s', None), self._reading(self._sample(10.1, 1.003, 1.003)))
+        self.assertEqual(('~0.11 s', None), self._reading(self._sample(10.0, 1.009, 1.003)))
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(10.1, 1.003, 1.003)))
         self.now = 10.18
-        self.assertEqual(('~0.01 s', None), self._reading(self.probe.poll()))
+        self.assertEqual(('~0.10 s', None), self._reading(self.probe.poll()))
         # A small stationary-floor difference can remain after the circle stops.
         self.assertEqual(('0.00 s', True), self._reading(self._sample(10.2, 1.003, 1.003)))
 
     def test_shrinking_floor_and_camera_change_restart_confirmation(self):
-        self.assertEqual(('~0.01 s', None), self._reading(self._sample(20.0, 1.009, 1.009)))
-        self.assertEqual(('~0.01 s', None), self._reading(self._sample(20.1, 1.004, 1.004)))
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(20.0, 1.009, 1.009)))
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(20.1, 1.004, 1.004)))
         self.assertEqual(('0.00 s', True), self._reading(self._sample(20.2, 1.004, 1.004)))
         self.handler.ctrlModeName = 'sniper'
-        self.assertEqual(('~0.01 s', None), self._reading(self._sample(20.3, 1.004, 1.004)))
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(20.3, 1.004, 1.004)))
 
-    def test_mismatched_marker_uses_the_strict_stationary_estimate(self):
+    def test_mismatched_marker_keeps_the_countdown_gray(self):
         # A cached server marker can disagree with the current own-vehicle factor.
-        sample = self._sample(30.0, 1.006, 1.012, cached_current=1.012)
-        self.assertEqual(core.estimate_remaining(1.006, 1.0, 2.0), sample['remaining_s'])
-        self.assertIsNone(self._reading(sample)[1])
+        self._sample(30.0, 1.006, 1.012, cached_current=1.012)
+        sample = self._sample(30.1, 1.006, 1.012, cached_current=1.012)
+        self.assertEqual(('~0.11 s', None), self._reading(sample))
 
     def test_forced_marker_refresh_cannot_confirm_full_aim(self):
         self._sample(35.0, 1.006, 1.006, forced=True)
         sample = self._sample(35.1, 1.006, 1.006, forced=True)
-        self.assertEqual(('~0.02 s', None), self._reading(sample))
+        self.assertEqual(('~0.11 s', None), self._reading(sample))
 
     def test_large_bloom_keeps_a_positive_countdown_without_reading_marker(self):
         self.avatar._PlayerAvatar__dispersionInfo = (1.0, 0.2, 0.2, 0.2, 2.0, 0.3)
         sample = self._sample(40.0, 1.05, 1.05)
-        self.assertEqual(('~0.02 s', None), self._reading(sample))
+        self.assertEqual(('~0.11 s', None), self._reading(sample))
         self.assertEqual(0, self.angle_reads)
+
+    def test_fractional_noise_near_the_floor_does_not_hold_a_gray_hundredth(self):
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(50.0, 1.0008, 1.0)))
+        self.assertEqual(('~0.04 s', None), self._reading(self._sample(50.06, 1.0003, 1.0)))
+        self.assertEqual(('0.00 s', True), self._reading(self._sample(50.1, 1.0006, 1.0)))
+        self.assertEqual(('0.00 s', True), self._reading(self._sample(50.2, 1.0001, 1.0)))
+        self.assertIsNone(self._reading(self._sample(50.3, 1.05, 1.0))[1])
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(50.4, 1.0, 1.0)))
+
+    def test_native_marker_and_own_aim_fallback_share_one_radius_scale(self):
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(60.0, 1.0005, 1.0005)))
+        sample = self._sample(60.1, 1.0005, 1.0005, forced=True)
+        self.assertEqual(('0.00 s', True), self._reading(sample))
+
+    def test_consecutive_small_changes_can_still_add_up_to_visible_shrinkage(self):
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(70.0, 1.0020, 1.0020)))
+        self.assertEqual(('~0.04 s', None), self._reading(self._sample(70.06, 1.0014, 1.0014)))
+        self.assertEqual(('~0.10 s', None), self._reading(self._sample(70.11, 1.0008, 1.0008)))
+        self.assertEqual(('0.00 s', True), self._reading(self._sample(70.21, 1.0008, 1.0008)))
