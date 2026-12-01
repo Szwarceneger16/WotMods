@@ -115,7 +115,9 @@ def preview_files(version):
     camo = base64.b64encode((ROOT/'ui'/'session_stats_camo.png').read_bytes()).decode('ascii')
     css = presentation['panel_css'].replace('url("session_stats_camo.png")', 'url("data:image/png;base64,'+camo+'")')
     js = (ROOT/'ui'/'session_stats.js').read_text(encoding='utf-8')
+    wn8 = (ROOT/'ui'/'wn8.js').read_text(encoding='utf-8')
     html = html.replace('<link rel="stylesheet" href="session_stats.css">', '<style>\n'+css+'\n</style>')
+    html = html.replace('<script src="wn8.js"></script>', '<script>\n'+wn8+'\n</script>')
     html = re.sub(r'<script(?: type="module")? src="session_stats.js"></script>',
                   lambda m:'<script>\n'+js+'\n</script>', html)
     controller = (ROOT/'preview/controller.js').read_text(encoding='utf-8')

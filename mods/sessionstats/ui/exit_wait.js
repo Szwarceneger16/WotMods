@@ -2,6 +2,7 @@
     'use strict';
     var dialog = document.getElementById('ew-dialog');
     if (!dialog) { return; }
+    var wn8Display = window.GRZSessionStatsWN8;
     var pageTitle = document.querySelector('title');
     var ids = ['title', 'body', 'close', 'count', 'pending-label', 'wait', 'quit', 'cancel',
         'reason', 'reason-text', 'connection', 'connection-text', 'hint', 'bonus',
@@ -274,10 +275,10 @@
         if (touch !== null) { drag.target.addEventListener('touchcancel', cancelPriorityDrag); }
         handled(event);
     }
-    function paintRating(node, battle) {
-        var rating = typeof battle.wn8 === 'string' ? battle.wn8 : '';
-        text(node, rating);
-        node.style.display = rating ? '' : 'none';
+    function paintRating(node, battle, messages) {
+        var visible = wn8Display && wn8Display.color(battle.wn8);
+        node.style.display = visible ? '' : 'none';
+        if (visible) { wn8Display.renderInline(node, battle.wn8, messages.wn8); }
         var hint = typeof battle.wn8_hint === 'string' ? battle.wn8_hint : '';
         if (node.title !== hint) { node.title = hint; }
     }
@@ -293,7 +294,9 @@
             messages.bonus_up, messages.bonus_down]);
         state.priorityView = {battles:battles, messages:messages, generation:generation, connected:connected};
         if (key === state.priorityKey) {
-            priorityRows().forEach(function (item, at) { paintRating(item.querySelector('.ew-bonus-wn8'), order[at]); });
+            priorityRows().forEach(function (item, at) {
+                paintRating(item.querySelector('.ew-bonus-wn8'), order[at], messages);
+            });
             return;
         }
         finishPriorityDrag(false, false);
@@ -346,8 +349,8 @@
             }
             row.appendChild(label);
             var rating = document.createElement('span');
-            rating.className = 'ew-bonus-wn8';
-            paintRating(rating, battle);
+            rating.className = 'ss-map-battle-wn8 ew-bonus-wn8';
+            paintRating(rating, battle, messages);
             row.appendChild(rating);
             if (multiple) {
                 [-1, 1].forEach(function (direction) {

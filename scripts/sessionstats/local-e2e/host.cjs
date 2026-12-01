@@ -140,6 +140,7 @@ async function serve(source, inventory) {
     return ['/'+relative,file];
   }));
   staticFiles.set('/session_stats.js', path.join(ui, 'session_stats.js'));
+  staticFiles.set('/wn8.js', path.join(ui, 'wn8.js'));
   staticFiles.set('/session_stats.css', path.join(ui, 'session_stats.css'));
   staticFiles.set('/session_stats_camo.png', path.join(ui, 'session_stats_camo.png'));
   const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',

@@ -433,7 +433,8 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(payload['bonus']['quota'], 2)
         self.assertIn('2', payload['bonus']['count'])
         rows = dict((battle['id'], battle) for battle in payload['bonus']['battles'])
-        self.assertEqual(rows[self.arena]['wn8'], 'WN8 \u2248 980')
+        self.assertEqual(rows[self.arena]['wn8'], 980)
+        self.assertEqual(payload['messages']['wn8'], 'WN8')
         self.assertTrue(rows[self.arena]['wn8_hint'])
         self.assertNotIn('wn8', rows[self.other])
 
@@ -445,7 +446,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         payload = json.loads(window._payload())
         self.assertEqual(payload['pending_count'], 2)
         row = next(battle for battle in payload['bonus']['battles'] if battle['id'] == self.arena)
-        self.assertEqual(row['wn8'], 'WN8 2250')
+        self.assertEqual(row['wn8'], 2250)
         self.assertNotIn('wn8_hint', row)
 
 

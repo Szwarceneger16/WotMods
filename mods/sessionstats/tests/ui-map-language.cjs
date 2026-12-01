@@ -99,7 +99,7 @@ module.exports=async({browser,nativeHost,check})=>{
   try{
     await legacy.route('http://grz-language-legacy.test/**',async route=>{
       const name=new URL(route.request().url()).pathname.slice(1);
-      if(!['SessionStats.html','session_stats.js','session_stats.css','session_stats_camo.png'].includes(name)){await route.abort();return;}
+      if(!['SessionStats.html','session_stats.js','session_stats.css','session_stats_camo.png','wn8.js'].includes(name)){await route.abort();return;}
       await route.fulfill({contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html',body:fs.readFileSync(path.join(root,'ui',name))});
     });
     await legacy.goto('http://grz-language-legacy.test/SessionStats.html');

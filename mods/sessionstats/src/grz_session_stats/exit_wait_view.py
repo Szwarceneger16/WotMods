@@ -175,9 +175,11 @@ class ExitWaitWindow(object):
         state, count = spec['state'], spec['pending_count']
         localizer = self._localizer() if self._localizer is not None else None
 
-        def caption(name, *args):
-            key = 'exit_wait.' + name
+        def translated(key, *args):
             return localizer.text(key, *args) if localizer is not None else message(key).format(*args)
+
+        def caption(name, *args):
+            return translated('exit_wait.' + name, *args)
 
         body = 'body_' + state
         if state == 'waiting' and count == 0:
@@ -185,6 +187,7 @@ class ExitWaitWindow(object):
         messages = dict((name, caption(name)) for name in
                         ('pending', 'wait', 'quit_now', 'cancel', 'close', 'hint', 'connection_error',
                          'bonus_use', 'bonus_order', 'bonus_up', 'bonus_down'))
+        messages['wn8'] = translated('metric.wn8')
         bonus = spec.get('bonus')
         if bonus is not None:
             battles = []
@@ -196,7 +199,7 @@ class ExitWaitWindow(object):
                 label = ' · '.join(part for part in (started, vehicle, map_name) if part)
                 battle = {'id': arena, 'label': label or caption('bonus_battle', index)}
                 if rating is not None:
-                    battle['wn8'] = ('WN8 ≈ {0}' if estimated else 'WN8 {0}').format(rating)
+                    battle['wn8'] = rating
                     if estimated:
                         battle['wn8_hint'] = caption('wn8_damage_hint')
                 battles.append(battle)

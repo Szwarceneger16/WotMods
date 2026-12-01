@@ -22,6 +22,7 @@ ZIP_DATE = (2026, 10, 21, 0, 0, 0)
 MAGIC27 = b'\x03\xf3\r\n'
 INSTALLED_PACKAGE = 'grz_sessions_stats.wotmod'
 EXIT_WAIT_ASSETS = ('ExitWait.html', 'exit_wait.css', 'exit_wait.js')
+SHARED_PANEL_ASSETS = ('session_stats.css', 'wn8.js')
 EXIT_WAIT_MODULES = ('exit_wait', 'exit_wait_audio', 'exit_wait_bonus', 'exit_wait_garage', 'exit_wait_quiet',
                      'exit_wait_runtime', 'exit_wait_view', 'exit_wait_window',
                      'exit_wait_window_system', 'native_battle_reports')
@@ -95,7 +96,7 @@ def check_package(path):
         dialog, = [item for item in registry if item['id'] == 'R.mods.grz.sessionstats.views.ExitWait']
         assert dialog['path'] == 'coui://gui/gameface/mods/grz_session_stats/ExitWait.html', 'Wrong exit dialog layout'
         assert dialog['parameters'].get('entrance') == 'ExitWait' and dialog['parameters'].get('impl') == 'gameface'
-        for asset in EXIT_WAIT_ASSETS + ('session_stats.css',):
+        for asset in EXIT_WAIT_ASSETS + SHARED_PANEL_ASSETS:
             assert 'res/gui/gameface/mods/grz_session_stats/' + asset in names, 'Exit dialog asset missing: ' + asset
         for name in EXIT_WAIT_MODULES:
             assert 'res/scripts/client/gui/mods/grz_session_stats/' + name + '.pyc' in names, 'Exit dialog module missing: ' + name
@@ -138,8 +139,8 @@ def main():
     dist = ROOT / 'dist'
     dist.mkdir(exist_ok=True)
     package = dist / ('grz.sessionstats_'+version_tag+'.wotmod')
-    required = ('SessionStats.html', 'session_stats.css', 'session_stats.js',
-                'session_stats_camo.png', 'footer.js', 'footer.css', 'postbattle.js', 'postbattle.css') + EXIT_WAIT_ASSETS
+    required = ('SessionStats.html', 'session_stats.js', 'session_stats_camo.png', 'footer.js',
+                'footer.css', 'postbattle.js', 'postbattle.css') + SHARED_PANEL_ASSETS + EXIT_WAIT_ASSETS
     for name in required:
         if not (ROOT/'ui'/name).is_file():
             raise RuntimeError('UI file missing: '+name)

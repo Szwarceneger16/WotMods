@@ -17,6 +17,7 @@ function prompt(language, generation, quota, width, suppliedBattles = battles) {
     'pending', 'wait', 'quit_now', 'cancel', 'close', 'hint', 'connection_error',
     'bonus_use', 'bonus_order', 'bonus_up', 'bonus_down'
   ].map(name => [name, get(name)]));
+  messages.wn8 = catalog[language]['metric.wn8'];
   return {
     state:'prompt', reason:'', generation, language, pending_count:suppliedBattles.length,
     title:get('title_prompt'), body:get('body_prompt'), messages,
@@ -30,7 +31,7 @@ async function openExitPreview(page, errors, nativePayload = null) {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('http://grz-exit.test/**', async route => {
     const file = path.basename(new URL(route.request().url()).pathname);
-    if (!['ExitWait.html', 'exit_wait.js', 'exit_wait.css', 'session_stats.css', 'session_stats_camo.png'].includes(file)) {
+    if (!['ExitWait.html', 'exit_wait.js', 'exit_wait.css', 'session_stats.css', 'session_stats_camo.png', 'wn8.js'].includes(file)) {
       await route.abort();
       return;
     }
@@ -137,12 +138,17 @@ async function rowCenter(page, battle) {
       assert.deepEqual(await lastAction(), {action:'cancel', generation:String(index + 10)});
     }
 
-    const estimate = {...battles[0], wn8:'WN8 ≈ 980', wn8_hint:catalog.pl['exit_wait.wn8_damage_hint']};
+    const estimate = {...battles[0], wn8:980, wn8_hint:catalog.pl['exit_wait.wn8_damage_hint']};
     const mousePrompt = prompt('pl', 30, 2, 360, [estimate, battles[1], battles[2]]);
     await draw(mousePrompt);
     const rating = list.locator('[data-battle="' + battles[0].id + '"] .ew-bonus-wn8');
-    assert.equal(await rating.textContent(), estimate.wn8);
+    const figure = rating.locator('.ss-map-battle-wn8-value');
+    const label = rating.locator('.ss-map-battle-wn8-label');
+    const inkColor = node => node.evaluate(element => getComputedStyle(element).color);
+    assert.equal(await rating.textContent(), 'WN8 980');
     assert.equal(await rating.getAttribute('title'), estimate.wn8_hint);
+    assert.equal(await inkColor(figure), 'rgb(215, 182, 0)');
+    assert.equal(await inkColor(label), await inkColor(figure));
     await choice(battles[0]).click();
     await choice(battles[1]).click();
     const third = await rowCenter(page, battles[2]);
@@ -160,10 +166,16 @@ async function rowCenter(page, battle) {
     assert.equal(await list.locator('[data-battle]').first().evaluate(row =>
       Number.parseFloat(getComputedStyle(row).transitionDuration) > 0 && row.style.transform !== ''), true);
     await draw({...mousePrompt, pending_count:2, bonus:{...mousePrompt.bonus,
-      battles:[{...battles[0], wn8:'WN8 2250'}, battles[1], battles[2]]}});
+      battles:[{...battles[0], wn8:2250}, {...battles[1], wn8:0}, battles[2]]}});
     assert.equal(await list.locator('.ew-bonus-dragging').count(), 1, 'a result refresh keeps the gesture');
     assert.equal(await rating.textContent(), 'WN8 2250');
     assert.equal(await rating.getAttribute('title'), '');
+    assert.equal(await inkColor(figure), 'rgb(74, 146, 183)');
+    assert.equal(await inkColor(label), await inkColor(figure));
+    const zero = list.locator('[data-battle="' + battles[1].id + '"] .ss-wn8-low-ink');
+    assert.equal(await zero.textContent(), '0');
+    assert.equal(await inkColor(zero), 'rgb(0, 0, 0)');
+    assert.equal(await zero.evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(180, 192, 166, 0.65)');
     await page.mouse.up();
     const draggedOrder = [battles[2], battles[0], battles[1]];
     assert.deepEqual(await labels(), draggedOrder.map(battle => battle.label));

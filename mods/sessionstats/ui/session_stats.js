@@ -3,6 +3,8 @@
     'use strict';
     var root = document.getElementById('grz-session-stats');
     if (!root) { return; }
+    var wn8Display = window.GRZSessionStatsWN8;
+    var wn8Color = wn8Display.color, paintWN8 = wn8Display.paintValue, paintWN8Caption = wn8Display.paintCaption;
 
     var state = { scope: 'launch', group: 'vehicles', payload: null,
         dialog: false, bound: false, nativeSession: false, binding: null, retry: null, retryDelay: 100, actionError: null,
@@ -670,63 +672,6 @@
     }
     function quantityClass(value) {
         return !hasNumber(value) ? ' ss-unknown' : (value > 0 ? ' ss-positive' : (value < 0 ? ' ss-negative' : ''));
-    }
-    // WoT-Life's published WN8 thresholds and swatches.
-    function wn8Color(value) {
-        if (typeof value !== 'number' || !isFinite(value) || value < 0) { return null; }
-        value = Math.round(value);
-        var limits = [300, 600, 900, 1250, 1600, 1900, 2350, 2900];
-        var colors = ['#000000', '#cd3333', '#d77900', '#d7b600', '#6d9521', '#4c762e', '#4a92b7', '#83579d', '#5a3175'];
-        for (var index = 0; index < limits.length; index += 1) {
-            if (value < limits[index]) { return colors[index]; }
-        }
-        return colors[colors.length - 1];
-    }
-    function paintWN8Ink(node, black) {
-        var owner = node.querySelector('.ss-extreme-number') || node;
-        var ink = owner.querySelector('.ss-wn8-low-ink');
-        if (!black) {
-            if (ink) {
-                var text = ink.textContent;
-                owner.removeChild(ink);
-                owner.textContent = text;
-            }
-            return;
-        }
-        if (!ink) {
-            ink = owner.ownerDocument.createElement('span');
-            ink.className = 'ss-wn8-low-ink';
-            ink.textContent = owner.textContent;
-            owner.textContent = '';
-            owner.appendChild(ink);
-        }
-        // A muted translucent backing makes black digits readable at history size.
-        // Keep it on the figure only, without changing the cell's layout box.
-        ink.style.backgroundColor = 'rgba(180,192,166,0.65)';
-        ink.style.borderRadius = '2rem';
-        ink.style.boxShadow = 'none';
-        ink.style.fontWeight = 'bold';
-    }
-    function paintWN8(node, value) {
-        var color = wn8Color(value);
-        paintWN8Ink(node, color === '#000000');
-        node.style.color = color || '';
-        // Black digits use their muted backing; colored ratings keep their halo.
-        node.style.textShadow = color === '#000000' ? 'none' :
-            color ? '0 0 0.7rem rgba(212,204,176,0.35)' : '';
-        if (color) { node.setAttribute('data-wn8-value', String(Math.round(value))); }
-        else { node.removeAttribute('data-wn8-value'); }
-        return node;
-    }
-    function paintWN8Caption(node, value) {
-        var color = wn8Color(value);
-        paintWN8Ink(node, false);
-        node.style.color = color && color !== '#000000' ? color : '';
-        node.style.textShadow = 'none';
-        node.removeAttribute('data-wn8-value');
-        if (color) { node.setAttribute('data-wn8-caption-value', String(Math.round(value))); }
-        else { node.removeAttribute('data-wn8-caption-value'); }
-        return node;
     }
     function paintWN8Card(card, value) {
         var color = wn8Color(value), border = card.querySelector('.ss-wn8-card-border');
@@ -3868,8 +3813,7 @@
                     append(identity, element('div', 'ss-map-battle-date', date(battle.started_at, true)));
                     appendOutcome(row, battle, 'ss-map-battle-outcome');
                     var rating = append(row, element('span', 'ss-map-battle-wn8'));
-                    paintWN8Caption(append(rating, element('span', 'ss-map-battle-wn8-label', t('metric.wn8') + ' ')), battle.wn8);
-                    paintWN8(append(rating, element('span', 'ss-map-battle-wn8-value', integer(battle.wn8))), battle.wn8);
+                    wn8Display.renderInline(rating, battle.wn8, t('metric.wn8'), t('format.missing'));
                     var open = append(row, element('button', 'ss-control ss-button ss-map-battle-open'));
                     open.type = 'button'; open.setAttribute('data-battle-id', String(battle.id));
                     append(open, element('span', 'ss-control-label', t('maps.open_battle')));

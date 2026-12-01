@@ -76,6 +76,7 @@ class BuildContracts(unittest.TestCase):
             'res/gui/gameface/mods/grz_session_stats/exit_wait.css': b'exit styles',
             'res/gui/gameface/mods/grz_session_stats/exit_wait.js': b'exit actions',
             'res/gui/gameface/mods/grz_session_stats/session_stats.css': b'shared styles',
+            'res/gui/gameface/mods/grz_session_stats/wn8.js': b'shared rating',
             'res/gui/gameface/mods/grz_session_stats/session_stats_camo.png': b'texture',
             'res/grz_session_stats/wn8exp.json': (self.build.ROOT/'data/wn8exp.json').read_bytes(),
             languages: (self.build.ROOT/'data/languages.json').read_bytes(),
@@ -91,7 +92,8 @@ class BuildContracts(unittest.TestCase):
         for missing in (module, modules + 'exit_wait_view.pyc', resource,
                         'res/gui/gameface/mods/grz_session_stats/ExitWait.html',
                         'res/gui/gameface/mods/grz_session_stats/exit_wait.css',
-                        'res/gui/gameface/mods/grz_session_stats/exit_wait.js'):
+                        'res/gui/gameface/mods/grz_session_stats/exit_wait.js',
+                        'res/gui/gameface/mods/grz_session_stats/wn8.js'):
             write(dict((key, value) for key, value in entries.items() if key != missing))
             with self.assertRaises((AssertionError, KeyError)):
                 self.build.check_package(package)
