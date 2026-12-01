@@ -349,7 +349,7 @@ class Overlay(object):
         return self._reading_value
 
     def update(self, sample, config, language, visible, settings_open=False,
-               controls_visible=False, reading_visible=True):
+               controls_visible=False):
         if self.closed or self.failed:
             return
         context = sample.get('context')
@@ -392,7 +392,7 @@ class Overlay(object):
                         all(finite(v) and -1 <= v <= 1 for v in offset)):
                     aim = ((offset[0] + 1) * width / 2.0,
                            (1 - offset[1]) * height / 2.0)
-                elif not config['enabled'] and controls_visible:
+                elif controls_visible:
                     aim = (width / 2.0, height / 2.0)
                 else:
                     self.hide()
@@ -405,7 +405,7 @@ class Overlay(object):
                 mode = 'unknown'
             position = self._position(config, mode)
             reading = None
-            if config['enabled'] and reading_visible:
+            if config['enabled']:
                 reading = self._reading(sample, config, language)
             signature = (tuple(viewport), tuple(aim), mode, scale, position,
                          config['enabled'], config['hud_font_px'],
@@ -442,7 +442,6 @@ class Overlay(object):
                                 (255, 255, 255, 255), 0.12)
                 self._text('main', reading['text'], x, y,
                            config['hud_font_px'] * scale, viewport, colour)
-            if reading is not None:
                 self._placement = {
                     'mode': mode, 'viewport': tuple(viewport),
                     'scale': position_scale, 'center': (x, y),

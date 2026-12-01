@@ -12,6 +12,8 @@ Dalmierz pokazuje odległość do punktu celowania lub widocznego pojazdu. W obu
 
 To configure it, open **Rangefinder** in the garage footer. In battle hold Ctrl and use the controls next to the readout. Both artillery cameras use the distance already calculated by the game. With **Replace the stock distance readout** enabled, other cameras also reuse the stock distance when available. This option is off by default and hides the stock text while Rangefinder displays a distance. The stock readout is restored when the replacement is unavailable.
 
+The move handle works while the panel shows `-- m`. Drag it while holding Ctrl to save the panel position for the current camera.
+
 In third-person and sniper views, Rangefinder samples the existing line of sight less often away from the configured distance threshold. Measurements stop when the battle HUD is hidden or the player no longer controls a live vehicle.
 
 The ZIP includes the same OpenWG Gameface package used by compatible WotMods for the garage button. GRZ Rangefinder works without the other reticle mod. When both are present, the position editor shows the other readout at its saved position and highlights overlap between active readouts. Moving one readout saves its own position.

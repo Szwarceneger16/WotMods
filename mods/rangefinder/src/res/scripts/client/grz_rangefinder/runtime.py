@@ -36,6 +36,7 @@ PROBE_DIAGNOSTICS = frozenset((
     'collision_data_unavailable', 'target_unavailable',
     'target_visibility_unavailable', 'target_state_unavailable',
     'target_position_unavailable', 'distance_unavailable',
+    'stock_distance_unavailable', 'stock_marker_unavailable',
 ))
 
 
@@ -669,8 +670,10 @@ class Runtime(object):
             self._stock_rangefinder.restore()
 
     def _stock_status_changed(self):
-        if self._stock_requested and not self._stock_syncing:
-            self._battle_wakeup()
+        if self._stock_requested:
+            self.log('stock_' + self._stock_rangefinder.status)
+            if not self._stock_syncing:
+                self._battle_wakeup()
 
     def _measurement_interval(self):
         if self._sample.get('mode') in ARTILLERY_MODES:
@@ -818,14 +821,11 @@ class Runtime(object):
             if ctrl and visible:
                 cursor = self.gui.mcursor()
                 active = self._interaction_allowed(cursor=cursor, ctrl=ctrl, visible=visible)
-            mode = self._sample.get('mode')
             eligible = visible and self._sample.get('context') == 'battle' and self._sample.get('battle_eligible')
-            arty = mode in ARTILLERY_MODES
-            distance_available = self._sample.get('available') is True
-            show_reading = distance_available or (not arty and not replace_reading)
-            if eligible and (active or (enabled and show_reading)):
+            if eligible and (enabled or active):
+                # The owned frame and its drag handle also render with "-- m".
                 self.overlay.update(self._sample, self._display_config(), self.language(), True,
-                                    settings_open, controls_visible=active, reading_visible=show_reading)
+                                    settings_open, controls_visible=active)
                 self._idle_suspended = False
             elif not self._idle_suspended:
                 # Hide on transient loss of visibility without dropping warmed
@@ -835,9 +835,10 @@ class Runtime(object):
                 else:
                     self.overlay.suspend()
                 self._idle_suspended = True
-            readout_visible = bool(eligible and enabled and show_reading and self.overlay.has_readout())
-            self._sync_stock(readout_visible and replace_reading and distance_available)
-            self._position_tracking = readout_visible and not ctrl
+            panel_visible = bool(eligible and enabled and self.overlay.has_readout())
+            distance_available = self._sample.get('available') is True
+            self._sync_stock(panel_visible and replace_reading and distance_available)
+            self._position_tracking = panel_visible and not ctrl
             if ((context_changed and self.footer is not None) or
                     (settings_open and (self._settings_publish_at is None or
                      now < self._settings_publish_at or

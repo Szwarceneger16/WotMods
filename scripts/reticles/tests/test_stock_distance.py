@@ -8,7 +8,7 @@ from test_native_scene import MODULES, Value
 
 HAS_RANGEFINDER = any(native.__package__ == 'grz_rangefinder' for _, native, _ in MODULES)
 if HAS_RANGEFINDER:
-    from grz_rangefinder import core, runtime, stock_rangefinder
+    from grz_rangefinder import core, hud, runtime, stock_rangefinder
 
 
 class Event(object):
@@ -56,6 +56,8 @@ class Panel(object):
 
 
 class RangefinderScenario(RuntimeScenario):
+    aim_position = (512, 384)
+
     def poll(self, measure, stock_distance, prefer_stock):
         sample = RuntimeScenario.poll(self, measure)
         arty = self.mode in ('strategic', 'arty')
@@ -63,7 +65,25 @@ class RangefinderScenario(RuntimeScenario):
             distance = stock_distance(self.mode)
             if distance or (arty and distance == 0):
                 sample.update(available=bool(distance), distance_m=distance or None)
+        sample.update(viewport=(1024, 768), aim_position=self.aim_position,
+                      kind='surface' if sample['available'] else 'none')
         return sample
+
+    def use_hud_overlay(self):
+        runner = self.runtime
+        gui = runner.gui
+        gui.Simple = lambda texture: Value()
+        gui.Text = lambda text: Value()
+        gui.addRoot = lambda component: None
+        for enum, member in (('eSizeMode', 'PIXEL'), ('ePositionMode', 'CLIP'),
+                             ('eHAnchor', 'CENTER'), ('eVAnchor', 'CENTER'),
+                             ('eMaterialFX', 'BLEND'), ('eFilterType', 'LINEAR')):
+            value = Value()
+            setattr(value, member, member)
+            setattr(gui.Simple, enum, value)
+        runner.overlay = hud.Overlay(gui, runner.world, lambda path: True)
+        runner._interaction_allowed = lambda **kwargs: True
+        return runner.overlay
 
 
 @unittest.skipUnless(HAS_RANGEFINDER, 'The distance runtime belongs to Rangefinder')
@@ -171,6 +191,78 @@ class StockDistanceTest(unittest.TestCase):
         self.assertIsNone(runner.overlay.distance)
         self.assertEqual('inactive', runner._stock_rangefinder.status)
         self.assertEqual([], panel.calls)
+
+    def test_ctrl_can_move_the_owned_artillery_frame_with_no_distance(self):
+        for mode, anchor in (('strategic', (512, 384)), ('arty', None)):
+            scenario = self._scenario(mode)
+            runner = scenario.runtime
+            runner.store.data = core.with_mode_position(runner.store.data, mode, 18, -67)
+            scenario.aim_position = anchor
+            scenario.distance = None
+            scenario.ctrl = True
+            overlay = scenario.use_hud_overlay()
+            scenario.tick()
+            self.assertEqual('-- m', overlay.components['main'].text)
+            self.assertTrue(overlay.components['back'].visible)
+            self.assertEqual((530, 317), overlay.placement()['center'])
+            self.assertEqual({'move', 'settings', 'toggle'}, set(overlay.controls))
+            self.assertEqual('inactive', runner._stock_rangefinder.status)
+
+            viewport = overlay.viewport
+            cursor = Value()
+            x, y = overlay.controls['move'][:2]
+            cursor.position = hud.clip_position(x, y, viewport)[:2]
+            runner._clicks.update(False, True, 'move')
+            self.assertEqual('move', overlay.hit_test(cursor.position))
+            self.assertTrue(runner._placement_input(cursor, True, True, 'move'))
+
+            def save(config):
+                runner.store.data = config
+                return True
+
+            runner.store.save = save
+            deferred = []
+
+            def defer(callback):
+                deferred.append(callback)
+                return True
+
+            runner._defer = defer
+            cursor.position = hud.clip_position(x + 75, y + 32, viewport)[:2]
+            self.assertTrue(runner._placement_input(cursor, True, True, None))
+            scenario.tick()
+            self.assertEqual((605, 349), overlay.placement()['center'])
+            self.assertTrue(runner._placement_input(cursor, False, True, 'move'))
+            self.assertEqual(1, len(deferred))
+            deferred.pop()()
+            self.assertEqual((93, -35), core.mode_position(runner.store.data, mode))
+            self.assertEqual((0, 80), core.mode_position(runner.store.data, 'sniper'))
+
+    def test_factory_label_hides_when_owned_panel_first_shows_a_distance(self):
+        scenario = self._scenario('strategic')
+        scenario.distance = None
+        panel = self.app.panel = Panel(63, view_id=1)
+        overlay = scenario.use_hud_overlay()
+        runner = scenario.runtime
+        scenario.tick()
+        self.assertEqual('-- m', overlay.components['main'].text)
+        self.assertEqual('inactive', runner._stock_rangefinder.status)
+        self.assertEqual([], panel.calls)
+        center = overlay.placement()['center']
+
+        panel.view_id = 3
+        scenario.tick()
+        self.assertEqual('63.0 m', overlay.components['main'].text)
+        self.assertEqual(center, overlay.placement()['center'])
+        self.assertEqual('hidden', runner._stock_rangefinder.status)
+        self.assertEqual([('clear', True)], panel.calls)
+
+        runner.store.data['hide_stock_rangefinder'] = False
+        panel.setDistance(71)
+        scenario.tick()
+        self.assertEqual('71.0 m', overlay.components['main'].text)
+        self.assertEqual(center, overlay.placement()['center'])
+        self.assertEqual([('clear', True), ('show', '71 m')], panel.calls)
 
     def test_intercepts_presentation_and_restores_current_stock_value(self):
         panel = self.app.panel = Panel(300)
