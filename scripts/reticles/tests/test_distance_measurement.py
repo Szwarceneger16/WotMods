@@ -67,14 +67,51 @@ class DistanceMeasurementTest(unittest.TestCase):
         self.assertEqual([], self.rays)
         self.assertEqual([], self.casts)
 
-    def test_factory_artillery_display_skips_measurement_entirely(self):
+    def test_both_artillery_modes_use_stock_meters_without_running_a_measurement(self):
+        requests = []
+
+        def distance(mode):
+            requests.append(mode)
+            return 317
+
+        self.player.getOwnVehiclePosition = self._ray
+        for mode in ('strategic', 'arty'):
+            self.handler.ctrlModeName = mode
+            for prefer_stock in (False, True):
+                result = self.probe.poll(stock_distance=distance, prefer_stock=prefer_stock)
+                self.assertEqual((317, 'surface'), (result['distance_m'], result['kind']))
+        self.assertEqual(['strategic', 'strategic', 'arty', 'arty'], requests)
+        self.assertEqual([], self.rays)
+        self.assertEqual([], self.casts)
+
+    def test_artillery_waits_when_the_current_stock_panel_has_no_distance(self):
         self.handler.ctrlModeName = 'arty'
         self.player.getOwnVehiclePosition = self._ray
-        result = self.probe.poll(artillery_measure=False)
+        result = self.probe.poll(stock_distance=lambda mode: 0)
         self.assertTrue(result['battle_eligible'])
         self.assertFalse(result['available'])
-        self.assertEqual('artillery_native_display', result['reason'])
+        self.assertEqual('stock_distance_unavailable', result['reason'])
         self.assertEqual([], self.rays)
+        self.assertEqual([], self.casts)
+
+    def test_direct_fire_replacement_reuses_stock_meters_and_keeps_surface_fallback(self):
+        self.handler.ctrlModeName = 'sniper'
+        result = self.probe.poll(stock_distance=lambda mode: 128, prefer_stock=True)
+        self.assertEqual((128, 'vehicle'), (result['distance_m'], result['kind']))
+        self.assertEqual([], self.rays)
+        self.assertEqual([], self.casts)
+
+        result = self.probe.poll(stock_distance=lambda mode: 0, prefer_stock=True)
+        self.assertEqual((8.0, 'surface'), (result['distance_m'], result['kind']))
+        self.assertEqual(1, len(self.casts))
+
+    def test_eligibility_check_never_reads_stock_distance(self):
+        requests = []
+        self.handler.ctrlModeName = 'strategic'
+        result = self.probe.poll(measure=False, stock_distance=requests.append)
+        self.assertTrue(result['battle_eligible'])
+        self.assertFalse(result['available'])
+        self.assertEqual([], requests)
         self.assertEqual([], self.casts)
 
     def test_unavailable_or_initial_artillery_marker_does_not_cast(self):

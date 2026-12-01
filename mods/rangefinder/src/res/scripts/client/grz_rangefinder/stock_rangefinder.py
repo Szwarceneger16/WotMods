@@ -37,6 +37,13 @@ def _distance_label(distance):
     return i18n.makeString(INGAME_GUI.DISTANCE_METERS, meters=distance)
 
 
+def _view_id(mode):
+    from gui.battle_control.battle_constants import CROSSHAIR_VIEW_ID
+    from gui.battle_control.controllers.crosshair_proxy import getCrosshairViewIDByCtrlMode
+    view_id = getCrosshairViewIDByCtrlMode(mode)
+    return None if view_id == CROSSHAIR_VIEW_ID.UNDEFINED else view_id
+
+
 class StockRangefinder(object):
     def __init__(self):
         self.status = 'inactive'
@@ -46,6 +53,7 @@ class StockRangefinder(object):
         self._panel_signal = None
         self._proxy = None
         self._view_signals = []
+        self._registered_panel = None
         self._owner = None
         self._hook = None
         self._prior = _INHERITED
@@ -70,18 +78,31 @@ class StockRangefinder(object):
         self._watch()
         return self._refresh(app, clear=False)
 
-    def artillery_distance(self):
-        """Read the client's displayed meters when the marker is transiently absent."""
-        if self._app_getter is None:
-            return None
+    def register_panel(self, panel):
+        self._registered_panel = panel
+
+    def unregister_panel(self, panel):
+        matched = panel is not None and panel is self._registered_panel
+        if matched:
+            self._registered_panel = None
+        return matched or (panel is not None and panel is self._owner)
+
+    def _active_panel(self, app=None):
+        panel = self._registered_panel
+        if panel is not None and panel._isDAAPIInited():
+            return panel
+        if app is None and self._app_getter is not None:
+            app = self._app_getter()
+        return _stock_crosshair(app)
+
+    def distance(self, mode):
+        """Return the numeric HUD cache for this camera, including its zero sentinel."""
         try:
-            from gui.battle_control.battle_constants import CROSSHAIR_VIEW_ID
-            owner = self._owner
-            if owner is None or not owner._isDAAPIInited():
-                owner = _stock_crosshair(self._app_getter())
-            if owner is not None and owner.getViewID() == CROSSHAIR_VIEW_ID.STRATEGIC:
-                distance = owner.getDistance()
-                if type(distance) is int and distance > 0:
+            view_id = _view_id(mode)
+            panel = self._active_panel() if view_id is not None else None
+            if panel is not None and panel.getViewID() == view_id:
+                distance = panel.getDistance()
+                if type(distance) is int and 0 <= distance <= 10000000:
                     return distance
         except Exception:
             pass
@@ -136,7 +157,7 @@ class StockRangefinder(object):
 
     def _refresh(self, app, clear):
         try:
-            owner = _stock_crosshair(app)
+            owner = self._active_panel(app)
             if owner is None:
                 self._unbind()
                 self._set_status('panel_not_ready')

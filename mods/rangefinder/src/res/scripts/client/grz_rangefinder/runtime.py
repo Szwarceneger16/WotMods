@@ -8,6 +8,7 @@ import os
 import time
 
 from . import VERSION, battle_activity, preview_catalog
+from .client import ARTILLERY_MODES
 from .core import SettingsStore, validate_config, with_mode_position
 from .hud import ClickTracker, Overlay, finite
 from .preview_catalog import translations
@@ -357,9 +358,6 @@ class Runtime(object):
             self.log('settings_saved')
             if not (self.store.data['enabled'] and self.store.data['hide_stock_rangefinder']):
                 self._sync_stock(False)
-                if self._sample.get('mode') in ('strategic', 'arty'):
-                    self.overlay.hide()
-                    self._position_tracking = False
             if self._arena is not None:
                 self._battle_wakeup()
             if not was_enabled or not self.store.data['enabled']:
@@ -675,7 +673,7 @@ class Runtime(object):
             self._battle_wakeup()
 
     def _measurement_interval(self):
-        if self._sample.get('mode') in ('strategic', 'arty'):
+        if self._sample.get('mode') in ARTILLERY_MODES:
             return MEASUREMENT_SECONDS
         value = self._sample.get('distance_m')
         threshold = self.store.data['threshold_m']
@@ -762,6 +760,8 @@ class Runtime(object):
             arena = getattr(player, 'arena', None)
             if player is not self._avatar or arena is not self._arena:
                 self._avatar, self._arena = player, arena
+                if arena is None:
+                    self._stock_rangefinder.register_panel(None)
                 set_battle = getattr(self.log, 'set_battle', None)
                 if arena is not None and set_battle is not None:
                     set_battle(True)
@@ -791,17 +791,11 @@ class Runtime(object):
             sample_due = (self._sample_time is None or
                           (periodic_poll and
                            (now < self._sample_time or now + 1e-6 >= self._sample_time + interval)))
+            replace_reading = self.store.data['hide_stock_rangefinder']
             if sample_due or (measure and not self._sample_measured):
-                replace_reading = self.store.data['hide_stock_rangefinder']
                 self._sample = self.probe.poll(
-                    measure=measure, artillery_measure=replace_reading)
-                if (measure and replace_reading and self._sample.get('battle_eligible') and
-                        self._sample.get('mode') in ('strategic', 'arty') and
-                        self._sample.get('reason') == 'stock_marker_unavailable'):
-                    distance = self._stock_rangefinder.artillery_distance()
-                    if distance is not None:
-                        self._sample.update(available=True, distance_m=distance,
-                                            kind='surface', reason='ok')
+                    measure=measure, stock_distance=self._stock_rangefinder.distance,
+                    prefer_stock=replace_reading)
                 self._sample_time = now
                 self._sample_measured = bool(measure)
                 context = self._sample.get('context', 'unavailable')
@@ -826,14 +820,9 @@ class Runtime(object):
                 active = self._interaction_allowed(cursor=cursor, ctrl=ctrl, visible=visible)
             mode = self._sample.get('mode')
             eligible = visible and self._sample.get('context') == 'battle' and self._sample.get('battle_eligible')
-            arty = mode in ('strategic', 'arty')
+            arty = mode in ARTILLERY_MODES
             distance_available = self._sample.get('available') is True
-            replace_reading = self.store.data['hide_stock_rangefinder']
-            self._sync_stock(bool(eligible and enabled and replace_reading and
-                                  distance_available and not self.overlay.failed))
-            stock_hidden = self._stock_rangefinder.status == 'hidden'
-            show_reading = (distance_available and (stock_hidden or not arty)
-                            if replace_reading else not arty)
+            show_reading = distance_available or (not arty and not replace_reading)
             if eligible and (active or (enabled and show_reading)):
                 self.overlay.update(self._sample, self._display_config(), self.language(), True,
                                     settings_open, controls_visible=active, reading_visible=show_reading)
@@ -846,10 +835,9 @@ class Runtime(object):
                 else:
                     self.overlay.suspend()
                 self._idle_suspended = True
-            self._position_tracking = bool(eligible and enabled and show_reading and not ctrl and
-                                           self.overlay.has_readout())
-            if stock_hidden and not self.overlay.has_readout():
-                self._sync_stock(False)
+            readout_visible = bool(eligible and enabled and show_reading and self.overlay.has_readout())
+            self._sync_stock(readout_visible and replace_reading and distance_available)
+            self._position_tracking = readout_visible and not ctrl
             if ((context_changed and self.footer is not None) or
                     (settings_open and (self._settings_publish_at is None or
                      now < self._settings_publish_at or
@@ -892,7 +880,13 @@ class Runtime(object):
         if not self.running:
             return
         try:
-            if getattr(event, 'alias', None) != self._consumables_alias:
+            alias = getattr(event, 'alias', None)
+            if alias == self._crosshair_alias:
+                self._sync_stock(False)
+                self._stock_rangefinder.register_panel(getattr(event, 'componentPy', None))
+                self._battle_wakeup()
+                return
+            if alias != self._consumables_alias:
                 return
             self.panel = getattr(event, 'componentPy', None)
             self._context_changed()
@@ -905,8 +899,14 @@ class Runtime(object):
         if not self.running:
             return
         try:
-            if (getattr(event, 'alias', None) == self._consumables_alias and
-                    getattr(event, 'componentPy', None) is self.panel):
+            alias = getattr(event, 'alias', None)
+            panel = getattr(event, 'componentPy', None)
+            if alias == self._crosshair_alias:
+                if self._stock_rangefinder.unregister_panel(panel):
+                    self._sync_stock(False)
+                    self._battle_wakeup()
+                return
+            if alias == self._consumables_alias and panel is self.panel:
                 self.panel = None
                 self._context_changed()
         except Exception:
@@ -917,6 +917,7 @@ class Runtime(object):
         from gui.shared.events import ComponentEvent
         from gui.Scaleform.genConsts.BATTLE_VIEW_ALIASES import BATTLE_VIEW_ALIASES
         self._consumables_alias = BATTLE_VIEW_ALIASES.CONSUMABLES_PANEL
+        self._crosshair_alias = BATTLE_VIEW_ALIASES.CROSSHAIR_PANEL
         for event, callback in ((ComponentEvent.COMPONENT_REGISTERED, self._component_registered),
                                 (ComponentEvent.COMPONENT_UNREGISTERED, self._component_unregistered)):
             try:
@@ -960,6 +961,7 @@ class Runtime(object):
         battle_activity.unbind(self)
         self._cancel_drag()
         self._sync_stock(False)
+        self._stock_rangefinder.register_panel(None)
         self.running = False
         self.generation += 1
         self.context_epoch += 1

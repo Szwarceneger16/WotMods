@@ -1,10 +1,9 @@
 # -*- coding: ascii -*-
 """Read-only client adapter for the private rangefinder.
 
-Artillery uses the client's cached gun marker and its distance convention.
-Other cameras measure the first scene intersection along the view ray.
-Distances originate at the own vehicle reference point. Only plain HUD data
-leaves this adapter. No entity or world position is cached.
+Artillery uses the stock readout when available and can fall back to the gun
+marker. Other cameras measure along the view ray unless the stock readout is
+being replaced and has a value. Only plain HUD data leaves this adapter.
 """
 from __future__ import absolute_import
 
@@ -115,7 +114,8 @@ class ClientProbe(object):
     measurement is disabled, no intersection exists, or a read fails.
     ``measure=False`` is the UI-wake path: it does not resolve scene bindings,
     get an origin, construct a ray, collide, inspect targets or compute range.
-    ``artillery_measure=False`` leaves both artillery modes to the client HUD.
+    ``stock_distance(mode)`` provides the game's cached integer meters. Zero
+    means the current stock panel has no distance; None means no matching panel.
     """
 
     def __init__(self, bigworld=None, gui=None, ray_getter=None, collide=None,
@@ -362,7 +362,7 @@ class ClientProbe(object):
             raise
         return self._distance_from_hit(result, hit, direct, start, direction, origin, own_id)
 
-    def poll(self, measure=True, artillery_measure=True):
+    def poll(self, measure=True, stock_distance=None, prefer_stock=False):
         result = self._base()
         self._common(result)
         try:
@@ -387,8 +387,6 @@ class ClientProbe(object):
             handler = player.inputHandler
             result['mode'] = _mode(handler.ctrlModeName)
             crosshair = player.guiSessionProvider.shared.crosshair
-            self._ui_context(crosshair, result,
-                             need_ray=measure and result['mode'] not in ARTILLERY_MODES)
         except Exception:
             result['reason'] = 'controllers_unavailable'
             return result
@@ -418,16 +416,25 @@ class ClientProbe(object):
             result['reason'] = 'vehicle_context_unavailable'
             return result
         result['battle_eligible'] = True
-        if not measure:
-            result['reason'] = 'measurement_disabled'
-            return result
-        if result['mode'] in ARTILLERY_MODES and not artillery_measure:
-            result['reason'] = 'artillery_native_display'
-            return result
         try:
-            reading = (self._stock_marker_distance(player, result)
-                       if result['mode'] in ARTILLERY_MODES else
-                       self._ray_distance(player, result, own_id))
+            mode = result['mode']
+            artillery = mode in ARTILLERY_MODES
+            native = None
+            if measure and stock_distance is not None and (artillery or prefer_stock):
+                native = stock_distance(mode)
+            self._ui_context(crosshair, result, need_ray=measure and not artillery and not native)
+            if not measure:
+                result['reason'] = 'measurement_disabled'
+                return result
+            if native:
+                reading = (native, 'surface' if artillery else 'vehicle')
+            elif not artillery:
+                reading = self._ray_distance(player, result, own_id)
+            elif native is None:
+                reading = self._stock_marker_distance(player, result)
+            else:
+                result['reason'] = 'stock_distance_unavailable'
+                return result
             if reading is None:
                 return result
             # An arena/player switch during a native read must not display old
