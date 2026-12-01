@@ -8,10 +8,23 @@ changes only; a Medkit-only PR does **not** compile Session Statistics.
 ## Downloading a PR installer
 
 Open the successful **Validate Session Stats PR** run in GitHub Actions and
-download `Session-Stats-v<version>.zip` from **Artifacts**. The validated
-installer ZIP is uploaded with `archive: false`, so it is directly installable
-without extracting an extra Actions wrapper. PR artifacts expire after 14
-days and do not become public GitHub Releases.
+download `Session-Stats-v<version>_<run>.zip` from **Artifacts**. For example,
+with `0.9.39` published, a validation run numbered `308` produces
+`Session-Stats-v0.9.40_308.zip`. Rerunning that job adds its attempt number, as in
+`Session-Stats-v0.9.40_308_2.zip`.
+
+The validation job uses the production version rule to choose the base version
+from the Latest Release and the source `VERSION` file. The underscore suffix
+identifies the ZIP from the validation run. The installed `.wotmod` keeps its
+stable filename and its metadata uses the base version. Public releases use
+`Session-Stats-v<version>.zip`.
+
+The verified installer is uploaded directly with `archive: false`. You can
+extract it straight into the game folder. PR artifacts expire after 14 days.
+
+The PR build uses the WoT EU version reported by the update check and verifies
+that the installer targets that version. If the check yields no version, the
+PR build uses the builder's default game client target.
 
 The PR job runs CPython 3 and CPython 2.7 logic tests, Chromium UI tests,
 reproducibility checks and a full six-asset checksum verification before
