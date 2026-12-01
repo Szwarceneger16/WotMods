@@ -1,6 +1,7 @@
 """Minimize and restore the current game window when supported."""
 from __future__ import absolute_import, unicode_literals
 
+import logging
 import os
 import sys
 
@@ -12,6 +13,16 @@ except NameError:
 STATUS_NAMES = tuple('exit_wait_window_' + name for name in (
     'owned', 'failed', 'supported', 'mode_known', 'mode', 'minimized', 'user_restored', 'preflights', 'attempts', 'minimizations',
     'restore_attempts', 'restorations', 'source_refusals', 'unsupported', 'faults'))
+
+LOG = logging.getLogger('grz.sessionstats')
+_SW_SHOWNORMAL = 1
+_SW_SHOWMAXIMIZED = 3
+_SW_SHOWNOACTIVATE = 4
+_SW_MINIMIZE = 6
+
+
+def _can_minimize(window):
+    return not window[5] and window[4] == (_SW_SHOWMAXIMIZED if window[6] else _SW_SHOWNORMAL)
 
 
 def _native_backend():
@@ -108,18 +119,19 @@ class _WindowsBackend(object):
 
     def minimize(self, identity):
         current = self.inspect(identity)
-        if current[4] != 1 or current[5] or current[6]:
+        if not _can_minimize(current):
             return False
-        self.u.ShowWindow(identity[0], 6)  # SW_MINIMIZE; result is PRIOR visibility.
+        self.u.ShowWindow(identity[0], _SW_MINIMIZE)  # Result is prior visibility.
         return self.inspect(identity)[5]
 
     def restore(self, identity):
         current = self.inspect(identity)
         if not current[5]:
             return True
-        self.u.ShowWindow(identity[0], 4)  # SW_SHOWNOACTIVATE; never foreground.
+        # Windows restores the previous size, including a maximized state.
+        self.u.ShowWindow(identity[0], _SW_SHOWNOACTIVATE)
         current = self.inspect(identity)
-        return not current[5] and not current[6] and current[4] == 1
+        return not current[5] and current[4] == identity[4] and current[6] == identity[6]
 
 
 def _state(value):
@@ -182,7 +194,7 @@ class OwnerWindowLease(object):
             if (generation != self._generation or self.bw.player() is not player or
                     not self._scope(snapshot) or generation != self._generation):
                 return False
-            self._supported = bool(_state(target) and target[4] == 1 and not target[5] and not target[6])
+            self._supported = bool(_state(target) and _can_minimize(target))
             self.failed = not self._supported
             if self.failed:self._count('unsupported')
             return self._supported
@@ -204,37 +216,49 @@ class OwnerWindowLease(object):
         generation = self._generation
         self._attempted = True
         self._count('attempts')
+        outcome, show = 'fault', 0
         try:
             if not self._scope(snapshot):
+                outcome = 'scope_unavailable'
                 self._count('source_refusals');self.failed = True
                 return False
             self._player, self._account = self.bw.player(), snapshot['account']
             if self._backend() is None:
+                outcome = 'backend_unavailable'
                 self._count('unsupported');self.failed = True
                 return False
             target = self.backend.pick()
             if (generation != self._generation or self.bw.player() is not self._player or
                     not self._scope(snapshot) or generation != self._generation):
+                outcome = 'scope_changed'
                 return False
             if not _state(target):
+                outcome = 'window_unavailable'
                 self._count('unsupported');self.failed = True
                 return False
+            show = target[4]
             if target[5]:
+                outcome = 'already_minimized'
                 return True  # Already minimized by the user: acquire no lease.
-            if target[4] != 1 or target[6]:
+            if not _can_minimize(target):
+                outcome = 'placement_unsupported'
                 self._count('unsupported');self.failed = True
                 return False
             self._supported = True
             self._target, self._owned = target, True
             if not self.backend.minimize(target):
+                outcome = 'minimize_unconfirmed'
                 raise ValueError('window_not_minimized')
             current = self.backend.inspect(target)
             if generation != self._generation or not self._owned:
+                outcome = 'scope_changed'
                 return False
             if (not _state(current) or current[:4] != target[:4] or not current[5] or
                     self.bw.player() is not self._player):
+                outcome = 'minimize_unconfirmed'
                 raise ValueError('window_not_minimized')
             self._minimized = True;self._count('minimizations');self.failed = False
+            outcome = 'minimized'
             return True
         except Exception:
             self._count('faults');self.failed = True
@@ -242,6 +266,10 @@ class OwnerWindowLease(object):
             return False
         finally:
             self._busy = False
+            try:
+                LOG.info('Exit wait window: outcome=%s show=%s', outcome, show)
+            except Exception:
+                pass
             if self._restore_requested:
                 self._restore_requested = False
                 self.restore()
