@@ -6,6 +6,7 @@ an account, stops a worker, reads history or changes graphics preferences.
 """
 from __future__ import absolute_import, unicode_literals
 
+import logging
 import math
 
 try:
@@ -17,6 +18,7 @@ MAX_PENDING = 64
 MAX_SECONDS = 960
 REGISTRY = '_grz_sessionstats_exit_wait'
 _ACTIONS = ('wait', 'quit_now', 'cancel')
+LOG = logging.getLogger('grz.sessionstats')
 
 
 def _finite(value):
@@ -427,8 +429,12 @@ class ExitWaitController(object):
         self._continuation, self._args, self._kwargs = continuation, tuple(args), dict(kwargs or {})
         self._normal_fallback = normal_fallback
         self._busy = True
+        LOG.info('Exit wait request: origin=%s', 'menu' if normal_fallback is not None else 'native')
+        phase = 'snapshot'
         try:
             value, pending = self._read()
+            LOG.info('Exit wait decision: mode=%s ready=%s pending=%s processing=%s storage_error=%s',
+                     value['mode'], value['ready'], len(pending), value['processing'], value['storage_error'])
             now = self._now()
             if self._generation != generation or self._disposed:
                 return None
@@ -452,6 +458,7 @@ class ExitWaitController(object):
             self._remaining_pending(pending, now)
             if value['storage_error']:
                 self._state, self._reason = 'error', 'storage_error'
+                phase = 'show'
                 self._show()
                 return None
             if self._expired(now):
@@ -459,11 +466,15 @@ class ExitWaitController(object):
                 self._notice('timeout')
                 return self._invoke()
             self._state = 'prompt'
+            phase = 'show'
             self._show()
             if self._generation == generation and self.active:
+                LOG.info('Exit wait dialog created: state=%s', self._state)
+                phase = 'poll'
                 self._queue(self._poll_delay(now))
-        except Exception:
+        except Exception as error:
             if self._generation == generation and self._continuation is not None:
+                LOG.warning('Exit wait failure: stage=%s exception=%s', phase, type(error).__name__)
                 self._notice('source_error')
                 return self._invoke()
             if self._invoke_serial != serial:
@@ -504,6 +515,15 @@ class ExitWaitController(object):
                 return False
             self._state = 'waiting'
             self._remaining_pending(pending, now)
+            if callable(self.on_wait):
+                # Preserve native reports for every battle shown by the prompt,
+                # including results saved while the user was making a choice.
+                try:
+                    self.on_wait(dict(value, pending=tuple(sorted(self._pending.items()))))
+                except Exception:
+                    pass  # The stats wait still works if preserving the native report is unavailable.
+                if self._generation != generation or self._disposed:
+                    return False
             if not pending and not value['processing'] or self._expired(now):
                 self._state = 'releasing'
                 self._reason = 'timeout' if self._expired(now) else 'complete'
@@ -516,13 +536,6 @@ class ExitWaitController(object):
             if getattr(self.render, 'failed', False):
                 self._abort('render_error')
                 return False
-            if callable(self.on_wait):
-                try:
-                    self.on_wait(value)
-                except Exception:
-                    pass  # The stats wait still works if preserving the native report is unavailable.
-                if self._generation != generation or self._disposed:
-                    return False
             self._update()
             return True
         except Exception:
@@ -698,7 +711,7 @@ class LobbyMenuQuitHook(object):
             def normal_prompt():
                 return current(menu, *args, **kwargs)
 
-            if self.wrapper is not menu_quit or not self.quit_hook.ensure():
+            if self.wrapper is not menu_quit or not callable(getattr(self.quit_hook.bw, 'quit', None)):
                 return normal_prompt()
             return self.quit_hook.controller.request_quit(self._quit_client, normal_fallback=normal_prompt)
 

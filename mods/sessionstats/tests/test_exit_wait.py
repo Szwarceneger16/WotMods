@@ -101,6 +101,19 @@ class ExitWaitTests(unittest.TestCase):
         self.assertFalse(self.calls);self.assertEqual(self.timer.history[-1][0],1.0)
         self.controller.action('wait');self.assertFalse(self.calls);self.timer.run()
         self.assertEqual(len(self.calls),1)
+
+    def test_wait_preserves_all_prompt_targets_when_results_arrive_before_the_click(self):
+        target = (('99', None), ('100', None))
+        captured = []
+        self.controller.on_wait = lambda snapshot: captured.append(tuple(sorted(snapshot['pending'])))
+        for remaining in ((), (('100', None),)):
+            self.state['pending'] = target
+            self.assertIsNone(self.request())
+            self.state['pending'] = remaining
+            self.assertTrue(self.controller.action('wait'))
+            self.assertTrue(self.controller.action('cancel'))
+        self.assertEqual(captured, [tuple(sorted(target))] * 2)
+        self.assertFalse(self.calls)
     def test_wait_requires_durable_empty_pending_and_processing_then_a_separate_tick(self):
         self.wait();self.assertEqual(self.render.suspends,1)
         self.state.update(pending=(),processing=True);self.timer.run()
@@ -305,6 +318,19 @@ class LobbyMenuQuitTests(unittest.TestCase):
         self.assertEqual(self.vanilla, [1, 1])
         self.assertEqual(self.bw.quits, [])
         self.assertEqual(self.routes, [])
+
+    def test_menu_prompts_and_preserves_a_replaced_engine_quit_callable(self):
+        foreign_calls = []
+        self.bw.quit = lambda: foreign_calls.append('native')
+        self.assertFalse(self.quit_hook.ensure())
+        self.assertIsNone(self.menu.quitClick())
+        self.assertEqual(self.dialog.shows[-1]['pending_count'], 1)
+        self.assertTrue(self.controller.action('wait'))
+        self.snapshot['pending'] = ()
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(foreign_calls, ['native'])
+        self.assertEqual(self.vanilla, [])
 
     def test_automatic_close_dispatches_native_quit_once_without_requesting_confirmation(self):
         self.menu.quitClick()

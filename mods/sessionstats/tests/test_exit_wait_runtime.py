@@ -2,12 +2,14 @@
 from __future__ import absolute_import, unicode_literals
 
 import json
+import sys
 import unittest
 
 from test_exit_wait import BigWorld, Clock, Dialog, Render, Scheduler, State
 from grz_session_stats.exit_wait_runtime import ExitWaitRuntime
 from grz_session_stats.exit_wait_view import ExitWaitWindow
 from grz_session_stats.localization import Localizer, SUPPORTED, bundled_catalog, message
+from grz_session_stats.runtime import GameAPI
 
 
 class ExitWaitRuntimeTests(unittest.TestCase):
@@ -32,6 +34,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         runtime = State(api=api, running=True, active_key=self.account, active_service=self.service,
                         services={self.account: self.service}, _native_account=lambda: self.native_account,
                         _lifecycle=object(), _processing={}, _bonus_account_key=None, inflight={},
+                        _observed_arenas=set(),
                         _localizer=State(messages={}))
         self.runtime = runtime
         self.exit = ExitWaitRuntime(runtime, 'fixture-launch', self.dialog, self.clock)
@@ -57,7 +60,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.events.append('archive')
 
     def test_waits_for_saved_result_then_archives_before_native_quit(self):
-        self.exit.track(self.account, int(self.arena))
+        self.runtime._observed_arenas.add((self.account, self.arena))
         self.assertIsNone(self.world.quit())
         self.assertEqual(self.dialog.shows[-1]['pending_count'], 1)
         self.assertTrue(self.dialog.action('wait'))
@@ -76,7 +79,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
 
     def test_zero_pending_prompt_can_wait_until_processing_finishes(self):
         self.exit.reports = None
-        self.exit.track(self.account, self.arena)
+        self.runtime._observed_arenas.add((self.account, self.arena))
         self.world.quit()
         self.rows[self.arena] = {'_result_seen': True, 'complete': True, 'outcome': 'win'}
         self.runtime._processing[self.account] = 1
@@ -103,14 +106,70 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(self.world.quit(), 'native-return')
         self.assertFalse(self.dialog.shows)
 
+    def test_pending_result_observed_without_avatar_event_can_open_prompt(self):
+        self.runtime._observed_arenas.add((self.account, self.arena))
+        self.rows[self.arena] = {'_result_seen': True, 'complete': False, 'outcome': 'win'}
+        self.assertIsNone(self.world.quit())
+        self.assertEqual(self.dialog.shows[-1]['pending_count'], 1)
+        self.assertFalse(self.world.quits)
+
+    def test_menu_is_installed_even_when_engine_quit_cannot_be_wrapped(self):
+        class Menu(object):
+            def quitClick(self):
+                return 'native-confirmation'
+
+        self.exit.quit.ensure = lambda: False
+        self.runtime.api.exit_wait_menu_class = lambda: Menu
+        self.exit.ensure()
+        self.assertIsNotNone(self.exit.menu)
+        self.assertIsNotNone(self.exit.menu.wrapper)
+
     def test_quit_is_native_in_replay_or_if_live_account_does_not_match(self):
-        self.exit.track(self.account, self.arena)
+        self.runtime._observed_arenas.add((self.account, self.arena))
         self.replay = True
         self.assertEqual(self.world.quit(), 'native-return')
         self.replay = False
         self.native_account = 'EU:8'
         self.assertEqual(self.world.quit(), 'native-return')
         self.assertFalse(self.dialog.shows)
+
+    def test_live_account_is_rechecked_after_reading_the_garage_state(self):
+        self.runtime._observed_arenas.add((self.account, self.arena))
+
+        def switch_account():
+            self.native_account = 'EU:8'
+            return 'account', id(self.world.current), True
+
+        self.runtime.api.exit_wait_state = switch_account
+        self.assertEqual(self.world.quit(), 'native-return')
+        self.assertFalse(self.dialog.shows)
+
+
+class ExitWaitGameAPITests(unittest.TestCase):
+    def test_live_account_subclass_does_not_depend_on_private_result_cache(self):
+        class PlayerAccount(object):
+            databaseID = 7
+
+        class LobbyPlayer(PlayerAccount):
+            pass
+
+        previous = sys.modules.get('Account')
+        sys.modules['Account'] = State(PlayerAccount=PlayerAccount)
+        try:
+            player = LobbyPlayer()
+            api = GameAPI.__new__(GameAPI)
+            api.bw = State(player=lambda: player)
+            mode, identity, unused = api.exit_wait_state()
+            self.assertEqual((mode, identity), ('account', id(player)))
+            player.arena = object()
+            self.assertEqual(api.exit_wait_state()[0], 'battle')
+            api.bw = State(player=lambda: State(databaseID=7))
+            self.assertEqual(api.exit_wait_state()[0], 'none')
+        finally:
+            if previous is None:
+                sys.modules.pop('Account', None)
+            else:
+                sys.modules['Account'] = previous
 
 
 class ExitWaitLocaleTests(unittest.TestCase):

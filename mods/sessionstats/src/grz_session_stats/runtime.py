@@ -156,19 +156,18 @@ class GameAPI(object):
         if getattr(player, 'arena', None) is not None:
             return 'battle', id(player), False
         account = getattr(sys.modules.get('Account'), 'PlayerAccount', None)
-        cache = getattr(player, 'battleResultsCache', None)
-        if (account is None or type(player) is not account or cache is None or
-                getattr(cache, '_BattleResultsCache__account', None) is not player or
-                getattr(cache, '_BattleResultsCache__ignore', None) is not False):
+        if account is None or not isinstance(player, account):
             return 'none', id(player), False
         stable = False
         try:
             from helpers import dependency
             from skeletons.gui.shared.utils import IHangarSpace
             space = dependency.instance(IHangarSpace)
-            stable = space.spaceInited is True and space.getVehicleEntity() is not None and self.player() is player
+            stable = space.spaceInited is True and space.getVehicleEntity() is not None
         except (ImportError, AttributeError, RuntimeError):
             pass
+        if self.player() is not player:
+            return 'none', None, False
         return 'account', id(player), bool(stable)
 
     def player(self):
@@ -905,13 +904,17 @@ class Runtime(object):
                 LOG.exception('WN8 table load failed.')
         self.running = True
         self._lifecycle = object()
-        if callable(getattr(getattr(self.api, 'bw', None), 'quit', None)):
+        bigworld = getattr(self.api, 'bw', None)
+        if callable(getattr(bigworld, 'quit', None)):
             try:
                 from .exit_wait_runtime import ExitWaitRuntime
                 self._exit_wait = ExitWaitRuntime(self, LAUNCH_ID)
                 self._exit_wait.ensure()
-            except Exception:
-                self._warn_once('exit_wait', 'Could not initialize the battle-result exit dialog.', visible=False)
+            except Exception as error:
+                self._warn_once('exit_wait', 'Could not initialize the battle-result exit dialog: %s'
+                                % type(error).__name__, visible=False)
+        elif bigworld is not None:
+            LOG.warning('Exit wait hooks: native=False menu=False error=quit_unavailable')
         self._started_at = self.now()
         self._observed_arenas.clear()
         self._queued_crucible = None
@@ -1594,8 +1597,6 @@ class Runtime(object):
             if first_observation:
                 self._queued_crucible = None
             self._observed_arenas.add(key)
-            if self._exit_wait is not None:
-                self._exit_wait.track(account_key, arena_id)
             if self._combat_beginnings.get(key) != record:
                 if self._stage_combat_capture('begin', account_key, record):
                     self._combat_beginnings[key] = record

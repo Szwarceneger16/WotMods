@@ -3,6 +3,7 @@
 from __future__ import absolute_import, unicode_literals
 
 import json
+import logging
 
 from . import views
 from .localization import message
@@ -19,6 +20,7 @@ except NameError:
 LAYOUT_PATH = ('mods', 'grz', 'sessionstats', 'views', 'ExitWait')
 ACTIONS = ('wait', 'quit_now', 'cancel')
 STATES = ('prompt', 'waiting', 'error')
+LOG = logging.getLogger('grz.sessionstats')
 REASON_ALIASES = {
     '': '', 'none': '', 'pending': '', 'complete': '', 'cancelled': '',
     'new_battle': '', 'disposed': '', 'timeout': 'timeout', 'deadline': 'timeout',
@@ -272,18 +274,23 @@ class ExitWaitWindow(object):
         self._generation += 1
         generation = self._generation
         self._showing = True
+        stage = 'parent'
         try:
             parent = views._main_window()
             if parent is None or generation != self._generation:
+                LOG.warning('Exit wait view unavailable: stage=%s', stage)
                 return False
             self._parent, self._spec, self._on_action = parent, spec, on_action
             self._closing = self._action_pending = False
+            stage = 'layout'
             payload, layout_id = self._payload(), _layout_id()
             if generation != self._generation or self._closing:
                 return False
+            stage = 'model'
             self._model = views.build_model_class()(payload, lambda arg: self._dispatch(generation, arg))
             if generation != self._generation or self._closing:
                 return False
+            stage = 'window'
             self._view = views.build_view_class()(layout_id, self._model)
             if generation != self._generation or self._closing:
                 return False
@@ -294,6 +301,7 @@ class ExitWaitWindow(object):
             if generation != self._generation or self._closing:
                 self.close()
                 return False
+            stage = 'attach'
             for event, callback in (
                     (getattr(native, 'onStatusChanged', None), lambda value: self._status(native, value)),
                     (getattr(native, 'onSizeChanged', None), lambda *args: self._native_size(native, *args)),
@@ -301,9 +309,11 @@ class ExitWaitWindow(object):
                 self._attach(event, callback, native)
                 if generation != self._generation or native is not self._window or self._closing:
                     return False
+            stage = 'load'
             native.load()
             return generation == self._generation and self.is_open() and not self._closing
-        except Exception:
+        except Exception as error:
+            LOG.warning('Exit wait view failed: stage=%s exception=%s', stage, type(error).__name__)
             self.close()
             return False
         finally:

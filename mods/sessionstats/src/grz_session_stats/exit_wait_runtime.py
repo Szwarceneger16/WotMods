@@ -18,9 +18,9 @@ LOG = logging.getLogger('grz.sessionstats')
 class ExitWaitRuntime(object):
     def __init__(self, runtime, launch, dialog=None, clock=None):
         self.runtime, self.api = runtime, runtime.api
-        self.targets = set()
         self.clock = clock or getattr(time, 'monotonic', getattr(time, 'clock', time.time))
         self.reports, self.menu = None, None
+        self._hook_diagnostics = None
         bw = self.api.bw
         garage = GarageSpaceLease(bw)
 
@@ -53,13 +53,20 @@ class ExitWaitRuntime(object):
             self.reports = NativeBattleReports(NativeReportClient(self.api.bw, kind), launch)
 
     def ensure(self):
-        if self.quit.ensure():
-            try:
-                if self.menu is None:
-                    self.menu = LobbyMenuQuitHook(self.api.exit_wait_menu_class(), self.quit)
-                self.menu.ensure()
-            except (ImportError, AttributeError, RuntimeError, TypeError):
-                pass
+        native_ready, menu_ready, fallback = self.quit.ensure(), False, 'none'
+        try:
+            if self.menu is None:
+                menu_class = self.api.exit_wait_menu_class()
+                if menu_class is not None:
+                    self.menu = LobbyMenuQuitHook(menu_class, self.quit)
+            if self.menu is not None:
+                menu_ready = self.menu.ensure()
+        except (ImportError, AttributeError, RuntimeError, TypeError) as error:
+            fallback = type(error).__name__
+        state = (native_ready, menu_ready, fallback)
+        if state != self._hook_diagnostics:
+            self._hook_diagnostics = state
+            LOG.info('Exit wait hooks: native=%s menu=%s error=%s', *state)
 
     def _message(self, key):
         return self.runtime._localizer.messages.get(key, key)
@@ -70,11 +77,6 @@ class ExitWaitRuntime(object):
         key = 'exit_wait.reason.' + aliases.get(reason, reason)
         value = self._message(key)
         self.api.notify(value if value != key else self._message('exit_wait.reason.unavailable'))
-
-    def track(self, account, arena):
-        arena = _arena(arena)
-        if arena is not None:
-            self.targets.add((account, arena))
 
     def _summary(self, unused_id, summary):
         if self.reports is None or self.api.is_replay() or getattr(summary, 'type', None) != self.reports.client.message_type:
@@ -105,11 +107,14 @@ class ExitWaitRuntime(object):
         if not runtime.running or self.api.is_replay():
             return value
         service, account, lifecycle = runtime.active_service, runtime.active_key, runtime._lifecycle
-        if service is None or account is None or runtime._native_account() != account:
+        if service is None or account is None:
             return value
         mode, player, stable = self.api.exit_wait_state()
+        if runtime._native_account() != account:
+            return value
         state = service._state
-        own = sorted(arena for key, arena in self.targets if key == account)
+        observed = (_arena(arena) for key, arena in runtime._observed_arenas if key == account)
+        own = sorted(set(arena for arena in observed if arena is not None))
         loading = service.loading or getattr(service, 'history_reloading', False)
         rows = state.get('battles', {})
         pending = tuple((arena, None) for arena in own if loading or not self._saved(rows, arena))
