@@ -54,32 +54,24 @@ body { width: 540rem; }
   font-size: 14rem;
   line-height: 20rem;
 }
-.ew-bonus .ew-bonus-use {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 28rem;
-  text-align: left;
-  white-space: normal;
+#ew-bonus-use-label {
+  margin: 0 0 3rem;
   color: #f0eddc;
 }
-.ew-bonus-mark {
-  flex: 0 0 16rem;
-  height: 16rem;
-  margin-right: 8rem;
+.ew-bonus-check, .ew-bonus-check-slot { flex: 0 0 24rem; width: 24rem; }
+.ew-bonus-check {
+  min-height: 24rem;
+  padding: 0;
   border: 1rem solid #827747;
   border-radius: 3rem;
   background: #252617;
-  text-align: center;
-  font-size: 13rem;
-  line-height: 14rem;
 }
-.ew-bonus-use[aria-checked="true"] .ew-bonus-mark {
+.ew-bonus-check[aria-checked="true"] {
   border-color: #d5bf84;
+  background: #41422b;
   color: #f5e3a5;
 }
-#ew-bonus-count { display: block; padding-left: 24rem; }
+#ew-bonus-count { display: block; }
 #ew-bonus-order-label { margin: 8rem 0 3rem; }
 #ew-bonus-order {
   max-height: 150rem;
@@ -87,6 +79,7 @@ body { width: 540rem; }
   margin: 0;
   padding: 0 3rem 0 27rem;
 }
+#ew-bonus-order.ew-single-battle { list-style: none; padding-left: 0; margin-top: 6rem; }
 #ew-bonus-order li { padding: 2rem 0; color: #e3dcc1; }
 .ew-bonus-row {
   display: flex;

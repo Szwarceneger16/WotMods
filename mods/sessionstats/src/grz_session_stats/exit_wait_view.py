@@ -63,13 +63,14 @@ def _clean_model(model):
 
 def _bonus_choice(arg):
     order, quota = views._read(arg, 'bonusOrder'), views._read(arg, 'bonusQuota')
-    if order is None and quota is None:
+    selected = views._read(arg, 'bonusSelected')
+    if order is None and quota is None and selected is None:
         return ()
-    if (type(order) not in string_types or not 1 <= len(order) <= MAX_PENDING * 21 - 1 or
-            type(quota) not in string_types or not 1 <= len(quota) <= 4 or
+    if (any(type(value) not in string_types or not 1 <= len(value) <= MAX_PENDING * 21 - 1
+            for value in (order, selected)) or type(quota) not in string_types or not 1 <= len(quota) <= 4 or
             any(char not in '0123456789' for char in quota)):
         raise ValueError('invalid_bonus_choice')
-    return tuple(map(_identity, order.split(','))), int(quota)
+    return tuple(map(_identity, order.split(','))), int(quota), tuple(map(_identity, selected.split(',')))
 
 
 def _layout_id():
@@ -194,8 +195,9 @@ class ExitWaitWindow(object):
                     started = ''
                 label = ' · '.join(part for part in (started, vehicle, map_name) if part)
                 battles.append({'id': arena, 'label': label or caption('bonus_battle', index)})
-            bonus = {'quota': bonus['quota'], 'count': caption('bonus_left', bonus['quota']),
-                     'battles': battles}
+            quota = bonus['quota']
+            count = caption('bonus_unavailable') if quota is None else caption('bonus_left', quota)
+            bonus = {'quota': quota, 'count': count, 'battles': battles}
         reason = caption('reason.' + spec['reason']) if spec['reason'] else ''
         size = views._dimensions(getattr(self._parent, 'size', None)) or (1024, 768)
         return json.dumps({'state': state, 'pending_count': count, 'generation': self._generation,

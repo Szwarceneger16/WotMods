@@ -145,7 +145,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(self.world.quit(), 'native-return')
         self.assertFalse(self.dialog.shows)
 
-    def enable_bonuses(self, quota=1):
+    def enable_bonuses(self, quota=1, three_battles=False):
         self.exit.reports = None
         self.other = '610009999999'
         self.runtime._observed_arenas.update(((self.account, self.arena), (self.account, self.other)))
@@ -154,6 +154,12 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.applied, self.requests = [], []
         self.reports = {self.arena: object(), self.other: object()}
         self.status = {self.arena: 'ready', self.other: 'ready'}
+        if three_battles:
+            self.third = '610009999998'
+            self.runtime._observed_arenas.add((self.account, self.third))
+            self.rows[self.third] = {'started_at': 3, 'vehicle_name': 'Tank C', 'map_name': 'Map C'}
+            self.reports[self.third] = object()
+            self.status[self.third] = 'ready'
         self.quota = quota
         self.exit.controller.bonuses.native = State(
             quota=lambda: self.quota, report=lambda account, arena: self.reports.get(arena),
@@ -161,19 +167,24 @@ class ExitWaitRuntimeTests(unittest.TestCase):
             eligibility=lambda arena, report: self.status[arena], apply=self.applied.append,
             refresh_if_applied=lambda *args: None)
 
+    def choose_bonuses(self, order, quota, selected=None):
+        return self.dialog.action('wait', order, quota, order[:quota] if selected is None else selected)
+
     def finish(self, arena, outcome='win'):
         self.rows[arena].update(_result_seen=True, complete=True, outcome=outcome, xp_received=500)
 
     def confirm_bonus(self, arena):
         self.rows[arena].update(xp_bonus_applied=True, xp_received=1500)
 
-    def test_lower_priority_victory_waits_for_higher_priority_result(self):
-        self.enable_bonuses()
+    def test_three_battles_two_bonuses_respects_selected_priorities_and_leaves_third_unused(self):
+        self.enable_bonuses(quota=2, three_battles=True)
         self.world.quit()
         bonus = self.dialog.shows[-1]['bonus']
-        self.assertEqual(bonus['quota'], 1)
-        self.assertEqual([row[1] for row in bonus['battles']], [self.other, self.arena])
-        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        order = self.other, self.arena, self.third
+        self.assertEqual(bonus['quota'], 2)
+        self.assertEqual(tuple(row[1] for row in bonus['battles']), order)
+        self.assertTrue(self.choose_bonuses(order, 2))
+        self.finish(self.third)
         self.finish(self.arena)
         self.timer.run()
         self.assertEqual(self.applied, [])
@@ -190,6 +201,23 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(len(self.world.quits), 1)
         self.assertEqual(self.applied, [self.arena])
 
+    def test_three_battles_two_bonuses_can_opt_into_only_one_battle(self):
+        self.enable_bonuses(quota=2, three_battles=True)
+        self.world.quit()
+        order = self.other, self.arena, self.third
+        self.assertTrue(self.choose_bonuses(order, 2, selected=(self.arena,)))
+        self.finish(self.arena)
+        self.finish(self.third)
+        self.timer.run()
+        self.assertEqual(self.applied, [self.arena])
+        self.confirm_bonus(self.arena)
+        self.finish(self.other)
+        self.timer.run()
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(self.applied, [self.arena])
+        self.assertEqual(len(self.world.quits), 1)
+
     def test_reordered_wins_use_only_the_quota_the_user_saw(self):
         self.enable_bonuses()
         self.world.quit()
@@ -198,7 +226,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.quota = 2
         self.timer.run()
         self.assertEqual(self.dialog.updates[-1]['bonus']['quota'], 2)
-        self.assertTrue(self.dialog.action('wait', (self.arena, self.other), 1))
+        self.assertTrue(self.choose_bonuses((self.arena, self.other), 1))
         self.timer.run()
         self.assertEqual(self.applied, [self.arena])
         self.confirm_bonus(self.arena)
@@ -209,11 +237,12 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(self.applied, [self.arena])
 
     def test_two_bonuses_are_applied_only_after_each_previous_save(self):
-        self.enable_bonuses(quota=2)
+        self.enable_bonuses(quota=2, three_battles=True)
         self.world.quit()
-        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 2))
+        self.assertTrue(self.choose_bonuses((self.other, self.arena, self.third), 2))
         self.finish(self.other)
         self.finish(self.arena)
+        self.finish(self.third)
         self.timer.run()
         self.timer.run()
         self.assertEqual(self.applied, [self.other])
@@ -226,45 +255,47 @@ class ExitWaitRuntimeTests(unittest.TestCase):
     def test_returning_to_garage_preserves_previous_bonus_until_saved(self):
         self.enable_bonuses(quota=2)
         self.world.quit()
-        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 2))
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 2))
         self.finish(self.other)
         self.timer.run()
         self.assertEqual(self.applied, [self.other])
         self.assertTrue(self.dialog.action('cancel'))
         self.world.quit()
-        self.assertNotIn('bonus', self.dialog.shows[-1])
+        self.assertIsNone(self.dialog.shows[-1]['bonus']['quota'])
         self.confirm_bonus(self.other)
         self.quota = 1
         self.timer.run()
         bonus = self.dialog.updates[-1]['bonus']
         self.assertEqual(bonus['quota'], 1)
         self.assertEqual([row[1] for row in bonus['battles']], [self.arena])
-        self.assertTrue(self.dialog.action('wait', (self.arena,), 1))
+        self.assertTrue(self.choose_bonuses((self.arena,), 1))
         self.finish(self.arena)
         self.timer.run()
         self.assertEqual(self.applied, [self.other, self.arena])
 
     def test_no_consent_or_current_quota_means_no_bonus_action(self):
         for selected in (False, True):
-            self.enable_bonuses()
+            self.enable_bonuses(quota=2, three_battles=True)
             self.world.quit()
             self.finish(self.other)
             self.finish(self.arena)
-            choice = ((self.arena, self.other), 1) if selected else ()
+            self.finish(self.third)
             if selected:
                 self.quota = 0
                 self.timer.run()
                 self.assertEqual(self.dialog.updates[-1]['bonus']['quota'], 0)
-            self.assertTrue(self.dialog.action('wait', *choice))
+                self.assertTrue(self.choose_bonuses((self.arena, self.other, self.third), 2))
+            else:
+                self.assertTrue(self.dialog.action('wait'))
             self.timer.run()
             self.assertEqual(self.applied, [])
         self.assertEqual(len(self.world.quits), 2)
 
     def test_one_missing_native_report_requested_then_next_win_can_get_bonus(self):
-        self.enable_bonuses()
+        self.enable_bonuses(quota=2)
         self.reports.pop(self.other)
         self.world.quit()
-        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 2))
         self.finish(self.other)
         self.finish(self.arena)
         self.timer.run()
@@ -279,7 +310,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.enable_bonuses()
         self.status[self.other] = 'sync'
         self.world.quit()
-        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 1))
         self.finish(self.other)
         self.finish(self.arena)
         self.timer.run()
@@ -290,10 +321,10 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(self.applied, [self.other])
 
     def test_persistent_native_restriction_passes_to_next_win(self):
-        self.enable_bonuses()
+        self.enable_bonuses(quota=2)
         self.status[self.other] = 'sync'
         self.world.quit()
-        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 2))
         self.finish(self.other)
         self.finish(self.arena)
         self.timer.run()
@@ -304,7 +335,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
     def test_unconfirmed_bonus_never_gets_retried_or_closes_game(self):
         self.enable_bonuses(quota=2)
         self.world.quit()
-        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 2))
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 2))
         self.finish(self.other)
         self.timer.run()
         self.assertEqual(self.applied, [self.other])
@@ -313,7 +344,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertEqual(self.exit.controller.model()['reason'], 'bonus_failed')
         self.assertFalse(self.world.quits)
         self.world.quit()
-        self.assertNotIn('bonus', self.dialog.shows[-1])
+        self.assertIsNone(self.dialog.shows[-1]['bonus']['quota'])
 
     def test_invalid_priorities_and_cancellation_never_apply_bonus(self):
         self.enable_bonuses()
@@ -323,9 +354,11 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         window._generation = 1
         window._spec = self.dialog.shows[-1]
         window._on_action = self.dialog.action
-        choice = {'action': 'wait', 'generation': '1', 'bonusQuota': '1'}
+        choice = {'action': 'wait', 'generation': '1', 'bonusQuota': '1', 'bonusSelected': self.other}
         self.assertFalse(window._dispatch(1, dict(choice, bonusOrder=self.arena + ',' + self.arena)))
         self.assertFalse(window._dispatch(1, dict(choice, bonusOrder='-1,' + self.arena)))
+        self.assertFalse(window._dispatch(1, dict(choice, bonusOrder=self.other + ',' + self.arena,
+                                                  bonusSelected=self.arena)))
         self.assertTrue(window._dispatch(1, dict(choice, bonusOrder=self.other + ',' + self.arena)))
         self.assertTrue(self.dialog.action('cancel'))
         self.finish(self.other)
@@ -342,7 +375,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
 
         self.exit.controller.bonuses.native.eligibility = eligibility
         self.world.quit()
-        self.assertTrue(self.dialog.action('wait', (self.other, self.arena), 1))
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 1))
         self.finish(self.other)
         self.timer.run()
         self.timer.run()

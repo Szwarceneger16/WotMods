@@ -33,7 +33,7 @@ class NativeExitBonus(object):
         has_premium = stats.isActivePremium(PREMIUM_TYPE.PLUS)
         has_wot_plus = dependency.instance(IWotPlusController).hasSubscription()
         available, count, _ = getLeftAdditionalBonus(has_wot_plus, has_premium)
-        return count if available else None
+        return count if available else 0
 
     def report(self, account, arena):
         bundle = self.api.posted_bundle(arena)
@@ -135,8 +135,6 @@ class ExitWaitBonus(object):
         if self._flight is not None and self._saved(self._flight[0]):
             self._flight = None  # The normal refresh can finish after returning to the garage.
         quota = None if self._blocked or self._flight is not None else self._quota()
-        if quota is None:
-            return None
         rows = self._rows()
         contexts = getattr(self.runtime, 'contexts', {})
         battles = []

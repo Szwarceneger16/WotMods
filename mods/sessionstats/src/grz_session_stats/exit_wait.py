@@ -418,9 +418,9 @@ class ExitWaitController(object):
         if already_open:
             self._update()
             return
-        def action(value, bonus_order=None, bonus_quota=None):
+        def action(value, bonus_order=None, bonus_quota=None, bonus_selected=None):
             if self._generation == generation:
-                return self.action(value, bonus_order, bonus_quota)
+                return self.action(value, bonus_order, bonus_quota, bonus_selected)
             return False
         result = self.dialog.show(self.model(), action)
         if self._generation == generation and result is False:
@@ -525,7 +525,7 @@ class ExitWaitController(object):
             self._run_queued_wait()
         return None
 
-    def action(self, action, bonus_order=None, bonus_quota=None):
+    def action(self, action, bonus_order=None, bonus_quota=None, bonus_selected=None):
         if action not in _ACTIONS or not self.active or self._disposed:
             return False
         if action == 'quit_now':
@@ -537,19 +537,27 @@ class ExitWaitController(object):
             return True
         if self._state != 'prompt':
             return False
+        selected = ()
         if bonus_order is not None:
             if (self._bonus_offer is None or type(bonus_quota) not in _INTS or not 1 <= bonus_quota <= 1000 or
-                    type(bonus_order) is not tuple or len(bonus_order) != len(self._pending)):
+                    type(bonus_order) is not tuple or len(bonus_order) != len(self._pending) or
+                    type(bonus_selected) is not tuple or not 1 <= len(bonus_selected) <= bonus_quota):
                 return False
             try:
                 bonus_order = tuple(map(_identity, bonus_order))
+                bonus_selected = tuple(map(_identity, bonus_selected))
             except ValueError:
                 return False
             if set(bonus_order) != set(self._pending):
                 return False
+            selected = tuple(arena for arena in bonus_order[:bonus_quota] if arena in bonus_selected)
+            if selected != bonus_selected:
+                return False
+        elif bonus_quota is not None or bonus_selected is not None:
+            return False
         if self._busy:
             if self._queued_wait is None:
-                self._queued_wait = bonus_order, bonus_quota
+                self._queued_wait = bonus_order, bonus_quota, bonus_selected
             return True
         generation = self._generation
         self._busy = True
@@ -565,10 +573,10 @@ class ExitWaitController(object):
             self._state = 'waiting'
             self._remaining_pending(pending, now)
             self._bonus_busy = self.bonuses is not None and self.bonuses.in_flight(self._account)
-            if bonus_order:
-                budget = min(bonus_quota, self._bonus_offer['quota'])
+            if selected:
+                budget = min(bonus_quota, self._bonus_offer['quota'] or 0)
                 if budget:
-                    self.bonuses.start(self._account, bonus_order, budget)
+                    self.bonuses.start(self._account, selected, budget)
                     self._bonus_busy = True
             if callable(self.on_wait):
                 # Preserve native reports for every battle shown by the prompt,
