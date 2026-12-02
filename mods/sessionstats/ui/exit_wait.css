@@ -71,6 +71,21 @@ body { width: 540rem; }
   background: #41422b;
   color: #f5e3a5;
 }
+/* Draw the icons with borders, as in the main panel's dropdowns. */
+.ew-bonus-check-mark, .ew-bonus-arrow {
+  flex-shrink: 0;
+  border-right: 2rem solid currentColor;
+  border-bottom: 2rem solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.ew-bonus-check-mark {
+  display: none;
+  width: 7rem;
+  height: 12rem;
+  margin-top: -3rem;
+}
+.ew-bonus-check[aria-checked="true"] .ew-bonus-check-mark { display: block; }
 #ew-bonus-count { display: block; }
 #ew-bonus-order-label { margin: 8rem 0 3rem; }
 #ew-bonus-order {
@@ -143,13 +158,16 @@ body { width: 540rem; }
   min-height: 25rem;
   margin: 0;
   padding: 0;
-  color: #efefed;
-  border-color: #6f7276;
-  background: linear-gradient(#484a4d, #303235);
 }
-.ew-bonus-row .ew-bonus-move:hover, .ew-bonus-row .ew-bonus-move:focus {
-  border-color: #bcc0c3;
-  background: linear-gradient(#55575a, #3b3d40);
+.ew-bonus-arrow {
+  display: block;
+  width: 8rem;
+  height: 8rem;
+  margin-top: -4rem;
+}
+.ew-bonus-move-up .ew-bonus-arrow {
+  margin-top: 4rem;
+  transform: rotate(-135deg);
 }
 .ew-bonus + .ew-warning { margin-top: 10rem; }
 .ew-hint { margin: 11rem 0 0; color: #a9a487; font-size: 12rem; line-height: 16rem; }

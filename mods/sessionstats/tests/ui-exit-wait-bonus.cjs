@@ -82,13 +82,34 @@ async function rowCenter(page, battle) {
     assert.equal(await checks.count(), 2);
     assert.equal(await checked(), 0);
     assert.equal(await page.locator('#ew-bonus-count').textContent(), 'Pozostałe premie na dziś: 2');
+    const arrows = list.locator('.ew-bonus-move .ew-bonus-arrow');
+    const mark = choice(battles[0]).locator('.ew-bonus-check-mark');
+    assert.equal(await mark.count(), 1);
+    assert.equal(await mark.isVisible(), false);
+    assert.deepEqual(await arrows.evaluateAll(icons => icons.map(icon => {
+      const style = getComputedStyle(icon);
+      const rotation = new DOMMatrixReadOnly(style.transform);
+      return [icon.textContent, style.borderBottomWidth,
+        Math.round(Math.atan2(rotation.b, rotation.a) * 180 / Math.PI)];
+    })), Array.from({length:3}, () => [['', '2px', -135], ['', '2px', 45]]).flat());
+    const background = node => node.evaluate(element => getComputedStyle(element).backgroundImage);
+    const moveDown = list.locator('.ew-bonus-move').nth(1);
+    await wait.focus();
+    const focusedBackground = await background(wait);
+    await moveDown.focus();
+    assert.equal(await background(moveDown), focusedBackground);
+    assert.equal(await background(list.locator('.ew-bonus-move').nth(2)), await background(wait));
     await wait.click();
     assert.deepEqual(await lastAction(), {action:'wait', generation:'1'});
     await choice(battles[0]).click();
+    assert.equal(await mark.isVisible(), true);
+    assert.equal(await mark.textContent(), '');
+    assert.equal(await mark.evaluate(icon => getComputedStyle(icon).borderBottomWidth), '2px');
     await choice(battles[1]).click();
     await wait.click();
     assert.deepEqual(await lastAction(), confirmation(1, battles, 2, battles.slice(0, 2)));
     await choice(battles[0]).click();
+    assert.equal(await mark.isVisible(), false);
     await wait.click();
     assert.deepEqual(await lastAction(), confirmation(1, battles, 2, [battles[1]]));
     await list.getByRole('button', {name:'Przesuń wyżej ' + battles[2].label}).click();

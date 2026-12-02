@@ -325,13 +325,11 @@
                 check.disabled = !connected;
                 check.setAttribute('role', 'checkbox');
                 check.setAttribute('aria-label', messages.bonus_use + ' ' + battle.label);
-                mark.className = 'ss-control-label';
+                mark.className = 'ew-bonus-check-mark';
                 mark.setAttribute('aria-hidden', 'true');
                 check.appendChild(mark);
                 var paintCheck = function () {
-                    var checked = !!state.bonusSelected[battle.id];
-                    check.setAttribute('aria-checked', String(checked));
-                    text(mark, checked ? '✓' : '');
+                    check.setAttribute('aria-checked', String(!!state.bonusSelected[battle.id]));
                 };
                 check.onclick = function (event) {
                     handled(event);
@@ -358,14 +356,14 @@
                     var icon = document.createElement('span');
                     var caption = direction < 0 ? messages.bonus_up : messages.bonus_down;
                     button.type = 'button';
-                    button.className = 'ss-control ss-button ew-bonus-move';
+                    button.className = 'ss-control ss-button ew-bonus-move' +
+                        (direction < 0 ? ' ew-bonus-move-up' : '');
                     button.id = 'ew-bonus-' + battle.id + (direction < 0 ? '-up' : '-down');
                     button.disabled = !connected || target < 0 || target >= order.length;
                     button.title = caption;
                     button.setAttribute('aria-label', caption + ' ' + battle.label);
-                    icon.className = 'ss-control-label';
+                    icon.className = 'ew-bonus-arrow';
                     icon.setAttribute('aria-hidden', 'true');
-                    text(icon, direction < 0 ? '↑' : '↓');
                     button.appendChild(icon);
                     button.onclick = function (event) {
                         handled(event);
