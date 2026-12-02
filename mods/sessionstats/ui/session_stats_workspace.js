@@ -68,7 +68,7 @@
             catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, angle:copyAngle(), drag:null};
         var settings = {values:null, drafts:{}, patch:{}, section:'date_time', filter:'', feedback:null, error:false};
         var points = {page:0, action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
-        var canvas = byId('chart-canvas');
+        var canvas = byId('chart-canvas'), filters = byId('sorting'), graphFields = [], fitQueued = false;
 
         function copyAngle() { return {yaw:charts.defaultAngle.yaw, pitch:charts.defaultAngle.pitch}; }
         function requestId() { sequence += 1; return session + sequence; }
@@ -97,9 +97,13 @@
             retire(reply.kind);
             pending.callback(reply);
         }
-        function select(parent, id, caption, items, value, choose, unavailable) {
+        function filterField(parent, id, caption) {
             var field = add(parent, node('div', 'ss-workspace-field'));
-            add(field, node('span', 'ss-field-caption', caption));
+            add(field, node('span', id.indexOf('graph-') === 0 ? 'ss-sort-caption' : 'ss-field-caption', caption));
+            return field;
+        }
+        function select(parent, id, caption, items, value, choose, unavailable) {
+            var field = filterField(parent, id, caption);
             var holder = add(field, node('div', 'ss-select'));
             var control = api.makeSelect(id, holder, items, choose);
             control.trigger.id = 'ss-field-' + id;
@@ -117,8 +121,7 @@
             return control;
         }
         function input(parent, id, caption, value, change) {
-            var field = add(parent, node('div', 'ss-workspace-field'));
-            var label = add(field, node('span', 'ss-field-caption', caption));
+            var field = filterField(parent, id, caption), label = field.firstChild;
             var control = add(field, node('input', 'ss-workspace-input'));
             control.type = 'text'; control.id = 'ss-field-' + id; label.id = control.id + '-label';
             control.setAttribute('aria-labelledby', label.id);
@@ -179,6 +182,46 @@
                 if (control && !control.disabled) { control.focus(); }
             };
         }
+        function clearGraphFields() {
+            graphFields.forEach(function (field) { filters.removeChild(field); });
+            graphFields = [];
+        }
+        function measureFilterText(holder, source, value) {
+            var probe = add(holder, node('span', '', value)), style = window.getComputedStyle(source);
+            probe.style.fontFamily = style.fontFamily;
+            probe.style.fontSize = style.fontSize;
+            probe.style.fontWeight = style.fontWeight;
+            return probe;
+        }
+        function fitGraphFilters() {
+            var holder = add(byId('graph-order'), node('div', 'ss-graph-filter-probes'));
+            var targets = [], scale = api.scale() || 1;
+            Array.prototype.forEach.call(filters.children, function (field) {
+                if (field.style.display === 'none') { return; }
+                var heading = field.querySelector('.ss-sort-caption'), label = field.querySelector('.ss-select-trigger .ss-control-label');
+                var editor = field.querySelector('input');
+                if (!heading || (!label && !editor)) { return; }
+                targets.push({field:field, editor:!!editor, heading:measureFilterText(holder, heading, heading.textContent),
+                    value:measureFilterText(holder, label || editor, label ? label.textContent : editor.value)});
+            });
+            // Read the intrinsic text boxes before assigning any field sizes.
+            var widths = targets.map(function (target) {
+                var heading = target.heading.getBoundingClientRect().width / scale;
+                var value = target.value.getBoundingClientRect().width / scale;
+                return Math.ceil(Math.max(heading + 2, value + (target.editor ? 18 : 32), target.editor ? 118 : 48));
+            });
+            holder.parentNode.removeChild(holder);
+            targets.forEach(function (target, index) { target.field.style.width = widths[index] + 'rem'; });
+        }
+        function scheduleFilterFit() {
+            if (active !== 'graphs' || fitQueued) { return; }
+            fitQueued = true;
+            var schedule = window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); };
+            schedule.call(window, function () {
+                fitQueued = false;
+                if (active === 'graphs') { fitGraphFilters(); }
+            });
+        }
         function graphGroupPicker(fields) {
             var rows = groups(), query = '', searchField = null;
             if (rows.length > 12) {
@@ -201,6 +244,7 @@
                         graph.selection[graph.dimension] = id === 'all' ? ['all'] :
                             [id].concat(choices().filter(function (other) { return other !== id && other !== 'all'; })).slice(0, 5);
                     }));
+                    scheduleFilterFit();
                     return;
                 }
                 var control = select(holder, 'graph-group', t('graphs.series'), items, '', toggleSeries);
@@ -219,6 +263,7 @@
                         option.setAttribute('aria-selected', String(checked));
                         option.disabled = !checked && selected.length === 5;
                     });
+                    scheduleFilterFit();
                 }
                 function toggleSeries(id) {
                     var selected = graphIds(), index = selected.indexOf(id);
@@ -258,7 +303,8 @@
         }
         function renderGraphControls() {
             api.closeMenus();
-            var fields = byId('graph-fields'); clear(fields);
+            clearGraphFields();
+            var sharedFields = filters.children.length;
             MODES.forEach(function (mode) {
                 var control = byId('graph-mode-' + mode), current = mode === graph.mode;
                 control.setAttribute('aria-pressed', String(current));
@@ -270,19 +316,21 @@
             show(byId('chart-reset'), graph.mode === 'surface', 'flex');
             canvas.classList[graph.mode === 'surface' ? 'add' : 'remove']('is-surface');
             byId('chart-stage').classList[graph.mode === 'surface' ? 'add' : 'remove']('is-surface');
+            scheduleFilterFit();
             if (!graph.catalog) { return; }
-            select(fields, 'graph-range', t('graphs.range'), pairs(RANGES.map(function (range) { return range[0]; }), 'graphs.range.'),
+            select(filters, 'graph-range', t('graphs.range'), pairs(RANGES.map(function (range) { return range[0]; }), 'graphs.range.'),
                 graph.range, fieldChange('graph-range', function (value) {
                     graph.range = value;
                     var interval = RANGES.filter(function (item) { return item[0] === value; })[0][1];
                     if (interval) { graph.interval = interval; }
                 }));
             if (!pie) {
-                select(fields, 'graph-interval', t('graphs.interval'), pairs(INTERVALS, 'graphs.interval.'), graph.interval,
+                select(filters, 'graph-interval', t('graphs.interval'), pairs(INTERVALS, 'graphs.interval.'), graph.interval,
                     fieldChange('graph-interval', function (value) { graph.interval = value; }));
             }
-            graphGroupPicker(fields);
-            if (graph.range === 'custom') { makeDateFields(fields); }
+            graphGroupPicker(filters);
+            if (graph.range === 'custom') { makeDateFields(filters); }
+            graphFields = Array.prototype.slice.call(filters.children, sharedFields);
         }
         function moment() { return snapshot && snapshot.generated_at || Date.now() / 1000; }
         function chartRange() {
@@ -704,6 +752,8 @@
             if (before === 'graphs') {
                 stopTurn(); retire('graph_catalog'); retire('graph_query');
                 if (account) { api.invoke('graph_cancel', {account_key:account}); }
+                clearGraphFields();
+                Array.prototype.forEach.call(filters.children, function (field) { field.style.width = ''; });
             }
             active = tab;
             api.root.classList[tab === 'statistics' ? 'remove' : 'add']('ss-show-workspace');
@@ -796,6 +846,7 @@
         ['graphs', 'maintenance'].forEach(function (tab) {
             byId(tab).addEventListener('scroll', api.closeMenus);
         });
+        window.addEventListener('resize', scheduleFilterFit);
         byId('config-save').onclick = saveSettings;
         byId('chart-reset').onclick = function () { graph.angle = copyAngle(); highlight(null); redraw(); };
         canvas.onmousedown = startTurn;
@@ -833,6 +884,7 @@
             },
             cleanup:function () {
                 active = 'statistics'; stopTurn(); Object.keys(requests).forEach(retire);
+                window.removeEventListener('resize', scheduleFilterFit);
                 points.pending = null; cancelTimer(points.timer);
             }};
     }

@@ -216,6 +216,38 @@ module.exports = async ({browser, check}) => {
       return high[3] === 255 && low[3] === 255 && high[2] > high[0] && high[0] > high[1] &&
         Math.max(low[0], low[1], low[2]) < 60;
     }));
+    await page.setViewportSize({width:1030, height:880});
+    const panelWidth = width => '#grz-session-stats { width:' + width + 'px !important; min-width:0 !important; }';
+    const sizing = await page.addStyleTag({content:panelWidth(950)});
+    const filters = () => id('sorting').evaluate(row => {
+      const bounds = row.getBoundingClientRect();
+      const items = Array.from(row.children).filter(field => field.getBoundingClientRect().height > 0);
+      return {
+        rows: new Set(items.map(field => Math.round(field.getBoundingClientRect().top))).size,
+        fits: items.every(field => field.getBoundingClientRect().right <= bounds.right + 1),
+        widths: items.map(field => Math.round(field.getBoundingClientRect().width)),
+        labelsFit: items.every(field =>
+          Array.from(field.querySelectorAll('.ss-sort-caption, .ss-select-trigger .ss-control-label'))
+            .every(label => label.scrollWidth <= label.clientWidth + 2))
+      };
+    });
+    const availableWidths = [];
+    for (const language of ['en', 'fr', 'de', 'es', 'ru', 'uk', 'pl']) {
+      await id('tab-maintenance').click();
+      await id('language').locator('[role=combobox]').click();
+      await id('language').locator('[data-value=' + language + ']').click();
+      await id('tab-graphs').click(); await ready();
+      availableWidths.push(await filters());
+    }
+    check('All seven languages fit the localized controls into one row at a wide width',
+      availableWidths.every(layout => layout.rows === 1 && layout.widths.length === 6 && layout.fits && layout.labelsFit));
+    check('The same filters resize to different localized labels and values',
+      new Set(availableWidths.map(layout => layout.widths.join(','))).size >= 5);
+    await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(520));
+    const wrapped = await filters();
+    check('The same six filters wrap to a second row without losing their text at a narrow width',
+      wrapped.rows === 2 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
+    await sizing.evaluate(style => style.remove());
     await id('graph-mode-outcomes').click(); await ready();
     check('The outcomes chart shows wins, losses and draws', /Zwycięstwa.*Porażki.*Remisy/.test(await id('chart-legend').textContent()));
     check('The outcomes chart shares the group row and uses win rate without a statistic',
@@ -225,6 +257,8 @@ module.exports = async ({browser, check}) => {
     check('The same controls return to Statistics with the original group',
       await id('filter-panel').locator('#ss-group-tabs').isVisible() && await id('list-controls').locator('#ss-sorting').isVisible() &&
       await id('group-tiers').getAttribute('aria-pressed') === 'true' && await id('group-battles').isVisible());
+    check('Statistics regains its own filter widths and children', await id('sorting').evaluate(row =>
+      row.children.length === 4 && Array.from(row.children).every(field => !field.style.width)));
     check('The preview interactions produce no browser errors', errors.length === 0);
   } finally { await page.close(); }
 };

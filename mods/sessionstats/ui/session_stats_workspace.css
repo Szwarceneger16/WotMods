@@ -12,7 +12,12 @@
 .ss-workspace-switch { margin:0 0 8rem; }
 .ss-workspace-switch .ss-group-tab { flex:1 1 0rem; width:auto; min-width:0; }
 #ss-graph-groups .ss-group-tab { flex:1 1 0rem; width:auto; min-width:0; }
-#ss-graph-order { display:flex; margin:5rem 0 4rem; }
+#ss-graph-order { position:relative; margin-top:5rem; }
+#ss-graph-order .ss-sorting { flex:0 0 auto; flex-wrap:wrap; width:100%; margin:0; }
+#ss-graph-order .ss-sorting > div { flex:0 0 auto; min-width:0; max-width:100%; margin:0 8rem 6rem 0; padding:0; }
+#ss-graph-order .ss-workspace-picker .ss-workspace-field { width:100%; min-width:0; margin:0; }
+.ss-graph-filter-probes { position:absolute; top:0; left:0; width:100%; height:0; visibility:hidden; overflow:hidden; pointer-events:none; }
+.ss-graph-filter-probes span { position:absolute; top:0; left:0; white-space:nowrap; }
 .ss-workspace-fields, .ss-config-fields { display:flex; flex-wrap:wrap; align-items:flex-start; margin:0 -4rem; }
 .ss-workspace-field { display:flex; flex-direction:column; flex:1 1 155rem; min-width:110rem; max-width:100%; margin:0 4rem 8rem; }
 .ss-workspace-field > label, .ss-workspace-field > .ss-field-caption { display:block; margin-bottom:4rem; color:#c2bda0; font-size:12rem; line-height:15rem; overflow-wrap:break-word; }
