@@ -12,6 +12,7 @@ on:
       - 'tests/test_wot_updates.py'
       - 'mods/sessionstats/**'
       - 'scripts/sessionstats/**'
+      - 'scripts/sessionstats_pr_installer.py'
       - 'scripts/release_version.py'
       - 'scripts/release_snapshot.sh'
       - 'scripts/release_installers.py'
@@ -115,6 +116,8 @@ jobs:
     runs-on: ubuntu-24.04
     cache-mode: read
     timeout-minutes: 30
+    env:
+      WOT_CLIENT_VERSION: ${{ needs.updates.outputs.client_version }}
     steps:
       - name: Require the Session Stats checks before packaging
         env:
@@ -146,6 +149,13 @@ jobs:
       - name: Restore or compile verified CPython 2.7.18 for packaging
         if: needs.source.outputs.enabled == 'true'
         uses: ./.github/actions/python27
+      - name: Resolve Session Stats preview version and filename
+        if: needs.source.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/sessionstats_pr_installer.py \
+            "$GITHUB_REPOSITORY" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
       - name: Generate current Session Stats preview
         if: needs.source.outputs.enabled == 'true'
         run: bash scripts/sessionstats/validate.sh preview
@@ -166,12 +176,17 @@ jobs:
             --source mods/sessionstats/dist --mod sessionstats
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
-          from scripts.release_installers import verify
+          from scripts.release_installers import manifest, verify
           installers = list(Path('pr-artifact-sessionstats').glob('Session-Stats-v*.zip'))
           assert len(installers) == 1
-          kind, version, _, files, _ = verify(installers[0])
+          installer = installers[0]
+          kind, version, client, files, _ = verify(installer)
           assert kind == 'sessionstats'
+          assert version == os.environ['SESSIONSTATS_VERSION'], 'Installer has the wrong Session Stats version'
+          expected_client = os.environ.get('WOT_CLIENT_VERSION')
+          assert not expected_client or client == expected_client, 'Installer targets the wrong WoT client'
           docs = 'docs/sessionstats/'
           required = (
               'INSTALL.txt', 'USER_GUIDE.txt', 'CHANGELOG.md', 'PREVIEW.html',
@@ -183,12 +198,15 @@ jobs:
           assert not any(Path(name).name in legacy for name in files), 'Legacy documentation filename in ZIP'
           snapshots = json.loads(files[docs + 'source/preview/demo_snapshot.json'])
           assert {snapshot['version'] for snapshot in snapshots.values()} == {version}, 'Preview version differs from the installer'
+          # Rename only after the canonical installer has been verified.
+          installer.rename(installer.with_name(os.environ['SESSIONSTATS_PR_INSTALLER']))
+          manifest(installer.parent)
           PY
       - name: Upload installable Session Stats ZIP without repackaging
         if: needs.source.outputs.enabled == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: pr-artifact-sessionstats/Session-Stats-v*.zip
+          path: pr-artifact-sessionstats/${{ env.SESSIONSTATS_PR_INSTALLER }}
           # Upload the verified installer directly; no second ZIP wrapper.
           archive: false
           if-no-files-found: error

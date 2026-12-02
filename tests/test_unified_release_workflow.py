@@ -145,7 +145,7 @@ class SinglePublisherTests(unittest.TestCase):
             self.assertIn('uses: actions/upload-artifact@', pr)
             self.assertNotIn('gh release create', pr)
         self.assertIn('path: pr-artifact/StaySharp-Medkit-v*.zip', MEDKIT_CI)
-        self.assertIn('path: pr-artifact-sessionstats/Session-Stats-v*.zip', STATS_CI)
+        self.assertIn('path: pr-artifact-sessionstats/${{ env.SESSIONSTATS_PR_INSTALLER }}', STATS_CI)
 
     def test_main_push_filter_covers_each_registered_build_input(self):
         definition = json.loads((ROOT / 'scripts/release_modules.json').read_text())
@@ -163,6 +163,7 @@ class SinglePublisherTests(unittest.TestCase):
                      '.github/workflows/sessionstats-ci.yml',
                      'scripts/release_coordinator.py',
                      'scripts/release_ruleset.py',
+                     'scripts/sessionstats_pr_installer.py',
                      'scripts/wot_dispatch.py',
                      'mods/staysharp/tests/test_packaging.py',
                      'mods/staysharp/README.md',

@@ -23,11 +23,14 @@ import os
 import sys
 import time
 import uuid
+from bisect import bisect_right
+from collections import OrderedDict
 
 from . import VERSION
 from .combat_intake import CombatIntake, captured_installation_battle, installation_battle_id
-from .normalize import arena_start, normalize_result, _number, _integer, text_type
+from .normalize import arena_start, normalize_result, report_diagnostics, _number, _integer, integer_types, text_type
 from .monitor import ResultMonitor
+from .recovery import RecoveryStore, CODES, MAX_ATTEMPTS, MAX_DELAY, valid_id, clean_entry, report_gained_data
 from .storage import GenerationStore, StorageError, check_json_depth, native_data_path
 
 LOG = logging.getLogger('grz.sessionstats')
@@ -36,6 +39,8 @@ LAUNCH_STARTED_AT = time.time()
 TICK_SECONDS = 5.0
 COMBAT_TICK_SECONDS = 15.0
 RESULT_RATING_WAIT_SECONDS = 30.0
+POSTED_RESULTS_PER_POLL = 8
+SUMMARY_DISCOVERY_LIMIT = 32
 MAX_EXPECTED_BYTES = 8 * 1024 * 1024
 DEFAULT_LOCAL_CONFIG = {'hotkey': 'CTRL+F10', 'footer_button': True}
 
@@ -275,6 +280,11 @@ class GameAPI(object):
     def result_cache(self):
         return getattr(self.player(), 'battleResultsCache', None)
 
+    def battle_summary_source(self):
+        from chat_shared import SYS_MESSAGE_TYPE
+        from messenger.proto.events import g_messengerEvents
+        return g_messengerEvents.serviceChannel.onChatMessageReceived, SYS_MESSAGE_TYPE.battleResults.index()
+
     def result_status(self, code):
         import AccountCommands
         for name, status in (('RES_COOLDOWN', 'cooldown'),
@@ -386,6 +396,17 @@ class Runtime(object):
         self._started_at = None
         self._cache_observer = None
         self._recovery_states = {}
+        self._recovery_details = {}
+        self._recovery_stores = {}
+        self._recovery_pause = {}
+        self._recovery_responses = {}
+        self._posted_recovery_cursor = None
+        self._summary_message_type = None
+        self._received_summaries = OrderedDict()
+        self._recovery_live_streak = 0
+        self._retry_target = None
+        self._retry_selection = None
+        self._recovery_dirty = False
         self._instance_tab_enabled = False
         self._instance_session = None
         self._pending_installation_backfill = set()
@@ -483,6 +504,8 @@ class Runtime(object):
     def _publish_activity(self):
         if self.running and self.api.in_battle():
             return
+        if self._recovery_dirty:
+            self._window_call('refresh')
         self._publish_appearance()
         self._publish_postbattle()
         try:
@@ -737,6 +760,8 @@ class Runtime(object):
             return False
         try:
             result = getattr(self.window, method)(*args)
+            if method == 'refresh' and result is not False:
+                self._recovery_dirty = False
             self.compatibility_warnings.pop('window:' + method, None)
             return result
         except Exception:
@@ -869,6 +894,17 @@ class Runtime(object):
         self._observed_arenas.clear()
         self._queued_crucible = None
         self._recovery_states.clear()
+        self._recovery_details.clear()
+        self._recovery_stores.clear()
+        self._recovery_pause.clear()
+        self._recovery_responses.clear()
+        self._posted_recovery_cursor = None
+        self._summary_message_type = None
+        self._received_summaries.clear()
+        self._recovery_live_streak = 0
+        self._retry_target = None
+        self._retry_selection = None
+        self._recovery_dirty = False
         self.retries.clear()
         self.compatibility_warnings.clear()
         self._diagnostics.clear()
@@ -914,6 +950,15 @@ class Runtime(object):
         if not posted_results:
             self._warn_once('results:posted',
                             message('runtime.posted'))
+        summary_source = getattr(self.api, 'battle_summary_source', None)
+        if callable(summary_source):
+            try:
+                event, message_type = summary_source()
+                if message_type is not None and self._subscribe(
+                        event, self._on_battle_summary, 'battle_summary', optional=True):
+                    self._summary_message_type = message_type
+            except (AttributeError, ImportError, RuntimeError, TypeError):
+                self._warn_once('results:summary', 'Optional battle summary event unavailable.', visible=False)
         if service is None:
             self._warn_once('results:bonus',
                             message('runtime.bonus'))
@@ -991,6 +1036,8 @@ class Runtime(object):
     def stop(self):
         self.running = False
         self._lifecycle = None
+        self._flush_recovery_responses()
+        self._flush_battle_summaries()
         if self._combat_intake is not None:
             # Shutdown is the last opportunity to publish queued captures,
             # including when the launcher is exiting directly from a battle.
@@ -1074,6 +1121,10 @@ class Runtime(object):
                     LOG.info('Restored incomplete results: count=%s; background recovery remains active.', restored)
             self.active_key = key
             self.active_service = self.services[key]
+            self._retry_target = self._retry_selection = None
+            self._recovery_live_streak = 0
+            self._posted_recovery_cursor = None
+            self._ensure_recovery(key)
             self._publish_activity()
         self._ensure_cache_observer()
         self._ensure_installation_session()
@@ -1379,6 +1430,8 @@ class Runtime(object):
         for receipt, kind, capture in intake.pending(account_key, limit=2, skip=already_saved):
             record = capture['record']
             is_result = kind == 'result'
+            arena_id = record['arena_id']
+            previous = getattr(service, '_state', {}).get('battles', {}).get(arena_id)
             changed = service.replay_combat_capture(
                 record, capture['at'], capture['launch_id'], is_result=is_result,
                 receipt=intake.identity(receipt))
@@ -1386,6 +1439,7 @@ class Runtime(object):
                 break
             if is_result:
                 self._remember_result(account_key, record)
+                self._record_recovery_result(service, (account_key, arena_id), previous, source='event')
             if changed and service is self.active_service:
                 self._window_call('refresh')
 
@@ -1622,11 +1676,26 @@ class Runtime(object):
             except Exception:
                 self._warn_once('missions', 'Mission names are unavailable.', visible=False)
 
-        record = normalize_result(results, context=context,
+        diagnostics = None if stage else {}
+        record = normalize_result(results, context=context, diagnostics=diagnostics,
                                   random_bonus_type=self.api.random_bonus_type,
                                   vehicle_resolver=self.api.vehicle_info, map_resolver=self.api.map_info,
                                   mission_resolver=resolve_missions if callable(resolver) else None)
         if record is None:
+            if diagnostics is not None:
+                key = (account_key, arena_id)
+                discovered = self._recovery_details.get(key, {}).get('summary_seen_at')
+                reason = diagnostics.get('reason')
+                if discovered and source == 'cache' and reason == 'unsupported_mode' and diagnostics.get('ignored'):
+                    personal = results.get('personal')
+                    avatar = personal.get('avatar') if isinstance(personal, dict) else None
+                    if isinstance(avatar, dict) and _integer(avatar.get('accountDBID')) == context['account_dbid']:
+                        self.retries.pop(key, None)
+                        self._update_recovery(key, status='rejected', code=None, source=source,
+                                              reason=reason, summary_seen_at=None)
+                elif (not diagnostics.get('ignored') and (discovered or arena_id in service.pending_arena_ids()) and
+                      (source != 'late_cache' or key not in self.inflight)):
+                    self._update_recovery(key, status='rejected', code=None, source=source, reason=reason)
             return False
         if order is not None:
             record['_capture_order'] = order
@@ -1690,9 +1759,9 @@ class Runtime(object):
         if stage:
             return self._stage_combat_capture(
                 'result', account_key, record, observed=observed)
-        return self._save_garage_result(account_key, service, record, observed, source)
+        return self._save_garage_result(account_key, service, record, observed, source, diagnostics.get('reason'))
 
-    def _save_garage_result(self, account_key, service, record, observed, source):
+    def _save_garage_result(self, account_key, service, record, observed, source, reason=None):
         intake = self._combat_intake
         self._ensure_installation_session()
         receipt = [None]
@@ -1706,6 +1775,8 @@ class Runtime(object):
         # No durable receipt is needed for an unchanged read. The first
         # ledger about to change publishes one for any known installation.
         before_commit = persist if intake is not None and self._combat_installation is not None else None
+        arena_id = record['arena_id']
+        previous = getattr(service, '_state', {}).get('battles', {}).get(arena_id)
         service.last_error = None
         try:
             changed = service.record_result(record, before_commit=before_commit)
@@ -1715,13 +1786,15 @@ class Runtime(object):
         if service.last_error:
             LOG.error('Statistics storage reported an error; previous data preserved.')
             return receipt[0] is not None or self._stage_combat_capture('result', account_key, record, observed=observed)
+        self._record_recovery_result(service, (account_key, arena_id), previous, source, reason)
         installation_changed = self._record_installation(account_key, record, is_result=True, before_commit=before_commit)
         if receipt[0] is not None:
             if installation_changed is not None:
                 intake.ack(receipt[0])
         elif installation_changed is None:
             self._stage_combat_capture('result', account_key, record, observed=observed)
-        LOG.info('Result normalized: source=%s complete=%s changed=%s', source, record.get('complete'), changed)
+        if changed or installation_changed:
+            LOG.info('Result normalized: source=%s complete=%s changed=%s', source, record.get('complete'), changed)
         self._remember_result(account_key, record)
         if ((changed and service is self.active_service) or
                 (installation_changed and self._instance_tab_enabled)):
@@ -1733,6 +1806,44 @@ class Runtime(object):
         if len(self.recent) > 128:
             oldest = sorted(self.recent, key=self.recent.get)[0]
             self.recent.pop(oldest, None)
+
+    def _on_battle_summary(self, unused_id, summary):
+        if (self.api.is_replay() or self._summary_message_type is None or
+                _optional_attr(summary, 'type') != self._summary_message_type):
+            return
+        data = _optional_attr(summary, 'data')
+        arena_id = data.get('arenaUniqueID') if type(data) is dict else None
+        if isinstance(arena_id, integer_types) and not isinstance(arena_id, bool):
+            arena_id = text_type(arena_id)
+        if not valid_id(arena_id):
+            return
+        if isinstance(arena_id, bytes) and not isinstance(arena_id, text_type):
+            arena_id = arena_id.decode('ascii')
+        account_key = self._native_account()
+        if account_key is None:
+            return
+        key = (account_key, arena_id)
+        if key not in self._received_summaries:
+            self._received_summaries[key] = self.now()
+            if len(self._received_summaries) > SUMMARY_DISCOVERY_LIMIT:
+                self._received_summaries.popitem(last=False)
+
+    def _flush_battle_summaries(self):
+        # Store only candidate IDs. The native report still has to establish
+        # ownership, battle mode and every stat before a history row exists.
+        while self._received_summaries:
+            key, seen_at = self._received_summaries.popitem(last=False)
+            account_key, arena_id = key
+            service = self.services.get(account_key)
+            if arena_id in getattr(service, '_state', {}).get('battles', {}):
+                continue
+            hints = self._ensure_recovery(account_key)
+            if arena_id in hints.discovered:
+                continue
+            if len(hints.discovered) >= SUMMARY_DISCOVERY_LIMIT:
+                oldest = min(hints.discovered, key=lambda identifier: (hints.discovered[identifier], identifier))
+                self._update_recovery((account_key, oldest), summary_seen_at=None)
+            self._update_recovery(key, summary_seen_at=seen_at)
 
     def _on_posted(self, reusable, controller, results_window=None, *args):
         if not self.running or self.api.is_replay():
@@ -1789,10 +1900,7 @@ class Runtime(object):
             if account_key != self.active_key:
                 continue
             try:
-                bundle = self.api.posted_bundle(arena_id)
-                raw = getattr(bundle, 'results', None)
-                if isinstance(raw, dict) and str(raw.get('arenaUniqueID')) == arena_id:
-                    self._process(raw, account_key, self.services[account_key], getattr(bundle, 'reusable', None), source='refresh')
+                self._read_posted_result(self.services[account_key], account_key, arena_id)
             except Exception:
                 self._warn_once('results:bonus', message('runtime.bonus'), exception=True)
                 self.monitor.fault('bonus_reader', 'postedResults.reusable', 'readable bonus data', 'exception', 'refresh')
@@ -1801,11 +1909,27 @@ class Runtime(object):
             self._repair_installation_metadata(limit=8)
         self._service_diagnostics()
 
+    def _read_posted_result(self, service, account_key, arena_id):
+        bundle = self.api.posted_bundle(arena_id)
+        raw = getattr(bundle, 'results', None)
+        if not isinstance(raw, dict) or str(raw.get('arenaUniqueID')) != arena_id:
+            return False
+        self._process(raw, account_key, service, getattr(bundle, 'reusable', None), source='refresh')
+        return True
+
     def _refresh_pending_results(self, service):
+        if self._native_account() != self.active_key:
+            return
         self._refresh_posted()
-        for key in list(self.retries):
+        now = self.now()
+        for key, (count, due) in list(self.retries.items()):
             if key[0] == self.active_key:
-                self.retries[key] = (0, 0)
+                detail = self._recovery_details.get(key, {})
+                earliest = max(now, detail.get('last_attempt', 0) + TICK_SECONDS,
+                               self._recovery_pause.get(self.active_key, 0))
+                if detail.get('status') in ('cooldown', 'rate_limited', 'not_ready', 'disconnected', 'unavailable'):
+                    earliest = max(earliest, due)
+                self.retries[key] = (count, earliest)
         self._poll_one(service, self.active_key)
 
     def _repair_saved_metadata(self, service, account_key, limit=2):
@@ -1914,32 +2038,269 @@ class Runtime(object):
                 self._service_diagnostics()
             self._schedule_tick(combat=combat)
 
+    def _ensure_recovery(self, account_key):
+        if account_key in self._recovery_stores:
+            return self._recovery_stores[account_key]
+        hints = RecoveryStore(self.data_dir, account_key)
+        self._recovery_stores[account_key] = hints
+        now = self.now()
+        self._recovery_pause[account_key] = min(now + MAX_DELAY, hints.pause_until)
+        for arena_id, entry in hints.entries.items():
+            detail = dict(entry)
+            detail['last_attempt'] = min(now, detail['last_attempt'])
+            detail['next_attempt'] = min(now + MAX_DELAY, detail['next_attempt'])
+            if detail['status'] == 'in_flight':
+                detail['status'] = 'queued'
+            key = (account_key, arena_id)
+            self._recovery_details[key] = detail
+            if detail['status'] != 'complete':
+                self.retries[key] = (detail['failures'], detail['next_attempt'])
+                self._recovery_states[key] = (detail['status'], detail['code'])
+        if hints.warning:
+            self._warn_once('recovery:storage', 'Recovery diagnostics could not be restored; battle history is preserved.', visible=False)
+        return hints
+
+    def _update_recovery(self, key, **updates):
+        hints = self._ensure_recovery(key[0])
+        previous = self._recovery_details.get(key, {})
+        detail = dict(previous)
+        detail.update(updates)
+        detail.setdefault('attempts', 0)
+        detail.setdefault('last_attempt', 0)
+        count, due = self.retries.get(key, (0, 0))
+        detail['failures'] = count
+        detail['next_attempt'] = due if detail.get('status') != 'complete' else 0
+        detail = clean_entry(detail)
+        self._recovery_details[key] = detail
+        if detail != previous and key[0] == self.active_key:
+            self._recovery_dirty = True
+        status = detail.get('status', 'queued')
+        if status == 'complete':
+            self._recovery_states.pop(key, None)
+        else:
+            self._recovery_states[key] = (status, detail.get('code'))
+        hints.put(key[1], detail, self._recovery_pause.get(key[0], 0))
+        for arena_id in hints.evicted:
+            evicted_key = (key[0], arena_id)
+            if evicted_key not in self.inflight:
+                self._recovery_details.pop(evicted_key, None)
+                self._recovery_states.pop(evicted_key, None)
+                self.retries.pop(evicted_key, None)
+        if hints.warning:
+            self._warn_once('recovery:storage', 'Recovery diagnostics could not be saved; battle history is preserved.', visible=False)
+        return detail
+
+    def _record_recovery_result(self, service, key, previous, source, reason=None):
+        if source == 'late_cache' and key in self.inflight:
+            return
+        record = getattr(service, '_state', {}).get('battles', {}).get(key[1])
+        if not record or not record.get('_result_seen'):
+            return
+        diagnosis = report_diagnostics(record)
+        status = diagnosis['report_status']
+        detail = self._recovery_details.get(key, {})
+        if status == 'complete':
+            if key not in self.inflight:
+                self.retries.pop(key, None)
+            if key == self._retry_target:
+                self._retry_target = None
+            if not detail:
+                return
+        progress = status == 'complete' or report_gained_data(previous, record)
+        request_finished = detail.get('status') == 'in_flight' and key not in self.inflight
+        if detail and not progress and not request_finished and not detail.get('summary_seen_at'):
+            return
+        if status != 'outcome_missing' or reason not in ('winner_missing', 'team_missing'):
+            reason = diagnosis['reason']
+        unavailable_count = 0 if progress else detail.get('unavailable_count', 0)
+        self._update_recovery(key, status=status, code=None, source=source,
+                              reason=reason, unavailable_count=unavailable_count, summary_seen_at=None)
+
+    def _recovery_view(self, arena_id, record):
+        key = (self.active_key, str(arena_id))
+        detail = self._recovery_details.get(key, {})
+        diagnosis = report_diagnostics(record)
+        state = diagnosis['report_status']
+        status = detail.get('status', 'queued') if state != 'complete' else 'complete'
+        now = self.now()
+        pause = self._recovery_pause.get(self.active_key, 0)
+        if key in self.inflight:
+            status = 'in_flight'
+        elif state != 'complete' and pause > now and status not in ('cooldown', 'rate_limited', 'not_ready', 'disconnected'):
+            status = 'cooldown'
+        reason = detail.get('reason') if state == 'outcome_missing' or detail.get('status') in ('rejected', 'not_returned', 'not_ready') else None
+        return {'report_state': state, 'status': status,
+                'attempts': detail.get('attempts', 0),
+                'last_attempt': detail.get('last_attempt') or None,
+                'next_attempt': (max(pause, self.retries.get(key, (0, 0))[1]) or None) if state != 'complete' else None,
+                'code': detail.get('code'), 'source': detail.get('source'),
+                'reason': reason or diagnosis['reason'],
+                'retry_allowed': (self.running and self.api is not None and
+                                  state != 'complete' and key not in self.inflight and
+                                  not self.api.in_battle() and not self.api.is_replay() and pause <= now)}
+
+    def _retry_result(self, arena_id):
+        if isinstance(arena_id, bytes) and not isinstance(arena_id, text_type):
+            try:
+                arena_id = arena_id.decode('ascii')
+            except UnicodeError:
+                return False
+        if (not self.running or not valid_id(arena_id) or self.active_service is None or
+                self.api.in_battle() or self.api.is_replay() or
+                self._native_account() != self.active_key or
+                getattr(self.active_service, 'loading', False) or
+                getattr(self.active_service, 'history_reloading', False) or
+                not getattr(self.active_service, 'ready', True) or
+                arena_id not in self.active_service.pending_arena_ids()):
+            return False
+        key = (self.active_key, arena_id)
+        self._retry_selection = key
+        if key in self.inflight:
+            return False
+        now = self.now()
+        count, due = self.retries.get(key, (0, 0))
+        detail = self._recovery_details.get(key, {})
+        # Manual work may shorten local unavailable backoff, never a pause
+        # imposed by the native cache or the minimum spacing between reads.
+        earliest = max(now, detail.get('last_attempt', 0) + TICK_SECONDS,
+                       self._recovery_pause.get(self.active_key, 0))
+        if detail.get('status') in ('cooldown', 'rate_limited', 'not_ready', 'disconnected'):
+            earliest = max(earliest, due)
+        self.retries[key] = (count, earliest)
+        self._retry_target = key
+        self._update_recovery(key)
+        self._poll_one(self.active_service, self.active_key)
+        return True
+
+    def _recovery_pending_ids(self, service, account_key):
+        pending = service.pending_arena_ids()
+        discovered = self._recovery_stores[account_key].discovered
+        if discovered:
+            stored = getattr(service, '_state', {}).get('battles', {})
+            return sorted(pending + [arena_id for arena_id in discovered if arena_id not in stored])
+        return pending
+
+    def _try_read_posted_result(self, service, account_key, arena_id):
+        try:
+            return self._read_posted_result(service, account_key, arena_id)
+        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError, IOError, OSError):
+            self._warn_once('recovery:posted', message('runtime.processed'), visible=False)
+            return False
+
+    def _poll_posted_results(self, service, account_key, pending):
+        if not pending:
+            return set(), False
+        cursor = self._posted_recovery_cursor
+        start = bisect_right(pending, cursor) if cursor is not None else 0
+        batch = pending[start:start + POSTED_RESULTS_PER_POLL]
+        batch.extend(pending[:min(start, POSTED_RESULTS_PER_POLL - len(batch))])
+        self._posted_recovery_cursor = batch[-1]
+        target = self._retry_target
+        if target and target[0] == account_key and target[1] in pending and target[1] not in batch:
+            batch.insert(0, target[1])
+        checked = set()
+        read_report = False
+        for arena_id in batch:
+            if valid_id(arena_id):
+                checked.add(arena_id)
+                if self._try_read_posted_result(service, account_key, arena_id):
+                    read_report = True
+        return checked, read_report
+
+    def _finish_recovery_request(self, key, defer=False, **updates):
+        if defer:
+            self._recovery_responses[key] = updates
+            return
+        if self._recovery_details.get(key, {}).get('status') == 'complete':
+            # The already-posted path may have completed this battle in the
+            # meantime. Persist any shared pause without downgrading its row.
+            self.retries.pop(key, None)
+            updates = {}
+        self._update_recovery(key, **updates)
+
+    def _flush_recovery_responses(self):
+        for key, updates in list(self._recovery_responses.items()):
+            self._finish_recovery_request(key, **updates)
+            self._recovery_responses.pop(key, None)
+
+    def _record_native_recovery_failure(self, service, key, count, code, defer):
+        status_getter = getattr(self.api, 'result_status', None)
+        status = status_getter(code) if callable(status_getter) else 'not_returned'
+        pauses = ('cooldown', 'rate_limited', 'not_ready', 'disconnected')
+        if status not in pauses + ('unavailable', 'rejected'):
+            status = 'not_returned'
+        now = self.now()
+        if status in pauses:
+            resume = now + (30 if status == 'rate_limited' else TICK_SECONDS)
+            self.retries[key] = (count, resume)
+            self._recovery_pause[key[0]] = max(self._recovery_pause.get(key[0], 0), resume)
+        detail = self._recovery_details.get(key, {})
+        unavailable_count = detail.get('unavailable_count', 0)
+        if status == 'unavailable':
+            unavailable_count = min(MAX_ATTEMPTS, unavailable_count + 1)
+            if unavailable_count >= 3:
+                delay = min(MAX_DELAY, 1800 * (2 ** min(unavailable_count - 3, 6)))
+                self.retries[key] = (min(MAX_ATTEMPTS, count + 1), now + delay)
+        safe_code = code if code in CODES else None
+        if not defer and self._recovery_states.get(key) != (status, safe_code):
+            LOG.info('Result recovery: status=%s code=%s attempt=%s pending=%s',
+                     status, safe_code if safe_code is not None else 'unknown', count + 1, len(service.pending_arena_ids()))
+        updates = {'status': status, 'code': safe_code, 'reason': None, 'unavailable_count': unavailable_count}
+        if status == 'rejected' and detail.get('summary_seen_at'):
+            self.retries.pop(key, None)
+            updates['summary_seen_at'] = None
+        self._finish_recovery_request(key, defer=defer, **updates)
+
     def _poll_one(self, service, account_key):
-        if (getattr(service, 'loading', False) or getattr(service, 'history_reloading', False) or
+        if (not self.running or self.api.in_battle() or self.api.is_replay() or
+                account_key != self.active_key or self._native_account() != account_key or
+                getattr(service, 'loading', False) or getattr(service, 'history_reloading', False) or
                 not getattr(service, 'ready', True)):
             return
+        self._ensure_recovery(account_key)
+        self._flush_recovery_responses()
+        self._flush_battle_summaries()
         now = self.now()
         for key, request in list(self.inflight.items()):
             if request['expires'] <= now:
                 self.inflight.pop(key, None)
-        if self.inflight:
+                self._finish_recovery_request(key, status='not_returned', reason='timeout')
+        pending = self._recovery_pending_ids(service, account_key)
+        checked, read_report = self._poll_posted_results(service, account_key, pending)
+        if self.inflight or self._recovery_pause.get(account_key, 0) > now:
             return
-        pending = service.pending_arena_ids()
-        # Native requests are serialized with the stock UI and other mods.
-        # Prefer live battles, then the earliest due result, so the first old
-        # failure cannot repeatedly jump ahead of untried results.
-        pending.sort(key=lambda arena_id: ((account_key, str(arena_id)) not in self._observed_arenas,
-                     self.retries.get((account_key, str(arena_id)), (0, 0))[1],
-                     -(arena_start(arena_id) or 0), str(arena_id)))
+        if read_report:
+            pending = self._recovery_pending_ids(service, account_key)
+        prefer_live = self._recovery_live_streak < 3
+
+        def priority(arena):
+            key = (account_key, str(arena))
+            return (key != self._retry_target, (key in self._observed_arenas) != prefer_live,
+                    self.retries.get(key, (0, 0))[1], -(arena_start(arena) or 0), str(arena))
+
+        pending.sort(key=priority)
         for arena_id in pending:
             arena_id = str(arena_id)
+            if not valid_id(arena_id):
+                continue
             key = (account_key, arena_id)
             count, due = self.retries.get(key, (0, 0))
             if due > now:
                 continue
+            if key == self._retry_target:
+                self._retry_target = None
+            self._recovery_live_streak = min(3, self._recovery_live_streak + 1) if key in self._observed_arenas else 0
+            if (arena_id not in checked and self._try_read_posted_result(service, account_key, arena_id) and
+                    arena_id not in self._recovery_pending_ids(service, account_key)):
+                return
+            if self._native_account() != account_key or self.api.in_battle() or not self.running:
+                return
             request = {'expires': now + 30}
             self.inflight[key] = request
-            self.retries[key] = (count + 1, now + min(300, 5 * (2 ** min(count, 6))))
+            self.retries[key] = (min(MAX_ATTEMPTS, count + 1), now + min(300, 5 * (2 ** min(count, 6))))
+            attempts = self._recovery_details.get(key, {}).get('attempts', 0)
+            self._update_recovery(key, status='in_flight', code=None, reason=None,
+                                  attempts=min(MAX_ATTEMPTS, attempts + 1), last_attempt=now)
 
             lifecycle = self._lifecycle
 
@@ -1949,18 +2310,7 @@ class Runtime(object):
                 # extra native callback arguments cannot override them.
                 if not self.running or self._lifecycle is not lifecycle:
                     return
-                if self.api.in_battle():
-                    current = self.inflight.get(key) is request
-                    if current:
-                        self.inflight.pop(key, None)
-                    if (len(args) >= 2 and _number(args[0], nonnegative=False) is not None and
-                            args[0] > 0 and isinstance(args[1], dict) and
-                            str(args[1].get('arenaUniqueID')) == key[1]):
-                        try:
-                            self._process(args[1], key[0], service, source='cache' if current else 'late_cache')
-                        except Exception:
-                            self._warn_once('results:cache_callback', message('runtime.pending'), exception=True)
-                    return
+                combat = self.api.in_battle()
                 # An expired request may finish after its replacement started.
                 # Only the callback owning the current token can consume it.
                 if self.inflight.get(key) is not request:
@@ -1971,9 +2321,10 @@ class Runtime(object):
                             self._process(args[1], key[0], service, source='late_cache')
                         except Exception:
                             self._warn_once('results:late_cache', message('runtime.late'))
-                            self.monitor.fault('cache_callback', 'battleResultsCache.callback',
-                                               'readable late result', 'exception', 'cache')
-                            self._service_diagnostics()
+                            if not combat:
+                                self.monitor.fault('cache_callback', 'battleResultsCache.callback',
+                                                   'readable late result', 'exception', 'cache')
+                                self._service_diagnostics()
                     return
                 self.inflight.pop(key, None)
                 try:
@@ -1981,38 +2332,36 @@ class Runtime(object):
                         raise TypeError('Result cache callback requires status and result')
                     code, raw = args[:2]
                     if _number(code, nonnegative=False) is None:
-                        self.monitor.fault('cache_status', 'battleResultsCache.status', 'numeric status', type(code).__name__, 'cache')
+                        if not combat:
+                            self.monitor.fault('cache_status', 'battleResultsCache.status', 'numeric status', type(code).__name__, 'cache')
+                        self._finish_recovery_request(key, defer=combat, status='rejected', code=None, reason='invalid_status')
                     elif code > 0:
                         if isinstance(raw, dict) and str(raw.get('arenaUniqueID')) == key[1]:
                             self._process(raw, key[0], service, source='cache')
-                            if key[1] not in service.pending_arena_ids():
-                                self.retries.pop(key, None)
-                                self._recovery_states.pop(key, None)
+                            if not combat:
+                                if key[1] not in self._recovery_pending_ids(service, key[0]):
+                                    self.retries.pop(key, None)
+                                    self._recovery_states.pop(key, None)
+                                elif self._recovery_details.get(key, {}).get('status') == 'in_flight':
+                                    self._finish_recovery_request(key, status='not_returned', code=None)
                         else:
-                            self.monitor.check(raw, {'account_dbid': int(key[0].rsplit(':', 1)[1])},
-                                               self.api.random_bonus_type, 'cache')
-                            self.monitor.fault('cache_identity', 'battleResultsCache.arenaUniqueID',
-                                               'requested battle identity', 'missing or mismatched', 'cache')
+                            if not combat:
+                                self.monitor.check(raw, {'account_dbid': int(key[0].rsplit(':', 1)[1])},
+                                                   self.api.random_bonus_type, 'cache')
+                                self.monitor.fault('cache_identity', 'battleResultsCache.arenaUniqueID',
+                                                   'requested battle identity', 'missing or mismatched', 'cache')
+                            self._finish_recovery_request(key, defer=combat, status='rejected', code=None, reason='identity_mismatch')
                     else:
-                        status_getter = getattr(self.api, 'result_status', None)
-                        status = status_getter(code) if callable(status_getter) else 'not_returned'
-                        if status not in ('cooldown', 'rate_limited', 'not_ready', 'disconnected', 'unavailable', 'rejected'):
-                            status = 'not_returned'
-                        if status in ('cooldown', 'not_ready', 'disconnected', 'rate_limited'):
-                            delay = 30 if status == 'rate_limited' else TICK_SECONDS
-                            self.retries[key] = (count, self.now() + delay)
-                        safe_code = code if code in (-14, -13, -10, -7, -6, -5, -4, -3, -2, -1, 0) else 'unknown'
-                        marker = (status, safe_code)
-                        if self._recovery_states.get(key) != marker:
-                            self._recovery_states[key] = marker
-                            LOG.info('Result recovery: status=%s code=%s attempt=%s pending=%s',
-                                     status, safe_code, count + 1, len(service.pending_arena_ids()))
+                        self._record_native_recovery_failure(service, key, count, code, combat)
                 except Exception:
+                    self._finish_recovery_request(key, defer=combat, status='rejected', code=None, reason='malformed_structure')
                     self._warn_once('results:cache_callback', message('runtime.pending'), exception=True)
-                    self.monitor.fault('cache_callback', 'battleResultsCache.callback', 'status and result', 'exception', 'cache')
+                    if not combat:
+                        self.monitor.fault('cache_callback', 'battleResultsCache.callback', 'status and result', 'exception', 'cache')
                 finally:
-                    self._publish_activity()
-                    self._service_diagnostics()
+                    if not combat:
+                        self._publish_activity()
+                        self._service_diagnostics()
             try:
                 from .cache_observer import OWN_CALLBACK
                 setattr(received, OWN_CALLBACK, True)
@@ -2023,6 +2372,8 @@ class Runtime(object):
             if not requested:
                 if self.inflight.get(key) is request:
                     self.inflight.pop(key, None)
+                    self.retries[key] = (count, self.now() + TICK_SECONDS)
+                    self._update_recovery(key, status='not_ready', code=None, reason='request_failed')
                 self._warn_once('results:cache', message('runtime.cache'))
             else:
                 self.compatibility_warnings.pop('results:cache', None)
@@ -2052,15 +2403,24 @@ class Runtime(object):
                               'in_flight': sum(1 for key in self.inflight if key[0] == self.active_key),
                               'states': {}}
         for arena_id in pending:
-            status = self._recovery_states.get((self.active_key, str(arena_id)), ('queued', None))[0]
+            key = (self.active_key, str(arena_id))
+            status = 'in_flight' if key in self.inflight else self._recovery_states.get(key, ('queued', None))[0]
             states = result['recovery']['states']
             states[status] = states.get(status, 0) + 1
+        source = getattr(self.active_service, '_state', {}).get('battles', {})
+        selected = self._retry_selection
+        if selected and selected[0] == self.active_key and selected[1] in source:
+            result['recovery']['selected'] = dict(self._recovery_view(selected[1], source[selected[1]]), id=selected[1])
+        for scope_name, scope in result['scopes'].items():
+            if scope_name != 'instance':
+                for row in scope.get('battles', []):
+                    if row['id'] in source:
+                        row['recovery'] = self._recovery_view(row['id'], source[row['id']])
         backlog = len(pending - waiting)
         if backlog:
             warnings.append(message('runtime.backlog').format(backlog))
         try:
             from .visuals import enrich_snapshot
-            source = getattr(self.active_service, '_state', {}).get('battles', {})
             ledger = dict((row['id'], source[row['id']]) for scope in result['scopes'].values()
                           for row in scope.get('battles', []) if row['id'] in source)
             ledger.update(instance_records)
@@ -2242,6 +2602,9 @@ class Runtime(object):
             if (not window_only or not callable(getattr(self.window, 'publish_window_settings', None)) or
                     not self._window_call('publish_window_settings', self.active_key,
                                           self._presentation['window_settings'], self._window_settings_result)):
+                self._window_call('refresh')
+        elif action == 'retry_result':
+            if getter('account_key') == self.active_key and self._retry_result(getter('arena_id')):
                 self._window_call('refresh')
         elif action == 'refresh':
             self._load_appearance()
