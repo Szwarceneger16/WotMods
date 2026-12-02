@@ -323,6 +323,9 @@ class NativeBattleReports(object):
                 if delivered and error.errno == errno.ENOENT:
                     return
                 self._fault()
+            except RuntimeError:
+                # The native notification UI can become unavailable after ready().
+                self._fault()
             if attempts_left > 1 and self.restore_scope == token:
                 self.restore_queue.append((arena, attempts_left - 1, delivered))
         except Exception:

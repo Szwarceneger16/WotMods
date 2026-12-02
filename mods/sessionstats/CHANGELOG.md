@@ -4,6 +4,7 @@
 
 - Offer to keep World of Tanks open until the current launch's pending battle results are saved. Use the Session Stats window style and the game's warning icon.
 - Pause garage drawing and audio during the wait. Minimize the game window when supported, restore the garage on cancel, and close the client after saving.
+- Let players assign available daily Premium XP bonuses to selected battles in priority order and wait for confirmation before closing.
 - When the client has cached the original report, preserve its notification and details for the next login on the same account. The game checks eligibility for the Premium XP bonus.
 - Use the same observed battles for the garage result indicator and the exit prompt. Keep the menu prompt available when another mod wraps the engine's quit function.
 - Preserve native reports for all battles listed when the prompt opened, including those saved before the player selects "Wait and close."

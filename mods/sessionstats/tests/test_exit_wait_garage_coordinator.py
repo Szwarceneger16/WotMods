@@ -4,6 +4,7 @@ import unittest
 from grz_session_stats.exit_wait_quiet import QuietWaitLease
 from grz_session_stats.exit_wait import WorldDrawLease
 from test_exit_wait import BigWorld, Clock, Scheduler
+from test_exit_wait_garage import GarageFixture, Hangar
 from test_exit_wait_quiet import Resource
 
 
@@ -47,6 +48,39 @@ class GarageCoordinatorTests(unittest.TestCase):
         self.waiting();self.lease.restore();self.garage.lost=True;self.timer.run()
         self.assertIn('draw.abandon',self.calls);self.assertNotIn('draw.restore',self.calls)
         self.assertFalse(self.audio.held);self.assertFalse(self.window.held)
+
+    def test_disconnect_allows_another_wait_without_touching_the_old_scene(self):
+        garage = GarageFixture()
+        self.lease.garage = garage.lease
+        self.snapshot = garage.snapshot
+        self.waiting()
+        self.snapshot = dict(mode='none', ready=False, hangar_stable=False)
+        self.lease.restore()
+        self.assertTrue(garage.lease.lost)
+
+        # A recovered scene in the old scope can still wait with draw, audio
+        # and window suspension. Do not retry the lost scene lease there.
+        garage.provided = Hangar()
+        self.snapshot = garage.snapshot
+        self.waiting()
+        self.assertFalse(self.lease.failed)
+        self.assertTrue(self.lease.maintain(self.snapshot))
+        self.assertEqual(garage.provided.destroys, 0)
+        self.lease.restore()
+        self.assertFalse(self.render.held)
+        self.assertFalse(self.audio.held)
+        self.assertFalse(self.window.held)
+
+        # A new validated owner can use the native scene lease again.
+        garage.bw.current = object()
+        self.snapshot = dict(garage.snapshot, account=('EU:7', id(garage.bw.current), 22, 34))
+        self.waiting()
+        self.assertFalse(self.lease.failed)
+        self.assertTrue(self.lease.maintain(self.snapshot))
+        self.assertEqual(garage.provided.destroys, 1)
+        self.assertTrue(garage.lease.needs_restore)
+        self.assertEqual(garage.hangar.inits, [])
+
     def test_missing_or_inline_scheduler_does_not_leave_window_audio_owned(self):
         for scheduler in (None,lambda delay,callback:None,lambda delay,callback:callback()):
             self.lease.schedule=scheduler;self.waiting();self.lease.restore()

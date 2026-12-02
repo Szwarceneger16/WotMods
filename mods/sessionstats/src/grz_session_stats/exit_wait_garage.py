@@ -49,6 +49,7 @@ class GarageSpaceLease(object):
         self._operation_generation = None
         self._space = self._space_class = self._client_class = self._client = None
         self._player = self._account = self._premium = None
+        self._lost_account = None
         # Numeric identity only: do NOT retain the destroyed native space or
         # native vehicle and accidentally keep their resource graphs alive.
         self._old_native_id = self._old_space_id = None
@@ -181,14 +182,19 @@ class GarageSpaceLease(object):
         except Exception:
             return None
 
-    def _lose(self):
-        self._generation += 1
-        self._count('source_refusals')
-        self._lost, self._owned, self._restore_ready = True, False, False
-        self._state = LOST
+    def _clear_owner(self):
+        self._owned = False
         self._space = self._space_class = self._client_class = self._client = None
         self._player = self._account = self._premium = None
         self._old_native_id = self._old_space_id = self._new_native_id = self._new_space_id = None
+
+    def _lose(self):
+        self._generation += 1
+        self._count('source_refusals')
+        self._lost_account = self._account
+        self._lost, self._restore_ready = True, False
+        self._state = LOST
+        self._clear_owner()
 
     def prepare(self, snapshot):
         if self._busy or self._owned:
@@ -200,10 +206,16 @@ class GarageSpaceLease(object):
             token = _token(snapshot)
             if token is None or snapshot.get('hangar_stable') is not True:
                 self._count('source_refusals');return False
+            if self._lost and token == self._lost_account:
+                return False
             row = self._read();player = self.bw.player()
             ready = (generation == self._generation and _token(snapshot) == token and
                      id(player) == token[1] and self._unload_ready(row) and type(row['premium']) is bool and self._commit(row))
             self._supported = bool(ready)
+            if ready and self._lost:
+                self._state, self._restore_ready = IDLE, True
+                self._lost, self.failed = False, False
+                self._lost_account = None
             return self._supported
         except Exception:
             self._count('faults');self.failed = True
@@ -343,11 +355,9 @@ class GarageSpaceLease(object):
             if not self._ready(row):
                 return False
             self._count('restorations')
-            self._state,self._owned,self._restore_ready = RESTORED,False,True
+            self._state, self._restore_ready = RESTORED, True
             self.failed = False
-            self._space = self._space_class = self._client_class = self._client = None
-            self._player = self._account = self._premium = None
-            self._old_native_id = self._old_space_id = self._new_native_id = self._new_space_id = None
+            self._clear_owner()
             return True
         except _GarageOwnerChanged:
             self._lose();return False

@@ -291,6 +291,49 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.timer.run()
         self.assertEqual(self.applied, [self.other, self.arena])
 
+    def test_exit_without_pending_battles_can_resume_bonus_confirmation(self):
+        self.enable_bonuses(quota=2)
+        self.world.quit()
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 2))
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.timer.run()
+        self.assertEqual(self.applied, [self.other])
+        self.assertTrue(self.dialog.action('return_to_garage'))
+
+        self.assertIsNone(self.world.quit())
+        prompt = self.dialog.shows[-1]
+        self.assertEqual((prompt['state'], prompt['pending_count']), ('prompt', 0))
+        self.assertTrue(prompt['bonus_busy'])
+        self.assertIsNone(prompt['bonus']['quota'])
+        localizer = Localizer('pl')
+        window = ExitWaitWindow(localizer=lambda: localizer)
+        window._spec = _clean_model(prompt)
+        self.assertEqual(json.loads(window._payload())['body'], localizer.text('exit_wait.body_bonus'))
+        self.assertTrue(self.dialog.action('wait'))
+        self.timer.run()
+        self.assertFalse(self.world.quits)
+
+        self.confirm_bonus(self.other)
+        for _ in range(3):
+            self.timer.run()
+        self.assertEqual(len(self.world.quits), 1)
+        self.assertEqual(self.applied, [self.other])
+
+    def test_bonus_saved_after_cancelling_allows_normal_exit(self):
+        self.enable_bonuses()
+        self.world.quit()
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 1))
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.timer.run()
+        self.assertEqual(self.applied, [self.other])
+        self.assertTrue(self.dialog.action('return_to_garage'))
+        self.confirm_bonus(self.other)
+
+        self.assertEqual(self.world.quit(), 'native-return')
+        self.assertEqual(len(self.dialog.shows), 1)
+
     def test_no_consent_or_current_quota_means_no_bonus_action(self):
         for selected in (False, True):
             self.enable_bonuses(quota=2, three_battles=True)

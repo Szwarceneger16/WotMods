@@ -49,7 +49,7 @@ class QuietWaitLease(object):
             except Exception:pass
 
     def _restore_step(self):
-        if self.garage is None:return 'none'
+        if self.garage is None or self._skip_garage:return 'none'
         try:
             if self.garage.lost:return 'lost'
             if not self.garage.needs_restore:
@@ -83,7 +83,7 @@ class QuietWaitLease(object):
                 if resource.restore() is False:result = False
             except Exception:result = False
             if generation != self._generation:return True
-        self._held = self._garage_restore_active = False
+        self._held = self._garage_restore_active = self._skip_garage = False
         self._recover_at = None
         return result
 
@@ -173,6 +173,12 @@ class QuietWaitLease(object):
         self._closing = False
         self._recover_at = None
         self.failed = False
+        if self.garage is not None and self.garage.lost and not self._skip_garage:
+            # Recover scene suspension only for a newly validated scope.
+            self.garage.prepare(snapshot)
+            if generation != self._generation:
+                return False
+            self._skip_garage = self.garage.lost
         inspect = getattr(self.garage, 'inspect_unload', None)
         if callable(inspect) and not self._skip_garage:
             current = inspect(snapshot)
@@ -223,7 +229,7 @@ class QuietWaitLease(object):
         if not self._held:
             return self.suspend(snapshot)
         generation = self._generation
-        if self.garage is not None:
+        if self.garage is not None and not self._skip_garage:
             try:self.garage.maintain(snapshot)
             except Exception:pass
             if self.garage.lost:
@@ -243,7 +249,6 @@ class QuietWaitLease(object):
         self._generation += 1
         generation = self._generation
         self._loading_garage = None
-        self._skip_garage = False
         self._cancel_restore(clear_deadline=False)
         if self._closing:
             # Native quit owns teardown. Do not flash or unmute the game just

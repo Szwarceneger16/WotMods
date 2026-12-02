@@ -110,7 +110,8 @@ class ExitWaitBonus(object):
         self._report = self._eligibility_deadline = None
 
     def in_flight(self, account):
-        return account == self._account and self._flight is not None
+        return (account == self._account and self._flight is not None and
+                not self._saved(self._flight[0]))
 
     def _scope(self, account):
         if account != self._account:
@@ -153,7 +154,7 @@ class ExitWaitBonus(object):
 
     def offer(self, account, arenas):
         self._scope(account)
-        if self._flight is not None and self._saved(self._flight[0]):
+        if self._flight is not None and not self.in_flight(account):
             self._flight = None  # The normal refresh can finish after returning to the garage.
         quota = None if self._blocked or self._flight is not None else self._quota()
         rows = self._rows()

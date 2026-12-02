@@ -55,7 +55,7 @@ def _clean_model(model):
              'reason': REASON_ALIASES.get(reason, 'unknown')}
     if model['state'] == 'prompt' and 'bonus' in model:
         clean['bonus'] = model['bonus']
-    if model['state'] == 'waiting' and model.get('bonus_busy') is True:
+    if model['state'] in ('prompt', 'waiting') and model.get('bonus_busy') is True:
         clean['bonus_busy'] = True
     return clean
 
@@ -181,8 +181,11 @@ class ExitWaitWindow(object):
             return translated('exit_wait.' + name, *args)
 
         body = 'body_' + state
-        if state == 'waiting' and count == 0:
-            body = 'body_bonus' if spec.get('bonus_busy') else 'body_saving'
+        if count == 0:
+            if spec.get('bonus_busy'):
+                body = 'body_bonus'
+            elif state == 'waiting':
+                body = 'body_saving'
         messages = dict((name, caption(name)) for name in
                         ('pending', 'wait', 'quit_now', 'cancel', 'close', 'hint', 'connection_error',
                          'bonus_use', 'bonus_order', 'bonus_up', 'bonus_down'))

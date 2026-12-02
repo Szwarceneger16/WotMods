@@ -130,8 +130,7 @@ class WorldDrawLease(object):
             return True
         except Exception:
             self.failed = True
-            # Keep ownership for a later cancel/dispose retry, not an endless
-            # A failed restore never prevents an explicit exit.
+            # Keep ownership for a later cancel or dispose retry.
             return False
 
     def restore_after_reload(self):
@@ -198,20 +197,24 @@ class ExitWaitController(object):
                      pending_count=self._count, remaining_seconds=self._remaining)
         if self._state == 'prompt' and self._bonus_offer is not None:
             value['bonus'] = self._bonus_offer
-        if self._state == 'waiting' and self._bonus_busy:
+        if self._state in ('prompt', 'waiting') and self._bonus_busy:
             value['bonus_busy'] = True
         return value
+
+    def _bonus_in_flight(self):
+        return self.bonuses is not None and self.bonuses.in_flight(self._account)
 
     def _offer_bonuses(self, generation):
         if self.bonuses is None:
             return
         try:
             offer = self.bonuses.offer(self._account, self._pending)
+            busy = self._bonus_in_flight()
         except Exception as error:
-            offer = None
+            offer, busy = None, False
             LOG.debug('Exit wait bonus offer unavailable: %s', type(error).__name__)
         if self._generation == generation and self._state == 'prompt':
-            self._bonus_offer = offer
+            self._bonus_offer, self._bonus_busy = offer, busy
 
     def _advance_bonuses(self, generation, pending, now, expired):
         if self.bonuses is None:
@@ -483,19 +486,20 @@ class ExitWaitController(object):
                 return self._invoke()
             if value['mode'] != 'account' or value['ready'] is not True:
                 return self._invoke()
-            if not pending:
+            self._account = value['account']
+            # Returning to the garage can leave a bonus request to confirm.
+            if not pending and not self._bonus_in_flight():
                 if not value['processing']:
                     return self._invoke()
                 # Native result callbacks can precede their ACK. With no
                 # unresolved result, defer only to the next loop, not a new
                 # waiting lease or a fabricated target.
-                self._account, self._pending = value['account'], {}
                 self._state, self._reason = 'releasing', 'no_pending'
                 self._queue(0.0, release=True)
                 return None
             if any(deadline is not None and deadline > now + MAX_SECONDS for deadline in pending.values()):
                 raise ValueError('invalid_deadline')
-            self._account, self._pending = value['account'], pending
+            self._pending = pending
             self._remaining_pending(pending, now)
             if value['storage_error']:
                 self._state, self._reason = 'error', 'storage_error'
@@ -582,7 +586,7 @@ class ExitWaitController(object):
                 return False
             self._state = 'waiting'
             self._remaining_pending(pending, now)
-            self._bonus_busy = self.bonuses is not None and self.bonuses.in_flight(self._account)
+            self._bonus_busy = self._bonus_in_flight()
             if selected:
                 budget = min(bonus_quota, self._bonus_offer['quota'] or 0)
                 if budget:
@@ -635,7 +639,7 @@ class ExitWaitController(object):
                 self._offer_bonuses(generation)
                 if self._generation != generation or self._disposed:
                     return
-                if not pending and not value['processing']:
+                if not pending and not value['processing'] and not self._bonus_busy:
                     self._reason = 'complete'
                 elif expired:
                     self._reason = 'timeout'

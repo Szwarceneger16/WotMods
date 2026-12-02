@@ -214,6 +214,24 @@ class NativeReportsTests(unittest.TestCase):
         self.assertEqual(len(self.client.published), 1)
         self.assertFalse(os.path.exists(self.archive))
 
+    def test_transient_notification_error_is_retried_on_a_later_poll(self):
+        self.prepare_wait()
+        self.save()
+        following = self.restart()
+        publish = self.client.publish
+
+        def unavailable(data, settings):
+            raise RuntimeError('fixture_notification_unavailable')
+
+        self.client.publish = unavailable
+        following.restore(TOKEN, self.directory, lambda: True)
+        self.assertTrue(os.path.isfile(self.archive))
+        self.assertEqual(self.client.published, [])
+        self.client.publish = publish
+        following.restore(TOKEN, self.directory, lambda: True)
+        self.assertEqual(len(self.client.published), 1)
+        self.assertFalse(os.path.exists(self.archive))
+
     def test_persistent_refusal_exhausts_attempts_and_keeps_the_archive(self):
         self.prepare_wait()
         self.save()

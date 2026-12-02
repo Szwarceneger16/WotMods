@@ -91,7 +91,15 @@ WAITING FOR RESULTS ON EXIT
 If the current game session has an outstanding battle result, choosing Exit in
 the garage opens a prompt. "Wait and close" pauses garage drawing and audio
 where available and closes WoT after Session Stats saves the results. "Exit now"
-continues the game's exit, and "Return to garage" cancels the wait.
+continues the game's exit, and "Return to garage" closes the prompt and the
+game's menu.
+
+When daily Premium XP bonuses are available, use the arrows, drag rows, or use
+the wheel over a row to set battle priority. You can select battles in the top
+positions up to your remaining quota. Leave all rows unchecked to keep your
+bonuses. The game checks eligibility for each selected win. The mod waits for
+the result to reflect the applied bonus before closing.
+
 When the original notification and report are available, the mod restores them
 on the next login to the same account. Its Details button opens the game's own
 report. The game determines eligibility for any Premium XP bonus.
