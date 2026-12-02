@@ -125,8 +125,8 @@ def snapshots(version, include_workspace=False):
             workspace = {'catalog': {language: catalog(demo_index, Localizer(language))
                                      for language in ('en', 'pl', 'ru', 'fr', 'de', 'es', 'uk')},
                          'records': chart_rows, 'at': at,
-                         'points': [['demo-point-a', start - 4 * 86400], ['demo-point-b', start - 86400],
-                                    ['demo-point-c', start - 900]],
+                         'points': [['demo-point-%02d' % day, start - day * 86400]
+                                    for day in range(13, 0, -1)] + [['demo-point-recent', start - 900]],
                          'settings': settings_values(load_config(str(ROOT/CONFIG_FILENAME)), str(Path(directory)/'config.json'))}
             clock[0] = at
         service.reset_manual()

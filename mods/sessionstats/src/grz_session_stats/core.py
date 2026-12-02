@@ -1546,7 +1546,7 @@ class StatsService(object):
         points.update(self._state.get('time_points', {}))
         return points
 
-    def create_time_point(self, name=None, request_id=None):
+    def create_time_point(self, name=None, request_id=None, timestamp=None):
         response = None
         if request_id is not None:
             request_id = _request_id(request_id)
@@ -1562,8 +1562,9 @@ class StatsService(object):
                 self.last_error = message('timeline.create_error')
                 return False
         points = self._state.get('time_points', {})
-        timestamp = self._time()
-        if len(points) >= MAX_TIME_POINTS:
+        now = self._time()
+        timestamp = now if timestamp is None else _number(timestamp, True)
+        if timestamp is None or timestamp > now or len(points) >= MAX_TIME_POINTS:
             self.last_error = message('timeline.create_error')
             return False
         candidate = self._candidate()

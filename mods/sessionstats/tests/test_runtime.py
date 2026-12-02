@@ -662,15 +662,20 @@ class RuntimeTests(unittest.TestCase):
 
         self.assertNotIn('time_point_result', timeline)
         command = {'action': 'time_point', 'account_key': self.mod.active_key,
-                   'name': 'After refresh', 'request_id': 'point-local'}
+                   'name': 'After refresh', 'request_id': 'point-local', 'timestamp': str(START - 120)}
         self.mod.on_action(command)
         self.assertIsNone(service.last_error)
         timeline = self.mod.snapshot()['scopes']['timeline']
-        self.assertIn('After refresh', timeline['time_point_names'].values())
+        identifier = next(key for key, name in timeline['time_point_names'].items() if name == 'After refresh')
+        self.assertEqual(dict(timeline['time_points'])[identifier], START - 120)
         self.assertEqual(timeline['time_point_result'], {'request_id': 'point-local', 'saved': True})
         self.mod.on_action(dict(command, name='x' * 81, request_id='point-rejected'))
         failed = self.mod.snapshot()['scopes']['timeline']
         self.assertEqual(failed['time_point_result'], {'request_id': 'point-rejected', 'saved': False})
+        self.assertEqual(failed['time_points'], timeline['time_points'])
+        self.mod.on_action(dict(command, timestamp='invalid', request_id='point-bad-date'))
+        failed = self.mod.snapshot()['scopes']['timeline']
+        self.assertEqual(failed['time_point_result'], {'request_id': 'point-bad-date', 'saved': False})
         self.assertEqual(failed['time_points'], timeline['time_points'])
 
     def test_stop_removes_every_subscription_callback_and_footer_handle(self):

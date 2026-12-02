@@ -300,6 +300,23 @@ class TimelineAndBattleDetailsTests(unittest.TestCase):
             self.assertEqual(self.service.timeline_snapshot()['time_points'], before['time_points'])
             self.assertEqual(self.service.timeline_snapshot()['time_point_names'], before['time_point_names'])
 
+    def test_selected_time_point_date_persists_and_filters_by_the_selected_cutoff(self):
+        self.clock.value = 160
+        self.assertTrue(self.service.record_result(result('before', 120)))
+        self.assertTrue(self.service.record_result(result('after', 140)))
+        self.assertTrue(self.service.create_time_point('Selected date', 'date-pick', 130))
+        for timestamp in (161, -1, float('nan'), float('inf'), True, 'invalid'):
+            self.assertFalse(self.service.create_time_point('Rejected', 'date-invalid', timestamp))
+        restored = self.open_service('selected-date-reopen')
+        scope = restored.timeline_snapshot()
+        [(identifier, timestamp)] = scope['time_points']
+        self.assertEqual(timestamp, 130)
+        self.assertEqual(scope['time_point_names'], {identifier: 'Selected date'})
+        self.assertTrue(restored.set_timeline_range(identifier, ''))
+        while restored.advance_timeline():
+            pass
+        self.assertEqual([row['id'] for row in restored.timeline_snapshot()['battles']], ['after'])
+
     def test_battle_and_account_bond_earnings_reach_every_statistics_group_once(self):
         raw = raw_result()
         raw['personal']['avatar'].update(crystal=13, eventCrystal=13)

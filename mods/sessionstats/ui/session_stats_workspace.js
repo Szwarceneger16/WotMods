@@ -11,7 +11,6 @@
     var SECTIONS = ['window', 'sessions', 'maps', 'scroll', 'cards', 'wide_cards',
         'colors', 'radii', 'opacity', 'graph_palette', 'date_time', 'startup'];
     var OUTCOMES = ['wins', 'losses', 'draws'];
-    var POINT_PAGE = 4;
 
     function byId(id) { return document.getElementById('ss-' + id); }
     function node(tag, name, label) {
@@ -67,9 +66,11 @@
             selection:{}, range:'week', interval:'day',
             catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, angle:copyAngle(), drag:null};
         var settings = {values:null, drafts:{}, patch:{}, section:'window', filter:'', feedback:null, error:false};
-        var points = {page:0, action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
+        var points = {action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
         var canvas = byId('chart-canvas'), filters = byId('sorting'), graphFields = [], fitQueued = false;
         var filterProbes = null;
+        var pointViewport = byId('maintenance-points'), pointRail = byId('point-scrollbar');
+        var pointThumb = byId('point-scrollbar-thumb'), pointDrag = null;
 
         function copyAngle() { return {yaw:charts.defaultAngle.yaw, pitch:charts.defaultAngle.pitch}; }
         function requestId() { sequence += 1; return session + sequence; }
@@ -197,7 +198,7 @@
             probe.style.fontWeight = style.fontWeight;
             return probe;
         }
-        function filterFrame(callback) {
+        function nextFrame(callback) {
             var schedule = window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); };
             schedule.call(window, callback);
         }
@@ -213,7 +214,7 @@
                     value:measureFilterText(holder, label || editor, label ? label.textContent : editor.value)});
             });
             // Gameface lays out newly inserted text on the next frame.
-            filterFrame(function () {
+            nextFrame(function () {
                 if (filterProbes !== holder || active !== 'graphs') { return; }
                 var scale = api.scale() || 1;
                 var widths = targets.map(function (target) {
@@ -233,7 +234,7 @@
             removeFilterProbes();
             if (fitQueued) { return; }
             fitQueued = true;
-            filterFrame(function () {
+            nextFrame(function () {
                 fitQueued = false;
                 if (active === 'graphs') { fitGraphFilters(); }
             });
@@ -553,6 +554,59 @@
             item.textContent = key ? t(key) : '';
             item.classList[error ? 'add' : 'remove']('is-error');
         }
+        function pointScrollLimit() {
+            return Math.max(0, pointViewport.scrollHeight - pointViewport.clientHeight);
+        }
+        function syncPointScrollbar() {
+            if (active !== 'maintenance') { return; }
+            var limit = pointScrollLimit();
+            show(pointRail, limit > 0);
+            if (!limit) { return; }
+            var size = Math.max(12, 100 * pointViewport.clientHeight / pointViewport.scrollHeight);
+            var progress = Math.max(0, Math.min(1, pointViewport.scrollTop / limit));
+            pointThumb.style.height = size + '%';
+            pointThumb.style.top = (100 - size) * progress + '%';
+            pointRail.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+        }
+        function scrollPoints(top) {
+            pointViewport.scrollTop = Math.max(0, Math.min(pointScrollLimit(), top));
+            syncPointScrollbar();
+        }
+        function pointScrollKey(event) {
+            if (event.target !== this || !pointScrollLimit()) { return; }
+            var key = event.key || ({38:'ArrowUp', 40:'ArrowDown', 33:'PageUp', 34:'PageDown', 36:'Home', 35:'End'})[event.keyCode];
+            var step = 40 * (api.scale() || 1), page = pointViewport.clientHeight;
+            var moves = {ArrowUp:-step, ArrowDown:step, PageUp:-page, PageDown:page};
+            var top = key === 'Home' ? 0 : key === 'End' ? pointScrollLimit() : pointViewport.scrollTop + moves[key];
+            if (isNaN(top)) { return; }
+            event.preventDefault(); event.stopPropagation(); scrollPoints(top);
+        }
+        function stopPointDrag() {
+            if (pointDrag === null) { return; }
+            pointDrag = null;
+            pointRail.classList.remove('is-dragging');
+            document.removeEventListener('mousemove', movePointDrag);
+            document.removeEventListener('mouseup', stopPointDrag);
+            window.removeEventListener('blur', stopPointDrag);
+        }
+        function movePointDrag(event) {
+            if (event.type === 'mousemove' && typeof event.buttons === 'number' && !(event.buttons & 1)) {
+                stopPointDrag(); return;
+            }
+            var rail = pointRail.getBoundingClientRect(), thumb = pointThumb.getBoundingClientRect();
+            event.preventDefault();
+            scrollPoints((event.clientY - rail.top - pointDrag) / Math.max(1, rail.height - thumb.height) * pointScrollLimit());
+        }
+        function beginPointDrag(event) {
+            if (event.button !== 0 || !pointScrollLimit() || pointDrag !== null) { return; }
+            var thumb = pointThumb.getBoundingClientRect();
+            pointDrag = pointThumb.contains(event.target) ? event.clientY - thumb.top : thumb.height / 2;
+            pointRail.classList.add('is-dragging');
+            document.addEventListener('mousemove', movePointDrag);
+            document.addEventListener('mouseup', stopPointDrag);
+            window.addEventListener('blur', stopPointDrag);
+            movePointDrag(event);
+        }
         function renderPoints(force) {
             if (active !== 'maintenance') { return; }
             var timeline = snapshot && snapshot.scopes.timeline;
@@ -562,15 +616,17 @@
             var signature = JSON.stringify([rows, names, disabled, language, snapshot && snapshot.localization && snapshot.localization.date_settings]);
             if (!force && signature === points.signature) { return; }
             points.signature = signature;
-            var list = byId('maintenance-points'); clear(list);
+            var list = byId('time-point-grid'), top = pointViewport.scrollTop;
+            clear(list);
             if (!rows.length) { add(list, node('p', 'ss-workspace-status', t(timeline ? 'maintenance.no_points' : 'maintenance.points_unavailable'))); }
-            var last = Math.max(0, Math.ceil(rows.length / POINT_PAGE) - 1);
-            points.page = Math.min(points.page, last);
-            rows.slice(points.page * POINT_PAGE, (points.page + 1) * POINT_PAGE).forEach(function (row) {
-                var item = add(list, node('div', 'ss-time-point-row'));
+            rows.forEach(function (row) {
+                var item = add(list, node('div', 'ss-time-point-tile'));
+                item.setAttribute('role', 'listitem');
+                var details = add(item, node('div', 'ss-time-point-text'));
+                var actions = add(item, node('div', 'ss-time-point-actions'));
                 var date = api.date(row[1], false), name = names[row[0]] || date;
                 if (points.id === row[0] && points.action === 'rename') {
-                    var editor = add(item, node('input', 'ss-workspace-input'));
+                    var editor = add(details, node('input', 'ss-workspace-input'));
                     editor.id = 'ss-point-editor'; editor.type = 'text'; editor.maxLength = 80; editor.value = points.text;
                     editor.setAttribute('aria-label', t('timeline.name'));
                     editor.oninput = function () { points.text = editor.value; save.disabled = !points.text.trim(); };
@@ -579,28 +635,25 @@
                             event.preventDefault(); submitPoint();
                         }
                     };
-                    var save = button(item, t('maintenance.save_name'), submitPoint);
+                    var save = button(actions, t('maintenance.save_name'), submitPoint);
                     save.disabled = disabled || !points.text.trim(); editor.disabled = disabled;
-                    button(item, t('cancel'), stopPointEdit).disabled = !!points.pending;
+                    button(actions, t('cancel'), stopPointEdit).disabled = !!points.pending;
                 } else if (points.id === row[0] && points.action === 'delete') {
-                    add(item, node('span', 'ss-time-point-text', t('maintenance.delete_prompt', [name])));
-                    button(item, t('maintenance.delete'), submitPoint, 'ss-gold').disabled = disabled;
-                    button(item, t('cancel'), stopPointEdit).disabled = !!points.pending;
+                    var message = t('maintenance.delete_prompt', [name]);
+                    add(details, node('div', 'ss-time-point-prompt', message)).title = message;
+                    button(actions, t('maintenance.delete'), submitPoint, 'ss-gold').disabled = disabled;
+                    button(actions, t('cancel'), stopPointEdit).disabled = !!points.pending;
                 } else {
-                    var label = add(item, node('div', 'ss-time-point-text'));
-                    var title = add(label, node('span', '', name)); title.title = name;
-                    if (name !== date) { add(label, node('span', 'ss-time-point-date', date)); }
-                    button(item, t('maintenance.rename'), function () {
+                    var title = add(details, node('span', '', name)); title.title = name;
+                    if (name !== date) { add(details, node('span', 'ss-time-point-date', date)); }
+                    button(actions, t('maintenance.rename'), function () {
                         beginPointEdit('rename', row[0], name); byId('point-editor').focus();
                     }).disabled = disabled;
-                    button(item, t('maintenance.delete'), function () { beginPointEdit('delete', row[0], name); }).disabled = disabled;
+                    button(actions, t('maintenance.delete'), function () { beginPointEdit('delete', row[0], name); }).disabled = disabled;
                 }
             });
-            if (last > 0) {
-                var pagination = add(list, node('div', 'ss-point-page'));
-                button(pagination, t('page.previous'), function () { points.page -= 1; renderPoints(true); }).disabled = points.page === 0;
-                button(pagination, t('page.next'), function () { points.page += 1; renderPoints(true); }).disabled = points.page === last;
-            }
+            pointViewport.scrollTop = top;
+            nextFrame(syncPointScrollbar);
             statusText(byId('point-status'), points.feedback, points.error);
         }
         function stopPointEdit() { beginPointEdit(null, null, ''); }
@@ -622,7 +675,6 @@
             points.feedback = saved ? 'maintenance.point_' + action + '_done' : 'maintenance.point_error';
             if (saved) {
                 points.action = points.id = null;
-                if (action === 'create') { points.page = 0; }
             }
             api.finishCreation(id); api.updatePointControls();
             renderPoints(true);
@@ -774,6 +826,7 @@
             if (tab === active) { return; }
             var before = active;
             api.beforeSwitch(before);
+            if (before === 'maintenance') { stopPointDrag(); }
             if (before === 'graphs') {
                 stopTurn(); retire('graph_catalog'); retire('graph_query');
                 if (account) { api.invoke('graph_cancel', {account_key:account}); }
@@ -806,7 +859,8 @@
                 Object.keys(requests).forEach(retire);
                 graph.selection = {}; graph.catalog = null; graph.from = graph.to = null;
                 settings.values = null; settings.drafts = {}; settings.patch = {}; settings.feedback = null;
-                cancelTimer(points.timer); points.timer = null; points.pending = null; points.page = 0;
+                cancelTimer(points.timer); points.timer = null; points.pending = null;
+                pointViewport.scrollTop = 0;
                 stopPointEdit();
             }
             if (catalogChanged) {
@@ -873,6 +927,10 @@
             byId(tab).addEventListener('scroll', api.closeMenus);
         });
         window.addEventListener('resize', scheduleFilterFit);
+        window.addEventListener('resize', syncPointScrollbar);
+        pointViewport.addEventListener('scroll', syncPointScrollbar);
+        pointViewport.onkeydown = pointRail.onkeydown = pointScrollKey;
+        pointRail.onmousedown = beginPointDrag;
         byId('config-save').onclick = saveSettings;
         byId('chart-reset').onclick = function () { graph.angle = copyAngle(); highlight(null); redraw(); };
         canvas.onmousedown = startTurn;
@@ -911,6 +969,10 @@
             cleanup:function () {
                 active = 'statistics'; stopTurn(); Object.keys(requests).forEach(retire);
                 window.removeEventListener('resize', scheduleFilterFit);
+                window.removeEventListener('resize', syncPointScrollbar);
+                pointViewport.removeEventListener('scroll', syncPointScrollbar);
+                pointViewport.onkeydown = pointRail.onkeydown = pointRail.onmousedown = null;
+                stopPointDrag();
                 removeFilterProbes();
                 points.pending = null; cancelTimer(points.timer);
             }};

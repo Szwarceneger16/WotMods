@@ -2551,7 +2551,13 @@ class Runtime(object):
             if getter('account_key') != self.active_key:
                 return
             if action == 'time_point':
-                self.active_service.create_time_point(getter('name'), getter('request_id'))
+                timestamp = getter('timestamp')
+                if isinstance(timestamp, (text_type, bytes)) and 0 < len(timestamp) <= 64:
+                    try:
+                        timestamp = float(timestamp)
+                    except (ValueError, TypeError, OverflowError):
+                        pass  # The service rejects the original value and acknowledges the request.
+                self.active_service.create_time_point(getter('name'), getter('request_id'), timestamp)
             elif action == 'time_point_edit':
                 self.active_service.edit_time_point(getter('id'), getter('operation'), getter('name'), getter('request_id'))
                 self._schedule_loading()

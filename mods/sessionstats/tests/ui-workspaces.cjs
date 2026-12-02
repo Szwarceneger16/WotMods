@@ -85,10 +85,55 @@ module.exports = async ({browser, check}) => {
     await id('language').locator('[data-value=pl]').click();
     check('All workspace tabs use the selected language', (await page.getByRole('tab').allTextContents()).join('|') === 'Statystyki|Wykresy|Ustawienia');
     const creationWidth = await remWidth(id('time-point-controls'));
-    await id('time-point-name').fill('Sesja testowa');
-    await id('time-point-name').press('Enter');
+    const pointViewport = id('maintenance-points'), pointName = id('time-point-name'), pointDate = id('time-point-date');
+    const pointCalendar = id('date-picker-point'), dateCaption = pointDate.locator('.ss-control-label');
+    const pointHeight = await pointViewport.evaluate(viewport => viewport.clientHeight);
+    check('The initial name matches the separately displayed date', await pointName.inputValue() === await dateCaption.textContent());
+    await pointDate.click();
+    await pointCalendar.locator('.ss-date-month-previous').click();
+    await pointCalendar.locator('[data-day="15"]').click();
+    await pointCalendar.locator('[data-date-part="hour"]').click();
+    await pointCalendar.locator('[data-clock-value="10"]').click();
+    await pointCalendar.locator('[data-clock-value="30"]').click();
+    await id('custom-date-apply-point').click();
+    check('Applying a date and time updates the automatic name', await pointName.inputValue() === await dateCaption.textContent() &&
+      (await dateCaption.textContent()).includes('10:30'));
+    await pointName.fill('Sesja testowa');
+    await pointDate.click();
+    await pointCalendar.locator('[data-day="16"]').click();
+    await id('custom-date-apply-point').click();
+    const selectedDate = await dateCaption.textContent();
+    check('Changing the date preserves a custom name', await pointName.inputValue() === 'Sesja testowa' && selectedDate.startsWith('16.'));
+    await pointName.press('Enter');
     await id('point-status').getByText('Utworzono punkt czasowy.').waitFor();
-    const row = value => page.locator('.ss-time-point-row').filter({hasText:value});
+    const row = value => page.locator('.ss-time-point-tile').filter({hasText:value});
+    check('The created point shows the chosen date independently of its name',
+      await row('Sesja testowa').locator('.ss-time-point-date').textContent() === selectedDate);
+    check('Time points keep equal widths in multiple columns inside a height-limited list',
+      await pointViewport.evaluate((viewport, height) => {
+        const tiles = Array.from(viewport.querySelectorAll('.ss-time-point-tile'), tile => tile.getBoundingClientRect());
+        const first = tiles[0];
+        return tiles.length > 10 && viewport.clientHeight === height && viewport.scrollHeight > height &&
+          tiles.every(tile => Math.abs(tile.width - first.width) <= 1) &&
+          tiles.filter(tile => Math.abs(tile.top - first.top) <= 1).length > 1;
+      }, pointHeight));
+    const pointOuter = await id('maintenance').evaluate(panel => panel.scrollTop);
+    await pointViewport.hover();
+    await page.mouse.wheel(0, 250);
+    await page.waitForFunction(() => document.getElementById('ss-maintenance-points').scrollTop > 0);
+    check('The wheel scrolls the points independently of the maintenance panel',
+      await id('maintenance').evaluate(panel => panel.scrollTop) === pointOuter);
+    const pointRail = id('point-scrollbar');
+    await pointRail.press('Home');
+    const railBox = await pointRail.boundingBox(), pointThumb = await id('point-scrollbar-thumb').boundingBox();
+    await page.mouse.move(pointThumb.x + pointThumb.width / 2, pointThumb.y + pointThumb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(pointThumb.x + pointThumb.width / 2, railBox.y + railBox.height - 2, {steps:4});
+    await page.mouse.up();
+    check('Dragging the inner scroll thumb moves the grid and updates its position',
+      Number(await pointRail.getAttribute('aria-valuenow')) > 80 &&
+      await id('maintenance').evaluate(panel => panel.scrollTop) === pointOuter);
+    await pointRail.press('Home');
     await row('Sesja testowa').getByRole('button', {name:'Zmień nazwę'}).click();
     check('Time point creation and rename fields have bounded widths',
       creationWidth <= 361 && await remWidth(id('point-editor')) <= 241);

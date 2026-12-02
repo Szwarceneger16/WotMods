@@ -159,12 +159,18 @@
                 window_settings:copy(windowSettings), window_settings_result:result}});
         }
         if (demo && (args.action === 'time_point' || args.action === 'time_point_edit')) {
+            var saved = true;
             if (args.action === 'time_point') {
-                var id = 'demo-created-' + (++nextPoint);
-                markers.push([id, demo.at + nextPoint]); names[id] = args.name;
+                var now = Date.now() / 1000, timestamp = args.timestamp === undefined ? now : Number(args.timestamp);
+                saved = isFinite(timestamp) && timestamp >= 0 && timestamp <= now;
+                if (saved) {
+                    var id = 'demo-created-' + (++nextPoint);
+                    markers.push([id, timestamp]); names[id] = args.name;
+                    markers.sort(function (a, b) { return a[1] - b[1] || a[0].localeCompare(b[0]); });
+                }
             } else if (args.operation === 'rename') { names[args.id] = args.name; }
             else { markers = markers.filter(function (row) { return row[0] !== args.id; }); delete names[args.id]; }
-            pointResult = {request_id:args.request_id, saved:true};
+            pointResult = {request_id:args.request_id, saved:saved};
             current = localized(currentName); window.GRZSessionStats.update(current);
         }
         if (demo && args.action === 'timeline_range') {
