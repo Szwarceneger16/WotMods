@@ -67,8 +67,11 @@ async function rowCenter(page, battle) {
     const list = page.locator('#ew-bonus-order');
     const checks = list.getByRole('checkbox');
     const choice = battle => page.locator('#ew-bonus-' + battle.id + '-use');
+    const arrow = (battle, direction) => page.locator('#ew-bonus-' + battle.id + '-' + direction);
     const checked = () => list.getByRole('checkbox', {checked:true}).count();
     const labels = () => list.locator('.ew-bonus-name').allTextContents();
+    const waitForSettle = () => page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('#ew-bonus-order > li')).every(row => !row.style.transform));
     const wait = page.locator('#ew-wait');
     const lastAction = () => page.evaluate(() => window.actions[window.actions.length - 1]);
     const confirmation = (generation, order, quota, selected) => ({
@@ -78,7 +81,11 @@ async function rowCenter(page, battle) {
     const polish = prompt('pl', 1, 2, 360);
     assert.equal(await draw(polish), true);
     assert.deepEqual(await labels(), battles.map(battle => battle.label));
-    assert.equal(await list.getByRole('button').count(), 6);
+    assert.equal(await list.getByRole('button').count(), 4);
+    assert.equal(await arrow(battles[0], 'up').count(), 0);
+    assert.equal(await arrow(battles[2], 'down').count(), 0);
+    assert.equal((await arrow(battles[0], 'down').boundingBox()).x, (await arrow(battles[1], 'down').boundingBox()).x);
+    assert.equal((await arrow(battles[2], 'up').boundingBox()).x, (await arrow(battles[1], 'up').boundingBox()).x);
     assert.equal(await checks.count(), 2);
     assert.equal(await checked(), 0);
     assert.equal(await page.locator('#ew-bonus-count').textContent(), 'Pozostałe premie na dziś: 2');
@@ -91,14 +98,14 @@ async function rowCenter(page, battle) {
       const rotation = new DOMMatrixReadOnly(style.transform);
       return [icon.textContent, style.borderBottomWidth,
         Math.round(Math.atan2(rotation.b, rotation.a) * 180 / Math.PI)];
-    })), Array.from({length:3}, () => [['', '2px', -135], ['', '2px', 45]]).flat());
+    })), [45, -135, 45, -135].map(angle => ['', '2px', angle]));
     const background = node => node.evaluate(element => getComputedStyle(element).backgroundImage);
-    const moveDown = list.locator('.ew-bonus-move').nth(1);
+    const moveDown = arrow(battles[0], 'down');
     await wait.focus();
     const focusedBackground = await background(wait);
     await moveDown.focus();
     assert.equal(await background(moveDown), focusedBackground);
-    assert.equal(await background(list.locator('.ew-bonus-move').nth(2)), await background(wait));
+    assert.equal(await background(arrow(battles[1], 'down')), await background(wait));
     await wait.click();
     assert.deepEqual(await lastAction(), {action:'wait', generation:'1'});
     await choice(battles[0]).click();
@@ -126,19 +133,56 @@ async function rowCenter(page, battle) {
 
     await draw(prompt('pl', 2, 0, 360));
     assert.equal(await checks.count(), 0);
-    assert.equal(await list.getByRole('button').count(), 6);
+    assert.equal(await list.getByRole('button').count(), 4);
     assert.deepEqual(await labels(), battles.map(battle => battle.label));
     await wait.click();
     assert.deepEqual(await lastAction(), {action:'wait', generation:'2'});
     await draw(prompt('pl', 2, null, 360));
     assert.equal(await page.locator('#ew-bonus-count').textContent(), catalog.pl['exit_wait.bonus_unavailable']);
-    assert.equal(await list.getByRole('button').count(), 6);
+    assert.equal(await list.getByRole('button').count(), 4);
     await draw(prompt('pl', 3, 2, 360, [battles[0]]));
     assert.equal(await checks.count(), 1);
     assert.equal(await list.getByRole('button').count(), 0);
     await choice(battles[0]).click();
     await wait.click();
     assert.deepEqual(await lastAction(), confirmation(3, [battles[0]], 2, [battles[0]]));
+
+    const swapPage = await browser.newPage({viewport:{width:360, height:640}});
+    try {
+      const start = new Date('2026-01-01T12:00:00Z');
+      await swapPage.clock.install({time:start});
+      await swapPage.clock.pauseAt(new Date(start.getTime() + 1000));
+      await openExitPreview(swapPage, errors);
+      const model = prompt('pl', 5, 2, 360);
+      const drawSwap = payload => swapPage.evaluate(data => window.GRZExitWait.update(data), payload);
+      const positions = () => swapPage.evaluate(() =>
+        Object.fromEntries(Array.from(document.querySelectorAll('#ew-bonus-order > li'),
+          row => [row.dataset.battle, row.getBoundingClientRect().top])));
+      const swapVia = direction => swapPage.locator('#ew-bonus-' + battles[1].id + '-' + direction)
+        .evaluate(button => { button.focus(); button.click(); });
+      await drawSwap(model);
+      const [first, second, third] = battles.map(battle => battle.id);
+      const initial = await positions();
+      await swapVia('up');
+      assert.deepEqual(Object.keys(await positions()), [second, first, third]);
+      assert.deepEqual(await positions(), initial, 'the two rows start at their original screen positions');
+      assert.equal(await swapPage.evaluate(() => document.activeElement.id), 'ew-bonus-' + second + '-down');
+      assert.equal(await swapPage.locator('#ew-bonus-' + second + '-up').count(), 0);
+      await swapPage.clock.runFor(64);
+      const during = await positions();
+      assert(during[first] > initial[first] && during[first] < initial[second]);
+      assert(during[second] < initial[second] && during[second] > initial[first]);
+      assert.equal(during[third], initial[third]);
+      await drawSwap({...model, pending_count:2});
+      assert.deepEqual(await positions(), during, 'a status refresh preserves the running animation');
+      await swapPage.clock.runFor(165);
+      assert.deepEqual(await positions(), {[second]:initial[first], [first]:initial[second], [third]:initial[third]});
+      await swapPage.emulateMedia({reducedMotion:'reduce'});
+      await swapVia('down');
+      assert.deepEqual(await positions(), initial, 'reduced motion moves the rows directly into their slots');
+    } finally {
+      await swapPage.close();
+    }
 
     for (const [index, language] of Object.keys(catalog).entries()) {
       const value = prompt(language, index + 10, 2, 360);
@@ -205,7 +249,7 @@ async function rowCenter(page, battle) {
     assert.equal(await choice(battles[1]).count(), 0);
     await wait.click();
     assert.deepEqual(await lastAction(), confirmation(30, draggedOrder, 2, [battles[0]]));
-    await list.evaluate(root => Promise.all(root.getAnimations({subtree:true}).map(animation => animation.finished)));
+    await waitForSettle();
     const currentFirst = await rowCenter(page, battles[2]);
     const currentLast = await rowCenter(page, battles[1]);
     await page.mouse.move(currentFirst.x, currentFirst.y);
@@ -217,7 +261,7 @@ async function rowCenter(page, battle) {
     assert.equal(await list.locator('.ew-bonus-dragging').count(), 0);
     assert.deepEqual(await labels(), draggedOrder.map(battle => battle.label));
     assert.deepEqual(await lastAction(), confirmation(30, draggedOrder, 2, [battles[0]]));
-    await list.evaluate(root => Promise.all(root.getAnimations({subtree:true}).map(animation => animation.finished)));
+    await waitForSettle();
     const topSlot = await rowCenter(page, battles[2]);
     const nextSlot = await rowCenter(page, battles[0]);
     await page.mouse.move(topSlot.x, topSlot.y);
