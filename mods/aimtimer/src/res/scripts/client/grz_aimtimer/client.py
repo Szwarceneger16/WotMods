@@ -26,6 +26,12 @@ _OTHER_MODES = ('postmortem', 'debug', 'video', 'mapcase', 'arcadeMapcase',
                 'arcadeEpicMinefieldMapcase')
 MAX_SNAPSHOT_AGE = 0.5
 _DISPERSION_PLACEHOLDER = (5, 6, 6, 6, 6, 5)
+_NEAR_STATIONARY_RATIO = 1.02
+_ANGLE_ROUNDING = 1e-6
+_DEFAULT_MARKER_TICK = 0.1
+_SETTLE_RADIUS_TOLERANCE = 0.001
+_SETTLE_RADIUS_LOG = math.log1p(_SETTLE_RADIUS_TOLERANCE)
+_MAX_SETTLE_THRESHOLD_SECONDS = 0.02
 
 
 def _number(value):
@@ -92,6 +98,10 @@ class BattleProbe(object):
         self._interface_scale_getter = interface_scale_getter or self._interface_scale
         self._replay_getter = replay_getter or self._is_replay
         self._last_interface_scale = 1.0
+        self._settling = None
+        native_tick = _number(getattr(_load_module('constants'), 'SERVER_TICK_LENGTH', None))
+        self._marker_tick = (native_tick if native_tick is not None and
+                             0 < native_tick <= MAX_SNAPSHOT_AGE else _DEFAULT_MARKER_TICK)
 
     @staticmethod
     def _interface_scale():
@@ -184,7 +194,51 @@ class BattleProbe(object):
                 _entity_id(getattr(attached, 'id', None)) == own_id and
                 self._visual_state(attached) == 'visible')
 
+    @staticmethod
+    def _native_angles(player, descriptor, current_factor, base_factor):
+        """Return the matching cached angles for nearly stationary aim."""
+        try:
+            angles = player.gunRotator.getCurShotDispersionAngles()
+            if type(angles) not in (tuple, list) or len(angles) != 4:
+                return None
+            current, floor = _number(angles[0]), _number(angles[1])
+            nominal = _number(descriptor.gun.shotDispersionAngle)
+            # Standard guns repeat the floor in the fourth angle. Forced
+            # marker refreshes leave that angle at zero.
+            if (current is None or floor is None or nominal is None or
+                    not 0 < floor <= current or nominal <= 0 or _number(angles[3]) != floor):
+                return None
+            expected = _number(nominal * current_factor)
+            stationary = nominal * base_factor
+            # A server marker can replace the first angle independently.
+            # Use the floor only when it belongs to this aim snapshot.
+            if (expected is None or abs(current - expected) > expected * _ANGLE_ROUNDING or
+                    not stationary * (1.0 - _ANGLE_ROUNDING) <= floor <=
+                    stationary * _NEAR_STATIONARY_RATIO):
+                return None
+            return current, floor
+        except (AttributeError, RuntimeError, TypeError):
+            return None
+
+    def _confirm_settled(self, previous, context, stamp, factor):
+        since = stamp
+        if previous is not None:
+            old_context, old_stamp, reference_factor, old_since = previous
+            # Compare to the start of the interval so several small steps
+            # cannot hide a larger change in the circle's radius.
+            if (old_context == context and 0 <= stamp - old_stamp <= MAX_SNAPSHOT_AGE and
+                    abs(factor - reference_factor) <=
+                    reference_factor * _SETTLE_RADIUS_TOLERANCE):
+                since = old_since
+                factor = reference_factor
+        self._settling = (context, stamp, factor, since)
+        # Use the native sample's timestamp. Polling the same sample again
+        # cannot confirm that the marker had time to reach its new size.
+        remaining = self._marker_tick - (stamp - since)
+        return 0.0 if remaining <= 1e-6 else remaining
+
     def poll(self, measure=True):
+        previous, self._settling = self._settling, None
         result = self._base()
         self._common(result)
         try:
@@ -277,7 +331,13 @@ class BattleProbe(object):
             if now is None or not 0 <= now - latest[0] <= MAX_SNAPSHOT_AGE:
                 result['reason'] = 'aim_state_stale'
                 return result
-            remaining = estimate_remaining(latest[1], dispersion[0], dispersion[5])
+            stamp, factor, aiming_time = latest[0], latest[1], dispersion[5]
+            current, floor = factor, dispersion[0]
+            if current <= floor * _NEAR_STATIONARY_RATIO:
+                angles = self._native_angles(player, descriptor, current, floor)
+                if angles is not None:
+                    current, floor = angles
+            remaining = estimate_remaining(current, floor, aiming_time)
             if remaining is None:
                 result['reason'] = 'aim_state_invalid'
                 return result
@@ -287,6 +347,18 @@ class BattleProbe(object):
                 result['battle_eligible'] = False
                 result['reason'] = 'context_changed'
                 return result
+            if remaining < 2.0 * self._marker_tick:
+                # The model's ETA reaches zero before the displayed marker
+                # finishes interpolating. Let the forecast approach one
+                # marker interval smoothly as the factor approaches the floor.
+                near_floor = min(aiming_time * _SETTLE_RADIUS_LOG,
+                                 _MAX_SETTLE_THRESHOLD_SECONDS, self._marker_tick * 0.25)
+                if remaining <= near_floor:
+                    context = (id(player), id(arena), id(handler), id(attached),
+                               id(descriptor), result['mode'])
+                    remaining = self._confirm_settled(previous, context, stamp, factor)
+                else:
+                    remaining = max(remaining, self._marker_tick + 0.5 * (remaining - near_floor))
             result.update(available=True, reason='ok', remaining_s=remaining,
                           kind='aim')
             return result
