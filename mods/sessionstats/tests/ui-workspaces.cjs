@@ -106,16 +106,20 @@ module.exports = async ({browser, check}) => {
     check('Changing the date preserves a custom name', await pointName.inputValue() === 'Sesja testowa' && selectedDate.startsWith('16.'));
     await pointName.press('Enter');
     await id('point-status').getByText('Utworzono punkt czasowy.').waitFor();
-    const row = value => page.locator('.ss-time-point-tile').filter({hasText:value});
+    const row = value => page.locator('.ss-time-point-row').filter({hasText:value});
     check('The created point shows the chosen date independently of its name',
       await row('Sesja testowa').locator('.ss-time-point-date').textContent() === selectedDate);
-    check('Time points keep equal widths in multiple columns inside a height-limited list',
+    check('Time points use equal-width compact rows with both actions beside the timestamp',
       await pointViewport.evaluate((viewport, height) => {
-        const tiles = Array.from(viewport.querySelectorAll('.ss-time-point-tile'), tile => tile.getBoundingClientRect());
-        const first = tiles[0];
-        return tiles.length > 10 && viewport.clientHeight === height && viewport.scrollHeight > height &&
-          tiles.every(tile => Math.abs(tile.width - first.width) <= 1) &&
-          tiles.filter(tile => Math.abs(tile.top - first.top) <= 1).length > 1;
+        const rows = Array.from(viewport.querySelectorAll('.ss-time-point-row'));
+        const first = rows[0].getBoundingClientRect();
+        return rows.length > 10 && viewport.clientHeight === height && viewport.scrollHeight > height && rows.every(row => {
+          const box = row.getBoundingClientRect(), text = row.firstElementChild.getBoundingClientRect();
+          const [rename, remove] = Array.from(row.querySelectorAll('button'), button => button.getBoundingClientRect());
+          return Math.abs(box.width - first.width) <= 1 && box.height <= 45 &&
+            text.right <= rename.left && rename.right <= remove.left && remove.right <= box.right + 1 &&
+            Math.abs(rename.top - remove.top) <= 1;
+        });
       }, pointHeight));
     const pointOuter = await id('maintenance').evaluate(panel => panel.scrollTop);
     await pointViewport.hover();
@@ -347,11 +351,17 @@ module.exports = async ({browser, check}) => {
       availableWidths.every(layout => layout.rows === 1 && layout.widths.length === 6 && layout.fits && layout.labelsFit));
     check('The same filters resize to different localized labels and values',
       new Set(availableWidths.map(layout => layout.widths.join(','))).size >= 5);
-    await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(520));
-    const wrapped = await filters();
-    check('The same six filters wrap to a second row without losing their text at a narrow width',
-      wrapped.rows === 2 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
     await id('tab-maintenance').click();
+    const pointsColumns = () => pointViewport.evaluate(viewport => {
+      const positions = Array.from(viewport.querySelectorAll('.ss-time-point-row'), row => row.getBoundingClientRect().top);
+      return positions.filter(top => Math.abs(top - positions[0]) < 1).length;
+    });
+    const widePoints = await pointsColumns();
+    await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(625));
+    const mediumPoints = await pointsColumns();
+    await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(520));
+    check('Point rows reflow to three, two or one column at the tested panel widths',
+      widePoints === 3 && mediumPoints === 2 && await pointsColumns() === 1);
     await category('opacity').click();
     check('On a narrow panel, settings wrap and the last row keeps the same field width',
       await id('config-fields').evaluate(fields => {
@@ -361,6 +371,9 @@ module.exports = async ({browser, check}) => {
         return rows.size > 1 && items.every(item => item.right <= right + 1 && Math.abs(item.width - items[0].width) <= 1);
       }));
     await id('tab-graphs').click(); await ready();
+    const wrapped = await filters();
+    check('The same six filters wrap to a second row without losing their text at a narrow width',
+      wrapped.rows === 2 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
     await sizing.evaluate(style => style.remove());
     await id('graph-mode-outcomes').click(); await ready();
     check('The outcomes chart shows wins, losses and draws', /Zwycięstwa.*Porażki.*Remisy/.test(await id('chart-legend').textContent()));

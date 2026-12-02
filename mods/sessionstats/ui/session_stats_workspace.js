@@ -620,10 +620,9 @@
             clear(list);
             if (!rows.length) { add(list, node('p', 'ss-workspace-status', t(timeline ? 'maintenance.no_points' : 'maintenance.points_unavailable'))); }
             rows.forEach(function (row) {
-                var item = add(list, node('div', 'ss-time-point-tile'));
+                var item = add(list, node('div', 'ss-time-point-row'));
                 item.setAttribute('role', 'listitem');
                 var details = add(item, node('div', 'ss-time-point-text'));
-                var actions = add(item, node('div', 'ss-time-point-actions'));
                 var date = api.date(row[1], false), name = names[row[0]] || date;
                 if (points.id === row[0] && points.action === 'rename') {
                     var editor = add(details, node('input', 'ss-workspace-input'));
@@ -635,21 +634,21 @@
                             event.preventDefault(); submitPoint();
                         }
                     };
-                    var save = button(actions, t('maintenance.save_name'), submitPoint);
+                    var save = button(item, t('maintenance.save_name'), submitPoint);
                     save.disabled = disabled || !points.text.trim(); editor.disabled = disabled;
-                    button(actions, t('cancel'), stopPointEdit).disabled = !!points.pending;
+                    button(item, t('cancel'), stopPointEdit).disabled = !!points.pending;
                 } else if (points.id === row[0] && points.action === 'delete') {
                     var message = t('maintenance.delete_prompt', [name]);
                     add(details, node('div', 'ss-time-point-prompt', message)).title = message;
-                    button(actions, t('maintenance.delete'), submitPoint, 'ss-gold').disabled = disabled;
-                    button(actions, t('cancel'), stopPointEdit).disabled = !!points.pending;
+                    button(item, t('maintenance.delete'), submitPoint, 'ss-gold').disabled = disabled;
+                    button(item, t('cancel'), stopPointEdit).disabled = !!points.pending;
                 } else {
                     var title = add(details, node('span', '', name)); title.title = name;
                     if (name !== date) { add(details, node('span', 'ss-time-point-date', date)); }
-                    button(actions, t('maintenance.rename'), function () {
+                    button(item, t('maintenance.rename'), function () {
                         beginPointEdit('rename', row[0], name); byId('point-editor').focus();
                     }).disabled = disabled;
-                    button(actions, t('maintenance.delete'), function () { beginPointEdit('delete', row[0], name); }).disabled = disabled;
+                    button(item, t('maintenance.delete'), function () { beginPointEdit('delete', row[0], name); }).disabled = disabled;
                 }
             });
             pointViewport.scrollTop = top;
