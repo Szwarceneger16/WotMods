@@ -36,9 +36,11 @@ HANGAR_MODULES = {
 }
 HANGAR_EXAMPLE = {
     'enabled': False, 'endpoint_url': '', 'device_token': '',
-    'sites_access_token': '', 'region': 'EU', 'display_name': '',
+    'access_token': '', 'access_token_header': 'Authorization',
+    'region': 'EU', 'display_name': '',
     'allowed_players': [], 'include_crew': False, 'interval_seconds': 120,
-    'include_missions': False, 'mission_diagnostics': True,
+    'include_missions': False, 'include_session_stats': False,
+    'mission_diagnostics': False,
 }
 MEDKIT_INSTALLED_PACKAGE = 'GRZ_Medkit_Reminder.wotmod'
 MEDKIT_GARAGE_RESOURCE = 'res/gui/gameface/mods/staysharp_medkit/footer.js'

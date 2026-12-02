@@ -1,0 +1,80 @@
+name: Validate Hangar Sync PR
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mods/hangarsync/**'
+      - 'scripts/hangarsync/**'
+      - 'tests/test_hangarsync_*.py'
+      - 'tests/test_hangar_release_installers.py'
+      - '.github/workflows/hangarsync-ci.yml'
+      - '.github/workflows/wotmods-release.yml'
+      - 'scripts/build_release_module.sh'
+      - 'scripts/release_installers.py'
+      - 'scripts/release_modules.json'
+      - 'scripts/sessionstats/python27.sh'
+      - 'scripts/privacy_audit.py'
+      - '.github/workflows/wot-updates.yml'
+      - 'scripts/wot_updates.py'
+      - 'scripts/wot_dispatch.py'
+      - 'tests/test_wot_updates.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  updates:
+    uses: ./.github/workflows/wot-updates.yml
+    with:
+      strict: false
+  hangarsync:
+    name: Test, build and audit Hangar Sync
+    needs: updates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: hangarsync-ci-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout candidate source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Test, build and audit the candidate with the shared builder
+        env:
+          WOT_CLIENT_VERSION: ${{ needs.updates.outputs.client_version }}
+        run: |
+          set -euo pipefail
+          client="${WOT_CLIENT_VERSION:-$(python3 -c 'from scripts.release_installers import CLIENT; print(CLIENT)')}"
+          version="$(cat mods/hangarsync/VERSION)"
+          bash scripts/build_release_module.sh hangarsync "$version" "$client"
+      - name: Check Hangar Sync workflow and privacy boundaries
+        run: |
+          python3 -m unittest discover -s tests -p 'test_hangarsync_*.py' -v
+          python3 -m unittest discover -s tests -p 'test_hangar_release_installers.py' -v
+      - name: Name the verified ZIP for pull request testing
+        if: github.event_name == 'pull_request'
+        id: preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cat mods/hangarsync/VERSION)"
+          stem="release-module/GRZ_Hangar_Sync-v$version"
+          suffix="$GITHUB_RUN_NUMBER"
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            suffix="${suffix}_${GITHUB_RUN_ATTEMPT}"
+          fi
+          preview_zip="${stem}_$suffix.zip"
+          mv -- "$stem.zip" "$preview_zip"
+          printf 'path=%s\n' "$preview_zip" >> "$GITHUB_OUTPUT"
+      - name: Upload Hangar Sync test ZIP without repackaging
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.preview.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14

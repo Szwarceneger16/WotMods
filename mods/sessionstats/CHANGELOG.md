@@ -1,5 +1,9 @@
 # Session Stats changelog
 
+## Unreleased
+
+- Expose a read-only API for optional Hangar Sync exports of recorded Random Battle totals and bounded daily counts per vehicle.
+
 ## 0.9.38 - 2026-11-22
 
 - Preserve confirmed XP, damage and mission progress when replaying older results or migrating installation history.

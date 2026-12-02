@@ -47,12 +47,11 @@ production registry. Supporting an additional format never silently registers
 it, permits an extra installer, or tolerates a missing registered module. Only
 the previous tagged registry may select an older historical snapshot set.
 
-Hangar Sync installer support is prepared independently of its activation. Keep
-the registry at the currently shipped modules until the Hangar source, native
-validation and registry activation have been reviewed together. Incorporate the
-accepted capability change into the Hangar feature before activating its entry.
-Its candidate PR checks do not upload installers; production artifacts and
-Releases come only from the accepted-main transaction below.
+Hangar Sync is registered as an independent module. Its candidate PR workflow
+uses the shared native builder to validate a ZIP with a disabled configuration
+example. The PR workflow uploads the verified ZIP with the Actions run number
+as a filename suffix. The official download comes from the accepted-main
+Release transaction below.
 
 ## 2. One locked transaction per accepted merge
 

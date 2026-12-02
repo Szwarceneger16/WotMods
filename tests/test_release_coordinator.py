@@ -369,6 +369,21 @@ class AssemblyTests(SourceVersionFixture):
                 installers.verify_directory(only_old)
 
 
+class HangarRegistrationTests(SourceVersionFixture):
+    def test_registered_hangar_gets_its_own_first_installer_with_existing_four_mods(self):
+        configured = coordinator.registry()
+        previous = dict(PREVIOUS, aimtimer='0.1.7', rangefinder='0.1.13')
+        baseline = self.source / 'mods/hangarsync/VERSION'
+        baseline.write_text('0.14.0\n', encoding='ascii')
+        result = coordinator.make_plan(
+            configured, ['mods/hangarsync/VERSION'], previous, 'wotmods-v1.0.300',
+            SHA, 312, installers.CLIENT, installers.CLIENT)
+        self.assertTrue(result['publish'])
+        self.assertEqual(result['previous_modules'], sorted(previous))
+        self.assertEqual(result['versions'], dict(previous, hangarsync='0.14.0'))
+        self.assertEqual(result['matrix'], [{'mod': 'hangarsync', 'version': '0.14.0'}])
+
+
 class HangarMigrationTests(unittest.TestCase):
     """Exercise a real third installer while old Releases retain their own set."""
     def setUp(self):

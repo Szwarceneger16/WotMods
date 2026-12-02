@@ -6,6 +6,7 @@
 | Session Stats — WN8, XP, finances, session history | [mods/sessionstats](mods/sessionstats) | `Session-Stats-v<version>.zip`, including OpenWG and configuration examples |
 | Stay Sharp — Medkit Reminder | [mods/staysharp](mods/staysharp) | `StaySharp-Medkit-v<version>.zip`, including installation paths and a configuration example |
 | GRZ Rangefinder — distance readout | [mods/rangefinder](mods/rangefinder) | `GRZ_Rangefinder-v<version>.zip` |
+| Hangar Sync — opt-in garage snapshots | [mods/hangarsync](mods/hangarsync) | `GRZ_Hangar_Sync-v<version>.zip`, including a disabled configuration example |
 
 The mods can be installed independently. [Latest shared release snapshot](../../releases/latest). Each mod builds independently; unchanged installers are carried forward byte-for-byte unless the target game directory changes. See [release flow](docs/MULTIMOD_RELEASES.md).
 Sources, tests and licenses are separate; the Session Stats license does not cover the medkit mod.
@@ -16,7 +17,7 @@ Each mod directory contains its source, version, build tools and tests. The root
 
 ## Changes, reviews and releases
 
-1. Submit a PR to `main`. Each mod has its own **read-only, path-filtered PR workflow** and a downloadable, directly installable ZIP artifact. A PR for Stay Sharp does not build Session Stats and vice versa, except when truly shared build infrastructure changes.
+1. Submit a PR to `main`. The **read-only, path-filtered PR workflows** run the relevant tests and package checks. Hangar Sync makes its numbered test ZIP available under the Actions run's Artifacts. Download the official installer from the shared Release.
 2. After review and merge, `wotmods-release.yml` serializes the release transaction. It compares the exact merged source commit with the last immutable Latest Release and builds only changed modules in independent matrix jobs. Unchanged installers are copied byte-for-byte unless the WoT client directory must be retargeted.
 3. A single write-scoped publisher assembles and verifies the entire snapshot, creates **one protected `wotmods-v1.0.<release-sequence>` Release**, and independently downloads and checks every published ZIP. Module versions remain separate and increment only when their own module is rebuilt. A client-only update can advance the shared release sequence even without a source commit.
 
