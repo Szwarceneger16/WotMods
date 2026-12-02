@@ -54,6 +54,8 @@ module.exports = async ({browser, check}) => {
     }));
     const id = name => page.locator('#ss-' + name);
     const category = name => id('config-category-' + name);
+    const remWidth = locator => locator.evaluate(element =>
+      element.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize));
     const choose = async (field, value) => {
       await id('field-' + field).click();
       await id('options-' + field).locator('[data-value="' + value + '"]').click();
@@ -82,11 +84,14 @@ module.exports = async ({browser, check}) => {
     await id('language').locator('[role=combobox]').click();
     await id('language').locator('[data-value=pl]').click();
     check('All workspace tabs use the selected language', (await page.getByRole('tab').allTextContents()).join('|') === 'Statystyki|Wykresy|Ustawienia');
+    const creationWidth = await remWidth(id('time-point-controls'));
     await id('time-point-name').fill('Sesja testowa');
     await id('time-point-name').press('Enter');
     await id('point-status').getByText('Utworzono punkt czasowy.').waitFor();
     const row = value => page.locator('.ss-time-point-row').filter({hasText:value});
     await row('Sesja testowa').getByRole('button', {name:'Zmień nazwę'}).click();
+    check('Time point creation and rename fields have bounded widths',
+      creationWidth <= 361 && await remWidth(id('point-editor')) <= 241);
     await id('point-editor').fill('Druga sesja');
     await id('point-editor').press('Enter');
     await row('Druga sesja').getByRole('button', {name:'Usuń'}).click();
@@ -96,26 +101,40 @@ module.exports = async ({browser, check}) => {
     await row('Usunąć punkt').getByRole('button', {name:'Usuń'}).click();
     await id('point-status').getByText('Usunięto punkt czasowy.').waitFor();
     check('Confirming removal updates the point list', await row('Druga sesja').count() === 0);
-    const missingOptions = [];
+    const missingOptions = [], oversized = [];
     for (const [section, values] of Object.entries(shippedConfig)) {
       if (typeof values !== 'object') continue;
       await category(section).click();
-      const editors = await id('config-fields').locator('input, [role=combobox]').evaluateAll(controls =>
-        controls.map(control => control.id));
+      const editors = await id('config-fields').locator('input, [role=combobox]').evaluateAll(controls => {
+        const unit = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return controls.map(control => [control.id, control.getBoundingClientRect().width / unit]);
+      });
+      oversized.push(...editors.filter(([, width]) => width > 191).map(([name]) => name));
       for (const key of Object.keys(values)) {
         if (section === 'window' && key === 'background_transparency') continue;
         const editor = 'ss-field-config-' + (section === 'graph_palette' ? 'palette-' : '') + key;
-        if (!editors.includes(editor)) missingOptions.push(section + '.' + key);
+        if (!editors.some(([name]) => name === editor)) missingOptions.push(section + '.' + key);
       }
     }
     check('Every editable option in the shipped configuration can be reached from its visible category: ' +
       missingOptions.join(', '), missingOptions.length === 0);
+    check('Settings inputs and selectors keep a compact width even when alone in a row: ' +
+      oversized.join(', '), oversized.length === 0);
+    await category('maps').click();
+    const mapTrigger = id('field-config-preview_mode'), mapMenu = id('options-config-preview_mode');
+    await mapTrigger.click();
+    await mapMenu.waitFor({state:'visible'});
+    const mapWidth = await remWidth(mapTrigger);
+    check('Map preview uses a compact selector with a menu of the same width',
+      mapWidth <= 191 && Math.abs(mapWidth - await remWidth(mapMenu)) <= 1);
     await category('date_time').click();
     await choose('config-first_weekday', '0');
     await id('config-save').click();
     await id('config-status').getByText('Zapisano ustawienia.').waitFor();
     await category('colors').click();
     await id('field-config-search').fill('window_background');
+    check('Search and a single filtered result keep their compact widths',
+      await remWidth(id('field-config-search')) <= 191 && await remWidth(id('field-config-window_background')) <= 191);
     await id('field-config-window_background').fill('#203020');
     await id('config-save').click();
     await id('config-status').getByText('Zapisano ustawienia.').waitFor();
@@ -261,14 +280,18 @@ module.exports = async ({browser, check}) => {
       await category('window').click();
       await id('language').locator('[role=combobox]').click();
       await id('language').locator('[data-value=' + language + ']').click();
-      const buttons = await id('config-categories').getByRole('button').evaluateAll(controls => controls.map(control => {
-        const label = control.querySelector('.ss-control-label');
-        return {
-          key: control.id.replace('ss-config-category-', ''),
-          text: label.textContent,
-          fits: label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= control.clientHeight
-        };
-      }));
+      const buttons = await id('config-categories').getByRole('button').evaluateAll(controls => {
+        const unit = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return controls.map(control => {
+          const label = control.querySelector('.ss-control-label');
+          return {
+            key: control.id.replace('ss-config-category-', ''),
+            text: label.textContent,
+            fits: label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= control.clientHeight &&
+              control.getBoundingClientRect().width <= 161 * unit
+          };
+        });
+      });
       categoryLabels.push(buttons.length && buttons.every(({key, text, fits}) =>
         fits && text === catalogs[language]['maintenance.section.' + key]));
       await id('tab-graphs').click(); await ready();
@@ -283,6 +306,16 @@ module.exports = async ({browser, check}) => {
     const wrapped = await filters();
     check('The same six filters wrap to a second row without losing their text at a narrow width',
       wrapped.rows === 2 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
+    await id('tab-maintenance').click();
+    await category('opacity').click();
+    check('On a narrow panel, settings wrap and the last row keeps the same field width',
+      await id('config-fields').evaluate(fields => {
+        const items = Array.from(fields.children, item => item.getBoundingClientRect());
+        const right = fields.getBoundingClientRect().right;
+        const rows = new Set(items.map(item => Math.round(item.top)));
+        return rows.size > 1 && items.every(item => item.right <= right + 1 && Math.abs(item.width - items[0].width) <= 1);
+      }));
+    await id('tab-graphs').click(); await ready();
     await sizing.evaluate(style => style.remove());
     await id('graph-mode-outcomes').click(); await ready();
     check('The outcomes chart shows wins, losses and draws', /Zwycięstwa.*Porażki.*Remisy/.test(await id('chart-legend').textContent()));
