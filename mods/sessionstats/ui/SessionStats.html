@@ -97,32 +97,28 @@
       </div>
     </div>
     <div id="ss-maintenance" class="ss-workspace-scroll" role="tabpanel" aria-labelledby="ss-tab-maintenance" style="display:none">
-      <div class="ss-maintenance-top">
-        <div class="ss-settings-card ss-point-card">
-          <h2 data-i18n="maintenance.points">Time points</h2>
-          <div id="ss-time-point-controls" class="ss-time-point-controls" style="display:none">
-            <input id="ss-time-point-name" class="ss-time-point-name" type="text" maxlength="80" autocomplete="off" data-i18n-aria="timeline.name" aria-label="Time point name">
-            <button id="ss-time-point" class="ss-control ss-button ss-gold ss-time-point" type="button"><span class="ss-control-label" data-i18n="timeline.create">Create time point</span></button>
-          </div>
-          <div id="ss-maintenance-points"></div>
-          <p id="ss-point-status" class="ss-workspace-status" role="status" aria-live="polite"></p>
+      <div class="ss-settings-card ss-point-card">
+        <h2 data-i18n="maintenance.points">Time points</h2>
+        <div id="ss-time-point-controls" class="ss-time-point-controls" style="display:none">
+          <input id="ss-time-point-name" class="ss-time-point-name" type="text" maxlength="80" autocomplete="off" data-i18n-aria="timeline.name" aria-label="Time point name">
+          <button id="ss-time-point" class="ss-control ss-button ss-gold ss-time-point" type="button"><span class="ss-control-label" data-i18n="timeline.create">Create time point</span></button>
         </div>
-        <div class="ss-settings-card ss-quick-card">
-          <h2 data-i18n="maintenance.display">Display</h2>
-          <div class="ss-maintenance-display">
-            <div class="ss-background-control">
-              <span id="ss-background-transparency-label" class="ss-background-caption" data-i18n="window.background">Transparency</span>
-              <div id="ss-background-transparency" class="ss-background-slider" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Background transparency" data-i18n-aria="window.background_transparency" title="Background transparency" data-i18n-title="window.background_transparency">
-                <div id="ss-background-transparency-track" class="ss-background-track"><div id="ss-background-transparency-thumb" class="ss-background-thumb"></div></div>
-              </div>
-              <span id="ss-background-transparency-value" class="ss-background-value" aria-hidden="true">0%</span>
-            </div>
-            <div class="ss-language-row"><span class="ss-language-caption" data-i18n="language.label">Language</span><div id="ss-language" class="ss-select ss-language-select"></div></div>
-          </div>
-        </div>
+        <div id="ss-maintenance-points"></div>
+        <p id="ss-point-status" class="ss-workspace-status" role="status" aria-live="polite"></p>
       </div>
       <div class="ss-settings-card ss-configuration">
         <h2 data-i18n="maintenance.configuration">Configuration</h2>
+        <div id="ss-config-categories" class="ss-config-categories" role="group" data-i18n-aria="maintenance.section" aria-label="Section"></div>
+        <div id="ss-config-display" class="ss-config-display" style="display:none">
+          <div class="ss-language-row"><span class="ss-language-caption" data-i18n="language.label">Language</span><div id="ss-language" class="ss-select ss-language-select"></div></div>
+          <div class="ss-background-control">
+            <span id="ss-background-transparency-label" class="ss-background-caption" data-i18n="window.background">Transparency</span>
+            <div id="ss-background-transparency" class="ss-background-slider" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Background transparency" data-i18n-aria="window.background_transparency" title="Background transparency" data-i18n-title="window.background_transparency">
+              <div id="ss-background-transparency-track" class="ss-background-track"><div id="ss-background-transparency-thumb" class="ss-background-thumb"></div></div>
+            </div>
+            <span id="ss-background-transparency-value" class="ss-background-value" aria-hidden="true">0%</span>
+          </div>
+        </div>
         <div id="ss-config-controls" class="ss-workspace-fields"></div>
         <div id="ss-config-fields" class="ss-config-fields"></div>
         <div class="ss-config-actions">

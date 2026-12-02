@@ -8,8 +8,8 @@
     var INTERVALS = ['minute', 'hour', 'day', 'week', 'month'];
     var RANGES = [['hour', 'minute'], ['today', 'hour'], ['week', 'day'], ['month', 'day'],
         ['quarter', 'week'], ['year', 'month'], ['all', 'month'], ['custom', null]];
-    var SECTIONS = ['date_time', 'window', 'sessions', 'maps', 'scroll', 'cards', 'wide_cards',
-        'colors', 'graph_palette', 'radii', 'opacity', 'startup'];
+    var SECTIONS = ['window', 'sessions', 'maps', 'scroll', 'cards', 'wide_cards',
+        'colors', 'radii', 'opacity', 'graph_palette', 'date_time', 'startup'];
     var OUTCOMES = ['wins', 'losses', 'draws'];
     var POINT_PAGE = 4;
 
@@ -66,7 +66,7 @@
         var graph = {mode:'line', metric:'battle_wn8', statistic:'avg', direction:'desc', dimension:'vehicles',
             selection:{}, range:'week', interval:'day',
             catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, angle:copyAngle(), drag:null};
-        var settings = {values:null, drafts:{}, patch:{}, section:'date_time', filter:'', feedback:null, error:false};
+        var settings = {values:null, drafts:{}, patch:{}, section:'window', filter:'', feedback:null, error:false};
         var points = {page:0, action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
         var canvas = byId('chart-canvas'), filters = byId('sorting'), graphFields = [], fitQueued = false;
         var filterProbes = null;
@@ -701,18 +701,27 @@
         }
         function renderConfig() {
             if (active !== 'maintenance') { return; }
-            var controls = byId('config-controls'); api.closeMenus(); clear(controls);
+            var categories = byId('config-categories'), controls = byId('config-controls');
+            api.closeMenus(); clear(categories); clear(controls);
+            show(byId('config-display'), settings.section === 'window', 'flex');
             if (!settings.values) {
                 if (settings.error) { button(controls, t('page.retry'), openSettings); }
                 clear(byId('config-fields')); configStatus(); return;
             }
-            select(controls, 'config-section', t('maintenance.section'), pairs(SECTIONS, 'maintenance.section.'), settings.section,
-                function (choice) {
+            SECTIONS.forEach(function (choice) {
+                var current = settings.section === choice, id = 'config-category-' + choice;
+                var control = button(categories, t('maintenance.section.' + choice), function () {
+                    if (current) { return; }
                     settings.drafts[settings.section] = settings.patch;
                     settings.section = choice; settings.patch = settings.drafts[choice] || {};
                     settings.filter = ''; settings.feedback = null; settings.error = false;
-                    renderConfig(); byId('field-config-section').focus();
-                }, !!requests.settings_save);
+                    renderConfig(); byId(id).focus();
+                }, 'ss-config-category' + (current ? ' ss-gold' : ''));
+                control.id = 'ss-' + id;
+                control.setAttribute('aria-pressed', String(current));
+                control.setAttribute('aria-controls', 'ss-config-fields');
+                control.disabled = !!requests.settings_save;
+            });
             if (settings.section === 'colors' || settings.section === 'radii') {
                 input(controls, 'config-search', t('maintenance.search'), settings.filter, function (value) {
                     settings.filter = value; api.closeMenus(); renderConfigFields();

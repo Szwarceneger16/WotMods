@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 module.exports = async ({browser, check}) => {
+  const shippedConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../grz.sessionstats.json'), 'utf8'));
+  const catalogs = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/languages.json'), 'utf8')).languages;
   const source = fs.readFileSync(path.resolve(__dirname, '../ui/session_stats_charts.js'), 'utf8').replace(/\r\n/g, '\n');
   const firstCurveLine = source.indexOf('    function cubicCurve(');
   const nextFunction = source.indexOf('    function channels(', firstCurveLine);
@@ -51,6 +53,7 @@ module.exports = async ({browser, check}) => {
       return current.backgroundImage === original.backgroundImage && current.height === original.height;
     }));
     const id = name => page.locator('#ss-' + name);
+    const category = name => id('config-category-' + name);
     const choose = async (field, value) => {
       await id('field-' + field).click();
       await id('options-' + field).locator('[data-value="' + value + '"]').click();
@@ -71,6 +74,11 @@ module.exports = async ({browser, check}) => {
       return Array.from(canvas.getContext('2d').getImageData(canvas.width - 75, Math.floor(top) + 4, 1, 1).data).slice(0, 3).join();
     });
     await id('tab-maintenance').click();
+    await category('window').waitFor();
+    check('Configuration opens on Window and has immediate access to the shipped language and transparency options',
+      await category('window').getAttribute('aria-pressed') === 'true' &&
+      await id('config-display').locator('#ss-language [role=combobox]').isVisible() &&
+      await id('config-display').locator('#ss-background-transparency').isVisible());
     await id('language').locator('[role=combobox]').click();
     await id('language').locator('[data-value=pl]').click();
     check('All workspace tabs use the selected language', (await page.getByRole('tab').allTextContents()).join('|') === 'Statystyki|Wykresy|Ustawienia');
@@ -88,10 +96,25 @@ module.exports = async ({browser, check}) => {
     await row('Usunąć punkt').getByRole('button', {name:'Usuń'}).click();
     await id('point-status').getByText('Usunięto punkt czasowy.').waitFor();
     check('Confirming removal updates the point list', await row('Druga sesja').count() === 0);
+    const missingOptions = [];
+    for (const [section, values] of Object.entries(shippedConfig)) {
+      if (typeof values !== 'object') continue;
+      await category(section).click();
+      const editors = await id('config-fields').locator('input, [role=combobox]').evaluateAll(controls =>
+        controls.map(control => control.id));
+      for (const key of Object.keys(values)) {
+        if (section === 'window' && key === 'background_transparency') continue;
+        const editor = 'ss-field-config-' + (section === 'graph_palette' ? 'palette-' : '') + key;
+        if (!editors.includes(editor)) missingOptions.push(section + '.' + key);
+      }
+    }
+    check('Every editable option in the shipped configuration can be reached from its visible category: ' +
+      missingOptions.join(', '), missingOptions.length === 0);
+    await category('date_time').click();
     await choose('config-first_weekday', '0');
     await id('config-save').click();
     await id('config-status').getByText('Zapisano ustawienia.').waitFor();
-    await choose('config-section', 'colors');
+    await category('colors').click();
     await id('field-config-search').fill('window_background');
     await id('field-config-window_background').fill('#203020');
     await id('config-save').click();
@@ -188,7 +211,7 @@ module.exports = async ({browser, check}) => {
     check('Dragging changes the surface projection and Reset restores it', true);
     check('The WN8 color scale ends with the original purple swatch', await heightScaleTop() === '90,49,117');
     await id('tab-maintenance').click();
-    await choose('config-section', 'graph_palette');
+    await category('graph_palette').click();
     const topColor = id('field-config-palette-2900');
     await topColor.fill('wrong');
     await id('config-save').click();
@@ -232,13 +255,26 @@ module.exports = async ({browser, check}) => {
       };
     });
     const availableWidths = [];
+    const categoryLabels = [];
     for (const language of ['en', 'fr', 'de', 'es', 'ru', 'uk', 'pl']) {
       await id('tab-maintenance').click();
+      await category('window').click();
       await id('language').locator('[role=combobox]').click();
       await id('language').locator('[data-value=' + language + ']').click();
+      const buttons = await id('config-categories').getByRole('button').evaluateAll(controls => controls.map(control => {
+        const label = control.querySelector('.ss-control-label');
+        return {
+          key: control.id.replace('ss-config-category-', ''),
+          text: label.textContent,
+          fits: label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= control.clientHeight
+        };
+      }));
+      categoryLabels.push(buttons.length && buttons.every(({key, text, fits}) =>
+        fits && text === catalogs[language]['maintenance.section.' + key]));
       await id('tab-graphs').click(); await ready();
       availableWidths.push(await filters());
     }
+    check('All configuration buttons fit their localized captions', categoryLabels.every(Boolean));
     check('All seven languages fit the localized controls into one row at a wide width',
       availableWidths.every(layout => layout.rows === 1 && layout.widths.length === 6 && layout.fits && layout.labelsFit));
     check('The same filters resize to different localized labels and values',
