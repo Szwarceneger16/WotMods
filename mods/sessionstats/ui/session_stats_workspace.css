@@ -71,7 +71,9 @@
 .ss-time-point-scroll::-webkit-scrollbar { display:none; }
 .ss-point-scrollbar { top:0; right:0; bottom:0; z-index:2; }
 .ss-time-point-grid { display:flex; flex-wrap:wrap; align-items:flex-start; }
-.ss-time-point-row { display:flex; align-items:center; flex:0 0 270rem; width:270rem; max-width:100%; min-width:0; height:44rem; margin-right:8rem; padding:4rem 0; border-top:1rem solid #383c29; }
+.ss-time-point-row { position:relative; display:flex; align-items:center; flex:0 0 270rem; width:270rem; max-width:100%; min-width:0; height:44rem; margin-right:8rem; padding:4rem 0; border-top:1rem solid #383c29; }
+/* The scroll area clips the line before the first column on each row. */
+.ss-time-point-row::before { content:""; position:absolute; top:-1rem; bottom:0; left:-4rem; width:1rem; background:#555944; pointer-events:none; }
 .ss-time-point-text { display:block; flex:1 1 0rem; min-width:0; padding-right:6rem; }
 .ss-time-point-text > span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:17rem; }
 .ss-time-point-date { color:#aaa98e; font-size:11rem; }
