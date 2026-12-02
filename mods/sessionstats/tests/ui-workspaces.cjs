@@ -114,6 +114,13 @@ module.exports = async ({browser, check}) => {
       await id('options-graph-group').locator('[aria-selected=false][disabled]').count() === 0);
     await id('field-graph-group').click();
     await ready();
+    const columnFlow = await page.addStyleTag({content:'.ss-workspace-nav, .ss-workspace-picker { display:flex; flex-direction:column; }'});
+    check('The workspace tabs and series picker keep their content height in a column layout', await page.evaluate(() => {
+      const nav = document.querySelector('.ss-workspace-nav').getBoundingClientRect();
+      const picker = document.querySelector('.ss-workspace-picker').getBoundingClientRect();
+      return nav.height < 55 && picker.height < 75;
+    }));
+    await columnFlow.evaluate(style => style.remove());
     check('The rendered chart has a filled, color-scaled surface and an X-axis legend', await id('chart-canvas').evaluate(canvas => {
       const width = Math.floor(canvas.width * 0.78), data = canvas.getContext('2d').getImageData(0, 0, width, canvas.height).data;
       let colored = 0;

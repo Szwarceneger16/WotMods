@@ -1,5 +1,5 @@
 .ss-workspace-nav { position:relative; flex:0 0 auto; padding:5rem 12rem 4rem; }
-.ss-workspace-nav .ss-workspaces { width:100%; margin:0; }
+.ss-workspace-nav .ss-workspaces { flex:0 0 auto; width:100%; margin:0; }
 .ss-workspaces .ss-workspace-tab { flex:1 1 0rem; }
 .ss-statistics-workspace { position:relative; display:flex; flex:1; min-height:0; flex-direction:column; }
 .ss-show-workspace #ss-scrollbar, .ss-show-workspace #ss-scroll-top, .ss-show-workspace #ss-filter-loading, .ss-show-workspace #ss-reset { display:none !important; }
@@ -16,6 +16,8 @@
 .ss-workspace-field > label, .ss-workspace-field > .ss-field-caption { display:block; margin-bottom:4rem; color:#c2bda0; font-size:12rem; line-height:15rem; overflow-wrap:break-word; }
 .ss-workspace-field .ss-select { flex-shrink:0; }
 .ss-workspace-picker { display:block; flex:1 1 155rem; min-width:118rem; }
+/* Gameface lays out block containers as columns. The nested control only needs its content height. */
+.ss-workspace-picker .ss-workspace-field { flex:0 0 auto; }
 .ss-workspace-input { display:block; width:100%; min-width:0; height:30rem; padding:4rem 7rem; border:1rem solid #555944; border-radius:4rem; background:#111509; color:#eee4c6; font:13rem Warhelios, Arial, sans-serif; }
 .ss-workspace-input:focus { border-color:#af965c; outline:0; }
 .ss-date-range-action { display:flex; flex:0 0 auto; align-self:flex-end; margin:0 4rem 8rem; }
