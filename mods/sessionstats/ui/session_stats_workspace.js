@@ -4,7 +4,7 @@
 
     var TABS = ['statistics', 'graphs', 'maintenance'];
     var MODES = ['line', 'surface', 'outcomes'];
-    var DIMENSIONS = ['all', 'vehicles', 'maps', 'tiers'];
+    var DIMENSIONS = ['vehicles', 'maps', 'tiers'];
     var INTERVALS = ['minute', 'hour', 'day', 'week', 'month'];
     var RANGES = [['hour', 'minute'], ['today', 'hour'], ['week', 'day'], ['month', 'day'],
         ['quarter', 'week'], ['year', 'month'], ['all', 'month'], ['custom', null]];
@@ -63,7 +63,8 @@
         var active = 'statistics', snapshot = null, account = null, language = null, graphRevision = null;
         var requests = Object.create(null), sequence = 0;
         var session = 'panel-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-';
-        var graph = {mode:'line', metric:'wn8', statistic:'sum', dimension:'all', selection:{}, range:'week', interval:'day',
+        var graph = {mode:'line', metric:'battle_wn8', statistic:'avg', direction:'desc', dimension:'vehicles',
+            selection:{}, range:'week', interval:'day',
             catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, angle:copyAngle(), drag:null};
         var settings = {values:null, drafts:{}, patch:{}, section:'date_time', filter:'', feedback:null, error:false};
         var points = {page:0, action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
@@ -129,27 +130,48 @@
         function pairs(keys, prefix) { return keys.map(function (key) { return [key, t(prefix + key)]; }); }
         function choices() { return graph.selection[graph.dimension] || []; }
         function groups() { return graph.catalog && graph.catalog.groups[graph.dimension] || []; }
-        function graphIds() { return graph.dimension === 'all' ? ['all'] : choices().slice(0, graph.mode === 'surface' ? 5 : 1); }
+        function graphIds() {
+            if (graph.mode === 'surface') { return choices().filter(function (id) { return id !== 'all'; }).slice(0, 5); }
+            return [choices()[0] || 'all'];
+        }
         function groupName(id) {
             var row = groups().filter(function (item) { return item.id === id; })[0];
             return row ? row.name : t('graphs.all');
         }
-        function dimensionName(kind) { return t(kind === 'all' ? 'graphs.all' : 'groups.' + kind); }
-        function metric() {
-            return (graph.catalog && graph.catalog.metrics || []).filter(function (item) { return item[0] === graph.metric; })[0];
-        }
+        function dimensionName(kind) { return t('groups.' + kind); }
         function chooseInitial(count) {
-            if (graph.dimension === 'all') { return; }
             var rows = groups(), ids = choices().filter(function (id) {
-                return rows.some(function (row) { return row.id === id; });
+                return (id === 'all' && graph.mode !== 'surface') || rows.some(function (row) { return row.id === id; });
             });
-            if (!ids.length) {
+            if (!ids.length && count) {
                 ids = rows.slice().sort(function (a, b) { return b.count - a.count; }).slice(0, count)
                     .map(function (row) { return row.id; });
             }
             graph.selection[graph.dimension] = ids;
         }
-        function metricName(item) { return item ? item[1].map(function (label) { return t(label); }).join(' · ') : t('metric.wn8'); }
+        function setGraphMetric(metric) {
+            graph.metric = metric;
+            if (graph.statistic === 'sum' && !api.orderStatisticAvailable(graph.dimension, metric, 'sum')) { graph.statistic = 'avg'; }
+        }
+        function changeGraphGroup(group) {
+            if (DIMENSIONS.indexOf(group) < 0 || graph.dimension === group) { return; }
+            graph.dimension = group;
+            if (!api.orderMetricAvailable(group, graph.metric)) { setGraphMetric('battle_wn8'); }
+            if (graph.catalog) { chooseInitial(graph.mode === 'surface' ? 3 : 1); }
+            renderGraphControls(); queryGraph();
+        }
+        function changeGraphOrder(field, value) {
+            if (!graph.catalog || graph.mode === 'outcomes') { return; }
+            if (field === 'metric') {
+                if (value === 'off' || !api.orderMetricAvailable(graph.dimension, value)) { return; }
+                setGraphMetric(value);
+            } else if (field === 'statistic' && api.orderStatisticAvailable(graph.dimension, graph.metric, value)) {
+                graph.statistic = value;
+            } else if (field === 'direction' && graph.mode === 'surface') {
+                graph.direction = value;
+            } else { return; }
+            renderGraphControls(); queryGraph();
+        }
         function fieldChange(id, callback) {
             return function (value) {
                 callback(value); renderGraphControls(); queryGraph();
@@ -174,8 +196,10 @@
                     return row.name.toLocaleLowerCase().indexOf(query) >= 0;
                 }).map(function (row) { return [row.id, row.name]; });
                 if (!compare) {
+                    items.unshift(['all', t('graphs.all')]);
                     select(holder, 'graph-group', t('graphs.filter'), items, graphIds()[0], fieldChange('graph-group', function (id) {
-                        graph.selection[graph.dimension] = [id].concat(choices().filter(function (other) { return other !== id; })).slice(0, 5);
+                        graph.selection[graph.dimension] = id === 'all' ? ['all'] :
+                            [id].concat(choices().filter(function (other) { return other !== id && other !== 'all'; })).slice(0, 5);
                     }));
                     return;
                 }
@@ -241,15 +265,12 @@
                 control.classList[current ? 'add' : 'remove']('is-active');
             });
             var pie = graph.mode === 'outcomes';
+            api.renderGraphOrder(graph.dimension, pie ? 'win_rate' : graph.metric, graph.statistic,
+                graph.direction, graph.mode, !!graph.catalog);
             show(byId('chart-reset'), graph.mode === 'surface', 'flex');
             canvas.classList[graph.mode === 'surface' ? 'add' : 'remove']('is-surface');
             byId('chart-stage').classList[graph.mode === 'surface' ? 'add' : 'remove']('is-surface');
             if (!graph.catalog) { return; }
-            if (!pie) {
-                var items = graph.catalog.metrics.map(function (item) { return [item[0], metricName(item)]; });
-                select(fields, 'graph-metric', t('graphs.metric'), items, graph.metric,
-                    fieldChange('graph-metric', function (value) { graph.metric = value; }));
-            }
             select(fields, 'graph-range', t('graphs.range'), pairs(RANGES.map(function (range) { return range[0]; }), 'graphs.range.'),
                 graph.range, fieldChange('graph-range', function (value) {
                     graph.range = value;
@@ -259,15 +280,8 @@
             if (!pie) {
                 select(fields, 'graph-interval', t('graphs.interval'), pairs(INTERVALS, 'graphs.interval.'), graph.interval,
                     fieldChange('graph-interval', function (value) { graph.interval = value; }));
-                if (metric() && metric()[2]) {
-                    select(fields, 'graph-statistic', t('sort.statistic'), [['sum', t('graphs.sum')], ['avg', t('metric.avg')]],
-                        graph.statistic, fieldChange('graph-statistic', function (value) { graph.statistic = value; }));
-                }
             }
-            var dimensions = DIMENSIONS.map(function (kind) { return [kind, dimensionName(kind)]; });
-            select(fields, 'graph-dimension', t(graph.mode === 'surface' ? 'graphs.compare' : 'graphs.filter_by'), dimensions,
-                graph.dimension, fieldChange('graph-dimension', function (value) { graph.dimension = value; chooseInitial(1); }));
-            if (graph.dimension !== 'all') { graphGroupPicker(fields); }
+            graphGroupPicker(fields);
             if (graph.range === 'custom') { makeDateFields(fields); }
         }
         function moment() { return snapshot && snapshot.generated_at || Date.now() / 1000; }
@@ -305,30 +319,47 @@
             byId('chart-title').textContent = title;
             byId('chart-caption').textContent = caption || '';
         }
+        function orderedSeries(ids, series, direction) {
+            if (ids.length < 2) { return ids; }
+            return ids.map(function (id, index) {
+                return {id:id, index:index, value:series[id].sort_value};
+            }).sort(function (left, right) {
+                if (left.value == null && right.value == null) { return left.index - right.index; }
+                if (left.value == null) { return 1; }
+                if (right.value == null) { return -1; }
+                var difference = direction === 'asc' ? left.value - right.value : right.value - left.value;
+                return difference || left.index - right.index;
+            }).map(function (item) { return item.id; });
+        }
         function queryGraph() {
             retire('graph_query');
             if (!graph.catalog || active !== 'graphs') { return; }
             var ids = graphIds(), range = chartRange(), pie = graph.mode === 'outcomes';
-            var title = pie ? t('graphs.win_rate') : metricName(metric());
+            var selectedMetric = pie ? 'win_rate' : graph.metric;
+            var applicable = api.orderStatisticApplicable(graph.dimension, selectedMetric);
+            var statistic = applicable ? graph.statistic : 'avg';
+            var title = pie ? t('graphs.win_rate') : api.orderCaption('metric', selectedMetric);
+            if (applicable) { title += ' · ' + api.orderCaption('statistic', statistic); }
             var time = pie ? '' : t('graphs.interval.' + graph.interval);
-            var dimension = ids.length === 1 ? groupName(ids[0]) : dimensionName(graph.dimension);
-            graphHeader(title, [dimension, time].filter(Boolean).join(' · '));
+            var groupLabel = ids.length === 1 ? groupName(ids[0]) : dimensionName(graph.dimension);
+            graphHeader(title, [groupLabel, time].filter(Boolean).join(' · '));
             if (range.error) { graphStatus(range.error, [graph.catalog.max_buckets]); return; }
             if (!ids.length) { graphStatus(groups().length ? 'graphs.choose' : 'graphs.empty'); return; }
             graphStatus('graphs.loading');
-            var requestedMetric = pie ? 'win_rate' : graph.metric;
-            send('graph_query', {dimension:graph.dimension, ids:ids, edges:range.edges, metric:requestedMetric,
-                statistic:graph.statistic}, function (reply) {
+            var requestedMetric = selectedMetric === 'battles' ? 'observed_battles' : selectedMetric;
+            var requestedDimension = ids[0] === 'all' ? 'all' : graph.dimension, direction = graph.direction;
+            send('graph_query', {dimension:requestedDimension, ids:ids, edges:range.edges, metric:requestedMetric,
+                statistic:statistic}, function (reply) {
                 if (reply.stale) { openGraphs(true); return; }
                 if (!reply.series) { graphStatus('graphs.error', [], queryGraph); return; }
                 var model = {mode:graph.mode, metric:requestedMetric, title:title, edges:range.edges,
-                    series:ids.map(function (id) {
+                    series:orderedSeries(ids, reply.series, direction).map(function (id) {
                         return {id:id, name:groupName(id), color:charts.lineColor, points:reply.series[id].points,
                             outcomes:reply.series[id].outcomes};
                     })};
                 model.format = function (value) {
                     if (requestedMetric === 'win_rate') { return api.rate(value); }
-                    return graph.statistic === 'avg' && metric() && metric()[2] && value !== Math.round(value) ?
+                    return applicable && statistic === 'avg' && requestedMetric !== 'battle_wn8' && value !== Math.round(value) ?
                         value.toFixed(1).replace('.', t('format.decimal')) : api.number(value);
                 };
                 model.axisValue = function (value) {
@@ -442,13 +473,14 @@
         }
         function openGraphs(force) {
             if (active !== 'graphs') { return; }
+            if (!graph.catalog || force) { renderGraphControls(); }
             if (!graphRevision && !(snapshot && snapshot.loading)) { graphStatus('graphs.empty'); return; }
             if (!graphRevision) { graphStatus('graphs.loading'); return; }
             if (graph.catalog && !force) { renderGraphControls(); queryGraph(); return; }
             graphStatus('graphs.loading');
             send('graph_catalog', null, function (reply) {
                 if (!reply.catalog) { graphStatus('graphs.error', [], function () { openGraphs(true); }); return; }
-                graph.catalog = reply.catalog; chooseInitial(graph.mode === 'surface' ? 3 : 1);
+                graph.catalog = reply.catalog; chooseInitial(graph.mode === 'surface' ? 3 : 0);
                 renderGraphControls(); queryGraph();
             });
         }
@@ -757,9 +789,7 @@
         MODES.forEach(function (mode) {
             byId('graph-mode-' + mode).onclick = function () {
                 graph.mode = mode;
-                if (mode === 'surface' && graph.dimension === 'all' && graph.catalog && graph.catalog.groups.vehicles.length) {
-                    graph.dimension = 'vehicles'; chooseInitial(3);
-                }
+                if (mode === 'surface' && graph.catalog) { chooseInitial(3); }
                 renderGraphControls(); queryGraph();
             };
         });
@@ -793,6 +823,7 @@
             }
         };
         return {tab:function () { return active; }, observe:observe, receive:receive, redraw:redraw,
+            changeGraphGroup:changeGraphGroup, changeGraphOrder:changeGraphOrder,
             trackPoint:trackPoint, failPoint:function () { if (points.pending) { finishPoint(false); } },
             pointBusy:function () { return !!points.pending; },
             reload:function () { if (active === 'graphs') { openGraphs(true); } if (active === 'maintenance') { openSettings(); } },

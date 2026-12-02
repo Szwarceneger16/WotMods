@@ -1486,6 +1486,20 @@
     function summableMetric(metric) {
         return metric === 'xp_base' || metric === 'xp_received' || creditMetric(metric);
     }
+    function orderMetricAvailable(group, metric) {
+        return (metric !== 'battles' || group === 'vehicles' || group === 'maps') &&
+            (metric !== 'win_rate' || group !== 'battles');
+    }
+    function orderStatisticApplicable(group, metric) {
+        return group !== 'battles' && metric !== 'battles' && metric !== 'win_rate';
+    }
+    function orderStatisticAvailable(group, metric, statistic) {
+        return orderStatisticApplicable(group, metric) && (statistic !== 'sum' || summableMetric(metric));
+    }
+    function orderCaption(field, value) {
+        var choice = selectOptions[field].filter(function (item) { return item[0] === value; })[0];
+        return choice ? t(choice[1]) : '';
+    }
     function groupSortValue(item, options) {
         var stats = item.stats || {};
         if (options.metric === 'battles') { return hasNumber(stats.observed_battles) ? stats.observed_battles : stats.battles; }
@@ -1633,15 +1647,14 @@
         });
     }
     function changeOrder(field, value) {
+        if (workspace && workspace.tab() === 'graphs') { workspace.changeGraphOrder(field, value); return; }
         if (state.destroyed || !state.payload || !state.payload.scopes) { return; }
         var scope = currentScope(), current = getOrder(scope);
         if (orderingUnavailable(scope) || (field === 'chronology' && current.metric !== 'off') ||
                 (field === 'chronology' && state.group === 'battles' && (value === 'first_desc' || value === 'last_asc')) ||
                 (field === 'chronology' && (value === 'tier_asc' || value === 'tier_desc') && state.group !== 'tiers') ||
-                (field === 'statistic' && (state.group === 'battles' || current.metric === 'battles' || current.metric === 'win_rate')) ||
-                (field === 'statistic' && value === 'sum' && !summableMetric(current.metric)) ||
-                (field === 'metric' && value === 'battles' && state.group !== 'vehicles' && state.group !== 'maps') ||
-                (field === 'metric' && value === 'win_rate' && state.group === 'battles') ||
+                (field === 'statistic' && !orderStatisticAvailable(state.group, current.metric, value)) ||
+                (field === 'metric' && !orderMetricAvailable(state.group, value)) ||
                 !selectOptions[field] || !selectOptions[field].some(function (choice) { return choice[0] === value; })) { return; }
         cancelBattleNavigation();
         var options = {}, key;
@@ -1779,19 +1792,47 @@
             if (choice[0] === value) { control.label.textContent = caption; control.trigger.setAttribute('title',t('language.label') + ': ' + caption); }
         });
     }
-    function renderSelects(scope) {
-        var options = getOrder(scope), field, index;
-        var remembered = state.orderIntent && options.metric !== 'off' ? options.metric : rememberedMetric(scope, options.metric);
-        var statistic = document.querySelector('.ss-sort-statistic'), off = document.getElementById('ss-sort-off');
-        var sorting = document.getElementById('ss-sorting');
-        var statisticMetric = options.metric === 'off' ? remembered : options.metric;
-        var applicable = state.group !== 'battles' && statisticMetric !== 'battles' && statisticMetric !== 'win_rate';
+    function renderOrderSelect(field, value, disabled, owner, group, available) {
+        var control = selects[field], labelKey = 'sort.' + field;
+        if (control.setOwner) { control.setOwner(owner); }
+        control.trigger.disabled = disabled;
+        if (disabled && state.openSelect === control) { closeSelect(false); }
+        control.trigger.setAttribute('aria-disabled', String(disabled));
+        control.trigger.classList[disabled ? 'add' : 'remove']('ss-select-disabled');
+        control.trigger.classList[field === 'metric' && value === 'off' ? 'add' : 'remove']('ss-sort-off-choice');
+        control.trigger.setAttribute('aria-label', t(labelKey));
+        control.menu.setAttribute('aria-label', t(labelKey));
+        selectOptions[field].forEach(function (choice, index) {
+            var option = control.options[index], caption = t(choice[1]), description = t(choice[2] || choice[1]);
+            option.classList[field === 'metric' && choice[0] === 'off' ? 'add' : 'remove']('ss-sort-off-choice');
+            if (field === 'chronology' && group === 'battles' && (choice[0] === 'newest' || choice[0] === 'oldest')) {
+                caption = t(choice[0] === 'newest' ? 'sort.newest' : 'sort.oldest'); description = caption;
+            }
+            option.style.display = available(choice[0]) ? '' : 'none';
+            option.querySelector('.ss-control-label').textContent = caption;
+            option.setAttribute('aria-label', description); option.title = description;
+            option.setAttribute('aria-selected', String(choice[0] === value));
+            if (choice[0] === value) {
+                control.label.textContent = caption; control.trigger.setAttribute('title', t(labelKey) + ': ' + description);
+            }
+        });
+    }
+    function showOrderStatistic(applicable) {
+        var statistic = document.querySelector('.ss-sort-statistic'), sorting = document.getElementById('ss-sorting');
         if (statistic) {
             statistic.style.display = applicable ? '' : 'none';
             statistic.setAttribute('aria-hidden', String(!applicable));
-            if (!applicable && state.openSelect === selects.statistic) { closeSelect(false); }
         }
         if (sorting) { sorting.classList[applicable ? 'remove' : 'add']('ss-sort-without-statistic'); }
+    }
+    function renderSelects(scope) {
+        if (workspace && workspace.tab() !== 'statistics') { return; }
+        var options = getOrder(scope);
+        var remembered = state.orderIntent && options.metric !== 'off' ? options.metric : rememberedMetric(scope, options.metric);
+        var off = document.getElementById('ss-sort-off'), group = state.group;
+        var statisticMetric = options.metric === 'off' ? remembered : options.metric;
+        var applicable = orderStatisticApplicable(group, statisticMetric);
+        showOrderStatistic(applicable);
         if (off) {
             off.style.display = state.wideFilters ? 'flex' : 'none';
             off.disabled = orderingUnavailable(scope); off.setAttribute('aria-disabled', String(off.disabled));
@@ -1803,45 +1844,24 @@
             var owner = {context:viewContext(), group:state.group};
             off.onclick = function () { if (sameContext(owner.context) && state.group === owner.group) { toggleMetricOrder(); } };
         }
-        for (field in selects) {
-            if (field === 'language') { continue; }
-            var control = selects[field], labelKey = field === 'chronology' ? 'sort.chronology' : 'sort.' + field;
+        ['chronology', 'metric', 'statistic', 'direction'].forEach(function (field) {
             var disabled = orderingUnavailable(scope) ||
                 (field === 'chronology' && options.metric !== 'off') ||
                 (field === 'statistic' && !applicable) ||
                 (field === 'metric' && state.wideFilters && options.metric === 'off') ||
                 (options.metric === 'off' && (field === 'statistic' || field === 'direction'));
-            if (control.setOwner) { control.setOwner({context:viewContext(), group:state.group}); }
-            // Saved chronology is available again when metric sorting is off.
-            control.trigger.disabled = disabled;
-            if (disabled && state.openSelect === control) { closeSelect(false); }
-            control.trigger.setAttribute('aria-disabled', String(disabled));
-            control.trigger.classList[disabled ? 'add' : 'remove']('ss-select-disabled');
-            control.trigger.classList[field === 'metric' && options.metric === 'off' && !state.wideFilters ? 'add' : 'remove']('ss-sort-off-choice');
-            control.trigger.setAttribute('aria-label',t(labelKey));
-            control.menu.setAttribute('aria-label',t(labelKey));
-            for (index = 0; index < selectOptions[field].length; index += 1) {
-                var choice = selectOptions[field][index], caption = t(choice[1]), description = t(choice[2] || choice[1]);
-                control.options[index].classList[field === 'metric' && choice[0] === 'off' ? 'add' : 'remove']('ss-sort-off-choice');
-                if (field === 'chronology' && state.group === 'battles' && (choice[0] === 'newest' || choice[0] === 'oldest')) {
-                    caption = t(choice[0] === 'newest' ? 'sort.newest' : 'sort.oldest'); description = caption;
+            var value = field === 'metric' && state.wideFilters && options.metric === 'off' ? remembered : options[field];
+            renderOrderSelect(field, value, disabled, {context:viewContext(), group:group}, group, function (candidate) {
+                if (field === 'chronology') {
+                    return !(((candidate === 'tier_asc' || candidate === 'tier_desc') && group !== 'tiers') ||
+                        ((candidate === 'first_desc' || candidate === 'last_asc') && group === 'battles'));
                 }
-                var selectedValue = field === 'metric' && state.wideFilters && options.metric === 'off' ? remembered : options[field];
-                control.options[index].style.display = (field === 'chronology' && ((choice[0] === 'tier_asc' || choice[0] === 'tier_desc') && state.group !== 'tiers' ||
-                     (choice[0] === 'first_desc' || choice[0] === 'last_asc') && state.group === 'battles')) || field === 'metric' &&
-                    ((choice[0] === 'off' && state.wideFilters) ||
-                     (choice[0] === 'battles' && state.group !== 'vehicles' && state.group !== 'maps') ||
-                     (choice[0] === 'win_rate' && state.group === 'battles')) ||
-                    field === 'statistic' && choice[0] === 'sum' &&
-                    (state.group === 'battles' || !summableMetric(statisticMetric)) ? 'none' : '';
-                control.options[index].querySelector('.ss-control-label').textContent = caption;
-                control.options[index].setAttribute('aria-label', description); control.options[index].title = description;
-                control.options[index].setAttribute('aria-selected',String(choice[0] === selectedValue));
-                if (choice[0] === selectedValue) {
-                    control.label.textContent = caption; control.trigger.setAttribute('title',t(labelKey) + ': ' + description);
+                if (field === 'metric') {
+                    return (candidate !== 'off' || !state.wideFilters) && orderMetricAvailable(group, candidate);
                 }
-            }
-        }
+                return field !== 'statistic' || candidate !== 'sum' || orderStatisticAvailable(group, statisticMetric, candidate);
+            });
+        });
         renderFilterActivity(scope);
         renderSortDataWarning(scope);
     }
@@ -1924,6 +1944,7 @@
         if (changed) { closeSelect(false); renderSelects(currentScope()); }
     }
     function layoutFilterControls(flush) {
+        if (workspace && workspace.tab() !== 'statistics') { return; }
         var controls = document.getElementById('ss-list-controls');
         if (state.destroyed || !controls || !state.payload || !currentScope()) { return; }
         var width = filterLayoutWidth();
@@ -5418,10 +5439,7 @@
         selected('ss-scope-launch', state.scope === 'launch');
         selected('ss-scope-manual', state.scope === 'manual');
         selected('ss-scope-instance', state.scope === 'instance');
-        selected('ss-group-vehicles', state.group === 'vehicles');
-        selected('ss-group-maps', state.group === 'maps');
-        selected('ss-group-battles', state.group === 'battles');
-        selected('ss-group-tiers', state.group === 'tiers');
+        renderGroupTabs(state.group);
         nodes.started.textContent = t(state.scope === 'instance' ? 'period.installation' : 'period.since', [date(scope.started_at, false)]);
         var timeline = payload.scopes.timeline;
         var timelineTab = document.getElementById('ss-scope-manual');
@@ -5800,10 +5818,46 @@
     }
     function switchGroup(group) {
         closeSelect(false);
+        if (workspace && workspace.tab() === 'graphs') { workspace.changeGraphGroup(group); return; }
         cancelBattleNavigation();
         clearOrderIntent(); if (state.group !== group) { clearBattleTarget(); state.feedForceStart = 0; }
         if (state.group !== group) { state.loadedCount = 40; }
         state.group = group; render();
+    }
+    function renderGroupTabs(group) {
+        ['vehicles', 'maps', 'tiers', 'battles'].forEach(function (name) { selected('ss-group-' + name, group === name); });
+    }
+    function mountSharedFilters(tab) {
+        var groups = document.getElementById('ss-group-tabs'), sorting = document.getElementById('ss-sorting');
+        var graphGroups = document.getElementById('ss-graph-groups');
+        if (tab === 'graphs') {
+            graphGroups.appendChild(groups);
+            document.getElementById('ss-graph-order').appendChild(sorting);
+        } else if (groups.parentNode === graphGroups) {
+            var statsFilters = document.getElementById('ss-filter-panel');
+            statsFilters.insertBefore(groups, statsFilters.firstChild);
+            document.getElementById('ss-list-controls').appendChild(sorting);
+            sorting.querySelector('.ss-sort-direction').style.display = '';
+        }
+        document.getElementById('ss-group-battles').style.display = tab === 'graphs' ? 'none' : '';
+    }
+    function renderGraphOrder(group, metric, statistic, direction, mode, ready) {
+        var sorting = document.getElementById('ss-sorting');
+        var pie = mode === 'outcomes', surface = mode === 'surface';
+        var applicable = orderStatisticApplicable(group, metric);
+        var owner = {group:group, mode:mode};
+        renderGroupTabs(group);
+        sorting.style.display = 'flex';
+        sorting.querySelector('.ss-sort-direction').style.display = surface ? '' : 'none';
+        document.getElementById('ss-sort-off').style.display = 'none';
+        showOrderStatistic(applicable);
+        renderOrderSelect('metric', metric, !ready || pie, owner, group, function (candidate) {
+            return candidate !== 'off' && orderMetricAvailable(group, candidate);
+        });
+        renderOrderSelect('statistic', statistic, !ready || !applicable, owner, group, function (candidate) {
+            return orderStatisticAvailable(group, metric, candidate);
+        });
+        renderOrderSelect('direction', direction, !ready || !surface, owner, group, function () { return true; });
     }
     function changePage(direction) {
         if (state.destroyed || state.orderIntent || !state.payload || !state.payload.scopes) { return; }
@@ -6766,6 +6820,8 @@
         workspace = window.GRZSessionStatsWorkspace.create({root:root, invoke:invoke, makeSelect:makeSelect,
             t:t, date:date, dateInput:customDateText, dateLocale:dateLocale,
             datePlaceholder:customDatePlaceholder, parseDate:customDateValue, number:number, rate:rate,
+            renderGraphOrder:renderGraphOrder, orderCaption:orderCaption, orderMetricAvailable:orderMetricAvailable,
+            orderStatisticAvailable:orderStatisticAvailable, orderStatisticApplicable:orderStatisticApplicable,
             scale:function () { return state.nativeScale || 1; },
             closeMenus:function () { closeDatePicker(false); closeSelect(false); },
             finishCreation:function (id) {
@@ -6775,11 +6831,12 @@
             beforeSwitch:function (tab) {
                 if (tab === 'statistics') {
                     statisticsScrollTop = state.scrollTarget === null ? nodes.scroll.scrollTop : state.scrollTarget;
-                    clearOrderIntent();
+                    clearOrderIntent(); cancelFilterLayout();
                 }
                 closeDatePicker(false); closeSelect(false); hideHelp(); hideMapPreview();
             },
             afterSwitch:function (tab) {
+                mountSharedFilters(tab);
                 if (tab === 'statistics') { state.scrollTarget = statisticsScrollTop; render(); }
                 else { renderLanguage(); setStatus(state.actionError || ''); }
                 queueResize();

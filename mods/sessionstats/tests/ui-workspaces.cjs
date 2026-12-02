@@ -55,6 +55,13 @@ module.exports = async ({browser, check}) => {
       await id('field-' + field).click();
       await id('options-' + field).locator('[data-value="' + value + '"]').click();
     };
+    const sortTrigger = field => id('sort-' + field).locator('[role=combobox]');
+    const chooseOrder = async (field, value) => {
+      await sortTrigger(field).click();
+      await id('options-' + field).locator('[data-value="' + value + '"]').click();
+    };
+    const visibleOrders = field => id('options-' + field).locator('[role=option]:visible').evaluateAll(
+      options => options.map(option => option.getAttribute('data-value')));
     const ready = async () => {
       await page.locator('#ss-chart-canvas[aria-hidden="false"]').waitFor();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -90,19 +97,51 @@ module.exports = async ({browser, check}) => {
     await id('config-save').click();
     await id('config-status').getByText('Zapisano ustawienia.').waitFor();
     check('A searched configuration value is editable', await id('field-config-window_background').inputValue() === '#203020');
+    await id('tab-statistics').click();
+    await id('group-tiers').click();
+    await page.evaluate(() => {
+      window.sharedGroupTabs = document.getElementById('ss-group-tabs');
+      window.sharedSortControls = document.getElementById('ss-sorting');
+    });
     await id('tab-graphs').click(); await ready();
+    check('Graphs mounts the Statistics tab row and filter controls under the chart types', await page.evaluate(() => {
+      const groups = document.getElementById('ss-graph-groups');
+      return groups.firstElementChild === window.sharedGroupTabs &&
+        groups.previousElementSibling.id === 'ss-graph-modes' &&
+        document.getElementById('ss-graph-order').firstElementChild === window.sharedSortControls;
+    }));
+    check('Charts expose the three group tabs and the current group independently of Statistics',
+      await id('group-vehicles').getAttribute('aria-pressed') === 'true' &&
+      await id('group-maps').isVisible() && await id('group-tiers').isVisible() && !await id('group-battles').isVisible());
     await id('chart-canvas').press('ArrowRight');
     check('A chart point is inspectable by keyboard', (await id('chart-detail').textContent()).includes('Wszystkie bitwy'));
-    await choose('graph-dimension', 'maps');
+    await sortTrigger('statistic').click();
+    check('Battle WN8 allows the same Min, Avg and Max choices as the cards', (await visibleOrders('statistic')).join(',') === 'min,avg,max');
+    await id('options-statistic').locator('[data-value=max]').click(); await ready();
+    check('Selecting Max changes the chart statistic', (await id('chart-title').textContent()).endsWith('Max'));
+    await chooseOrder('metric', 'xp_received'); await ready();
+    await sortTrigger('statistic').click();
+    check('Received XP also offers All', (await visibleOrders('statistic')).join(',') === 'min,avg,max,sum');
+    await id('options-statistic').locator('[data-value=sum]').click(); await ready();
+    await chooseOrder('metric', 'battle_wn8'); await ready();
+    check('An unsupported sum falls back to Avg when switching to WN8', await sortTrigger('statistic').textContent() === 'Śr.');
+    await id('group-tiers').click(); await ready();
+    await sortTrigger('metric').click();
+    check('Tier filters omit battle count, as in Statistics', !(await visibleOrders('metric')).includes('battles'));
+    await id('options-metric').locator('[data-value=win_rate]').click(); await ready();
+    check('Win rate omits the statistic chooser', !await sortTrigger('statistic').isVisible());
+    await chooseOrder('metric', 'battle_wn8'); await ready();
+    await id('group-maps').click();
     await choose('graph-group', '04_himmelsdorf'); await ready();
     check('Chart filtering uses the selected map', (await id('chart-caption').textContent()).includes('Himmelsdorf'));
     await choose('graph-range', 'hour'); await ready();
     check('The short range switches to minute buckets', await id('field-graph-interval').textContent() === 'Co minutę');
     await choose('graph-range', 'week');
     await id('graph-mode-surface').click();
-    await choose('graph-dimension', 'vehicles');
+    await id('group-vehicles').click();
     await id('field-graph-group').click();
-    for (let added = 0; added < 4; added++) {
+    const initiallySelected = await id('options-graph-group').locator('[role=option][aria-selected=true]').count();
+    for (let added = initiallySelected; added < 5; added++) {
       await id('options-graph-group').locator('[role=option][aria-selected=false]:not([disabled])').first().click();
     }
     check('The comparison uses one list with five selections and disables the sixth',
@@ -167,7 +206,8 @@ module.exports = async ({browser, check}) => {
     await id('config-status').getByText('Zapisano ustawienia.').waitFor();
     await id('tab-graphs').click(); await ready();
     check('Clearing a palette field restores the rendered WN8 color', await heightScaleTop() === '90,49,117');
-    await choose('graph-metric', 'credits_net_received'); await ready();
+    await chooseOrder('metric', 'credits_net_received'); await ready();
+    await chooseOrder('statistic', 'sum'); await ready();
     check('The net credit surface has a continuous legend from near black to purple', await id('chart-canvas').evaluate(canvas => {
       const barHeight = Math.min(168, canvas.height - 52), top = (canvas.height - barHeight) / 2;
       const ctx = canvas.getContext('2d'), x = canvas.width - 75;
@@ -178,8 +218,13 @@ module.exports = async ({browser, check}) => {
     }));
     await id('graph-mode-outcomes').click(); await ready();
     check('The outcomes chart shows wins, losses and draws', /Zwycięstwa.*Porażki.*Remisy/.test(await id('chart-legend').textContent()));
+    check('The outcomes chart shares the group row and uses win rate without a statistic',
+      await id('graph-groups').locator('#ss-group-tabs').isVisible() && !await sortTrigger('statistic').isVisible());
     await id('tab-statistics').click();
     check('Statistics and its existing cards remain accessible', await id('summary').isVisible() && await id('groups').isVisible() && !await id('graphs').isVisible());
+    check('The same controls return to Statistics with the original group',
+      await id('filter-panel').locator('#ss-group-tabs').isVisible() && await id('list-controls').locator('#ss-sorting').isVisible() &&
+      await id('group-tiers').getAttribute('aria-pressed') === 'true' && await id('group-battles').isVisible());
     check('The preview interactions produce no browser errors', errors.length === 0);
   } finally { await page.close(); }
 };

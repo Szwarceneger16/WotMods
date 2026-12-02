@@ -91,9 +91,10 @@
         else if (quantities[query.metric]) {
             count = quantities[query.metric][1]; value = count ? quantities[query.metric][0] : null;
         } else if (count) {
-            var average = query.metric === 'battle_wn8' || query.statistic === 'avg';
-            if (average || !/^credits_(income|net)_base$/.test(query.metric) || count === known) {
-                value = available.reduce(function (a, b) { return a + b; }, 0) / (average ? count : 1);
+            if (query.statistic === 'min') { value = Math.min.apply(null, available); }
+            else if (query.statistic === 'max') { value = Math.max.apply(null, available); }
+            else if (query.statistic === 'avg' || !/^credits_(income|net)_base$/.test(query.metric) || count === known) {
+                value = available.reduce(function (a, b) { return a + b; }, 0) / (query.statistic === 'avg' ? count : 1);
             }
         }
         return {value:value, count:count, outcomes:counts};
@@ -102,12 +103,13 @@
         var field = {vehicles:'vehicle_id', maps:'map_id', tiers:'vehicle_tier'}[query.dimension];
         var series = Object.create(null);
         query.ids.forEach(function (id) {
-            var slots = Object.create(null), points = [], outcomes = [0, 0, 0, 0];
+            var slots = Object.create(null), points = [], outcomes = [0, 0, 0, 0], included = [];
             demo.records.forEach(function (row) {
                 if (field && String(row[field]) !== id) { return; }
                 var slot = query.edges.findIndex(function (edge) { return edge > row.started_at; }) - 1;
                 if (slot < 0) { return; }
                 (slots[slot] || (slots[slot] = [])).push(row);
+                included.push(row);
             });
             Object.keys(slots).forEach(function (slot) {
                 var sample = graphValue(slots[slot], query);
@@ -115,6 +117,7 @@
                 sample.outcomes.forEach(function (value, index) { outcomes[index] += value; });
             });
             series[id] = {points:points, outcomes:outcomes};
+            if (query.ids.length > 1) { series[id].sort_value = graphValue(included, query).value; }
         });
         return series;
     }

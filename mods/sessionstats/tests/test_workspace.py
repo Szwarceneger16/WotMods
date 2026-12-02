@@ -16,6 +16,7 @@ from grz_session_stats.core import StatsService, aggregate_stats
 from grz_session_stats.graphs import GraphQuery, METRICS
 from grz_session_stats.localization import Localizer, SUPPORTED, bundled_catalog
 from grz_session_stats.panel_settings import save_section, settings_values
+from grz_session_stats.projection import ScopeIndex
 from grz_session_stats.runtime import Runtime
 
 
@@ -82,11 +83,36 @@ class WorkspaceTests(unittest.TestCase):
             GraphQuery(index, 'all', ['all'], [100, 100, 125], 'wn8', 'sum')
         with self.assertRaises(ValueError):
             GraphQuery(index, 'vehicles', ['unknown-account-vehicle'], [100, 125], 'wn8', 'sum')
+        with self.assertRaises(ValueError):
+            GraphQuery(index, 'all', ['all'], [100, 125], 'battle_wn8', 'sum')
+        with self.assertRaises(ValueError):
+            GraphQuery(index, 'all', ['all'], [100, 125], 'win_rate', 'max')
         query = GraphQuery(index, 'all', ['all'], [100, 200], 'wn8', 'sum')
         self.assertTrue(query.advance(max_steps=1))
         self.record('new', 140)
         self.assertFalse(query.advance())
         self.assertEqual(query.result, {'stale': True})
+
+    def test_graph_uses_card_statistics_and_orders_groups_over_the_whole_range(self):
+        self.record('first', 105, vehicle_tier=8, damage=1500, xp_received=620,
+                    currencies={'credits': {'income': 250, 'income_base': 185, 'costs': 270, 'net': -20}})
+        self.record('second', 107, vehicle_tier=8, damage=550, xp_received=280,
+                    currencies={'credits': {'income': 420, 'costs': 180, 'net': 240}})
+        self.record('third', 118, vehicle_tier=9, damage=1800, xp_received=300,
+                    currencies={'credits': {'income': 350, 'income_base': 320, 'costs': 100, 'net': 250}})
+        index = self.service.graph_index()
+        for metric in ('xp_received', 'credits_net_received', 'credits_income_base', 'battle_wn8'):
+            statistics = ('min', 'avg', 'max') if metric == 'battle_wn8' else ('min', 'avg', 'max', 'sum')
+            for statistic in statistics:
+                query = GraphQuery(index, 'tiers', ['8', '9'], [100, 110, 125], metric, statistic)
+                while query.advance():
+                    pass
+                for tier in ('8', '9'):
+                    proposed = {'metric': metric, 'statistic': statistic}
+                    expected = ScopeIndex._group_sort_value(index.groups['tiers'][tier], proposed)
+                    result = query.result['series'][tier]
+                    self.assertEqual(result['points'][0][1], expected)
+                    self.assertEqual(result['sort_value'], expected)
 
     def test_point_changes_survive_reload_with_legacy_period_and_active_bounds_intact(self):
         self.record('before', 120)

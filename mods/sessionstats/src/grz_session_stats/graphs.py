@@ -5,14 +5,15 @@ from __future__ import unicode_literals
 import bisect
 import time
 
-from .core import _base_credit_complete, _number, _text, _OUTCOMES, text_type, wn8_from_totals
-from .projection import GROUP_FIELDS
+from .core import _number, _text, _OUTCOMES, text_type, wn8_from_totals
+from .projection import GROUP_FIELDS, Series, series_statistic
 
 MAX_BUCKETS = 480
 MAX_GROUPS = 5
 DIMENSIONS = dict(GROUP_FIELDS)
 OUTCOMES = dict((name, position) for position, name in enumerate(_OUTCOMES))
 COUNTS = ('battles', 'observed_battles', 'wins', 'losses', 'draws', 'missing_results', 'partial_results')
+FIXED_METRICS = COUNTS + ('wn8', 'win_rate')
 METRICS = [
     ('wn8', ('metric.wn8',), False),
     ('battle_wn8', ('metric.battle_wn8', 'metric.avg'), False),
@@ -68,8 +69,8 @@ class Bucket(object):
     def __init__(self):
         self.outcomes = [0, 0, 0, 0]
         self.partial = 0
-        self.count = 0
-        self.total = 0.0
+        self.rated = 0
+        self.series = Series()
         self.actual = {}
         self.expected = {}
 
@@ -82,7 +83,7 @@ class Bucket(object):
         self.partial += int(not record.get('complete'))
         if metric == 'wn8':
             if rating is not None:
-                self.count += 1
+                self.rated += 1
                 for key in actual:
                     self.actual[key] = self.actual.get(key, 0) + actual[key]
                     self.expected[key] = self.expected.get(key, 0) + expected[key]
@@ -96,16 +97,15 @@ class Bucket(object):
                      money.get(MONEY_FIELDS.get(field, field)))
         else:
             value = record.get(metric)
-        if value is not None:
-            self.count += 1
-            self.total += value
+        self.series.change(value, 1)
 
     def point(self, metric, statistic):
         wins, losses, draws, unknown = self.outcomes
         known = wins + losses + draws
         observed = known + unknown
-        covered = self.count
+        covered = self.series.count
         if metric == 'wn8':
+            covered = self.rated
             value = wn8_from_totals(self.actual, self.expected) if covered else None
         elif metric == 'win_rate':
             covered, value = known, wins * 100.0 / known if known else None
@@ -113,18 +113,18 @@ class Bucket(object):
             value = dict(zip(COUNTS, (known, observed, wins, losses, draws, unknown, self.partial)))[metric]
             covered = observed if metric in ('battles', 'observed_battles', 'missing_results') else known
             value = value if covered else None
-        elif statistic == 'avg' or metric == 'battle_wn8':
-            value = self.total / covered if covered else None
         else:
-            complete = not metric.endswith('_base') or not metric.startswith('credits_') or _base_credit_complete(covered, known)
-            value = self.total if covered and complete else None
+            base_received = known if metric in ('credits_income_base', 'credits_net_base') else None
+            value = series_statistic(self.series, statistic, base_received)
         return [_number(value), covered, observed]
 
 
 class GraphQuery(object):
     def __init__(self, index, dimension, identifiers, edges, metric, statistic):
         if (dimension not in tuple(DIMENSIONS) + ('all',) or metric not in METRIC_KEYS or
-                statistic not in ('sum', 'avg') or not isinstance(edges, list) or
+                statistic not in ('min', 'avg', 'max', 'sum') or
+                (metric in FIXED_METRICS and statistic in ('min', 'max')) or
+                (metric == 'battle_wn8' and statistic == 'sum') or not isinstance(edges, list) or
                 not 2 <= len(edges) <= MAX_BUCKETS + 1 or
                 any(_number(edge, True) is None or edge > 253402300800 for edge in edges) or
                 any(left >= right for left, right in zip(edges, edges[1:])) or
@@ -143,6 +143,7 @@ class GraphQuery(object):
         self.position = bisect.bisect_left(index.order, (edges[0], ''))
         self.stop = bisect.bisect_left(index.order, (edges[-1], ''))
         self.series = dict((identifier, {}) for identifier in identifiers)
+        self.comparison = dict((identifier, Bucket()) for identifier in identifiers) if len(identifiers) > 1 else {}
         self.result = None
 
     def advance(self, budget=0.002, max_steps=768):
@@ -153,28 +154,35 @@ class GraphQuery(object):
         deadline = timer() + budget
         for unused in range(max_steps):
             if self.position >= self.stop:
-                self.result = {'series': dict((key, self._results(points)) for key, points in self.series.items())}
+                self.result = {'series': dict((key, self._results(points, self.comparison.get(key)))
+                                              for key, points in self.series.items())}
                 return False
             timestamp, arena = self.index.order[self.position]
             self.position += 1
             item = self.index.records[arena][1]
             record = item[0]
             identifier = record.get(self.field, '__unknown__') if self.field else 'all'
-            series = self.series.get(_text(identifier) if identifier is not None else '__unknown__')
+            key = _text(identifier) if identifier is not None else '__unknown__'
+            series = self.series.get(key)
             if series is not None and record.get('started_at') is not None:
                 slot = bisect.bisect_right(self.edges, timestamp) - 1
                 if slot not in series:
                     series[slot] = Bucket()
                 series[slot].add(item, self.metric)
+                if key in self.comparison:
+                    self.comparison[key].add(item, self.metric)
             if timer() >= deadline:
                 break
         return True
 
-    def _results(self, points):
+    def _results(self, points, comparison):
         outcomes = [0, 0, 0, 0]
         samples = []
         for slot in sorted(points):
             bucket = points[slot]
             outcomes = [left + right for left, right in zip(outcomes, bucket.outcomes)]
             samples.append([slot] + bucket.point(self.metric, self.statistic))
-        return {'points': samples, 'outcomes': outcomes}
+        result = {'points': samples, 'outcomes': outcomes}
+        if comparison is not None:
+            result['sort_value'] = comparison.point(self.metric, self.statistic)[0]
+        return result
