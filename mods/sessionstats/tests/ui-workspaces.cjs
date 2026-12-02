@@ -300,6 +300,46 @@ module.exports = async ({browser, check}) => {
     await id('chart-reset').click();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() === before, original);
     check('Dragging changes the surface projection and Reset restores it', true);
+    const surfaceSize = () => id('chart-canvas').evaluate(canvas => {
+      const workspace = document.getElementById('ss-graphs'), stage = document.getElementById('ss-chart-stage');
+      const right = Math.floor(canvas.width * 0.78);
+      const pixels = canvas.getContext('2d').getImageData(0, 0, right, canvas.height).data;
+      let first = canvas.height, last = -1;
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < right; x++) {
+          const index = 4 * (y * right + x), r = pixels[index], g = pixels[index + 1], b = pixels[index + 2];
+          if (pixels[index + 3] && Math.max(r, g, b) - Math.min(r, g, b) > 40) {
+            first = Math.min(first, y);
+            last = y;
+            break;
+          }
+        }
+      }
+      const card = stage.parentElement.getBoundingClientRect(), panel = workspace.getBoundingClientRect();
+      const padding = parseFloat(getComputedStyle(workspace).paddingBottom);
+      return {height:stage.getBoundingClientRect().height, raster:canvas.height, surface:last - first + 1,
+        bottom:panel.bottom - card.bottom, padding, scrolls:workspace.scrollHeight > workspace.clientHeight};
+    });
+    const regular = await surfaceSize(), viewportBeforeResize = page.viewportSize();
+    const largePanel = await page.addStyleTag({content:
+      '#grz-session-stats { width:1280px !important; height:1000px !important; max-width:none !important; max-height:none !important; }'});
+    await page.setViewportSize({width:1400, height:1080});
+    await page.waitForFunction(height => document.getElementById('ss-chart-canvas').height > height + 160, regular.raster);
+    const expanded = await surfaceSize();
+    check('3D fills the remaining panel height and reprojects the actual surface at its new size',
+      expanded.height > regular.height + 160 && expanded.surface > 1.4 * regular.surface &&
+      Math.abs(expanded.bottom - expanded.padding) <= 2 && !expanded.scrolls);
+    await largePanel.evaluate(style => {
+      style.textContent = '#grz-session-stats { width:520px !important; height:460px !important; min-width:0 !important; min-height:0 !important; }';
+    });
+    await page.setViewportSize({width:620, height:540});
+    await page.waitForFunction(height => document.getElementById('ss-chart-canvas').height < height,
+      expanded.raster);
+    const compact = await surfaceSize();
+    check('Short windows keep a usable 3D viewport in a scrollable panel',
+      compact.height >= 273 && compact.scrolls);
+    await largePanel.evaluate(style => style.remove());
+    await page.setViewportSize(viewportBeforeResize); await ready();
     check('The WN8 color scale ends with the original purple swatch', await heightScaleTop() === '90,49,117');
     await id('tab-maintenance').click();
     await category('graph_palette').click();

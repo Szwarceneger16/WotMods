@@ -227,6 +227,7 @@
                 targets.forEach(function (target, index) {
                     if (widths[index]) { target.field.style.width = widths[index] + 'rem'; }
                 });
+                if (graph.mode === 'surface') { redrawAfterLayout(); }
             });
         }
         function scheduleFilterFit() {
@@ -327,12 +328,13 @@
                 control.setAttribute('aria-pressed', String(current));
                 control.classList[current ? 'add' : 'remove']('is-active');
             });
-            var pie = graph.mode === 'outcomes';
+            var pie = graph.mode === 'outcomes', surface = graph.mode === 'surface';
             api.renderGraphOrder(graph.dimension, pie ? 'win_rate' : graph.metric, graph.statistic,
                 graph.direction, graph.mode, !!graph.catalog);
-            show(byId('chart-reset'), graph.mode === 'surface', 'flex');
-            canvas.classList[graph.mode === 'surface' ? 'add' : 'remove']('is-surface');
-            byId('chart-stage').classList[graph.mode === 'surface' ? 'add' : 'remove']('is-surface');
+            show(byId('chart-reset'), surface, 'flex');
+            [byId('graphs'), byId('chart-stage'), canvas].forEach(function (item) {
+                item.classList[surface ? 'add' : 'remove']('is-surface');
+            });
             scheduleFilterFit();
             if (!graph.catalog) { return; }
             select(filters, 'graph-range', t('graphs.range'), pairs(RANGES.map(function (range) { return range[0]; }), 'graphs.range.'),
@@ -496,7 +498,7 @@
                         ' · ' + t('graphs.interval.' + graph.interval);
                 }
             }
-            detail(null); redraw();
+            detail(null); redrawAfterLayout();
         }
         function detail(hit) {
             if (!graph.model) { return; }
@@ -518,6 +520,11 @@
             } else { result = t('graphs.inspect'); }
             byId('chart-detail').textContent = result;
         }
+        function redrawAfterLayout() {
+            // Gameface may lay out the 3D legend or wrapped filters one frame later.
+            if (graph.mode === 'surface') { nextFrame(redraw); }
+            else { redraw(); }
+        }
         function redraw() {
             if (active !== 'graphs' || !graph.model || graph.frame !== null) { return; }
             var schedule = window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); };
@@ -534,7 +541,7 @@
         }
         function highlight(hit) {
             if (graph.hit && hit && graph.hit.sample === hit.sample || graph.hit === hit) { return; }
-            graph.hit = hit; detail(hit); redraw();
+            graph.hit = hit; detail(hit); redrawAfterLayout();
         }
         function openGraphs(force) {
             if (active !== 'graphs') { return; }
@@ -837,7 +844,7 @@
             api.root.classList[tab === 'statistics' ? 'remove' : 'add']('ss-show-workspace');
             TABS.forEach(function (name) {
                 var current = name === tab, control = byId('tab-' + name);
-                show(byId(name), current, name === 'statistics' ? 'flex' : 'block');
+                show(byId(name), current, name === 'maintenance' ? 'block' : 'flex');
                 control.setAttribute('aria-selected', String(current)); control.setAttribute('tabindex', current ? '0' : '-1');
                 control.classList[current ? 'add' : 'remove']('is-active');
             });
