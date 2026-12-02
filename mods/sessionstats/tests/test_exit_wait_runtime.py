@@ -352,6 +352,70 @@ class ExitWaitRuntimeTests(unittest.TestCase):
             self.assertEqual(self.applied, [])
         self.assertEqual(len(self.world.quits), 2)
 
+    def test_temporary_quota_failure_preserves_order_until_both_bonuses_are_saved(self):
+        self.enable_bonuses(quota=2, three_battles=True)
+        self.world.quit()
+        order = self.arena, self.other, self.third
+        self.assertTrue(self.choose_bonuses(order, 2))
+        for arena in reversed(order):
+            self.finish(arena)
+
+        self.quota = None
+        for _ in range(2):
+            self.clock.value += CONFIRM_SECONDS
+            self.timer.run()
+            self.assertEqual(self.exit.controller.model()['state'], 'waiting')
+        self.assertFalse(self.applied)
+        self.assertFalse(self.world.quits)
+
+        self.quota = 2
+        self.timer.run()
+        self.assertEqual(self.applied, [self.arena])
+        self.confirm_bonus(self.arena)
+
+        self.quota = None
+        self.timer.run()
+        self.timer.run()
+        self.assertEqual(self.exit.controller.model()['state'], 'waiting')
+        self.assertEqual(self.applied, [self.arena])
+        self.assertFalse(self.world.quits)
+
+        self.quota = 1
+        self.timer.run()
+        self.assertEqual(self.applied, [self.arena, self.other])
+        self.assertFalse(self.world.quits)
+        self.confirm_bonus(self.other)
+        for _ in range(3):
+            self.timer.run()
+        self.assertEqual(len(self.world.quits), 1)
+        self.assertEqual(self.applied, [self.arena, self.other])
+
+    def test_missing_quota_keeps_the_last_known_count_within_the_same_prompt(self):
+        self.enable_bonuses(quota=2)
+        self.world.quit()
+        self.assertEqual(self.dialog.shows[-1]['bonus']['quota'], 2)
+
+        self.quota = None
+        self.timer.run()
+        self.assertEqual(self.dialog.updates[-1]['bonus']['quota'], 2)
+        self.assertTrue(self.dialog.action('return_to_garage'))
+
+        self.world.quit()
+        self.assertIsNone(self.dialog.shows[-1]['bonus']['quota'])
+
+    def test_confirmed_zero_quota_after_selection_allows_exit(self):
+        self.enable_bonuses()
+        self.world.quit()
+        self.assertTrue(self.choose_bonuses((self.other, self.arena), 1))
+        self.finish(self.other)
+        self.finish(self.arena)
+        self.quota = 0
+
+        self.timer.run()
+        self.timer.run()
+        self.assertFalse(self.applied)
+        self.assertEqual(len(self.world.quits), 1)
+
     def test_one_missing_native_report_requested_then_next_win_can_get_bonus(self):
         self.enable_bonuses(quota=2)
         self.reports.pop(self.other)

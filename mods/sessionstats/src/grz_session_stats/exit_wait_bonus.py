@@ -108,6 +108,7 @@ class ExitWaitBonus(object):
     def cancel(self):
         self._order, self._budget = (), 0
         self._report = self._eligibility_deadline = None
+        self._last_prompt_quota = None
 
     def in_flight(self, account):
         return (account == self._account and self._flight is not None and
@@ -156,7 +157,14 @@ class ExitWaitBonus(object):
         self._scope(account)
         if self._flight is not None and not self.in_flight(account):
             self._flight = None  # The normal refresh can finish after returning to the garage.
-        quota = None if self._blocked or self._flight is not None else self._quota()
+        quota = None
+        if not self._blocked and self._flight is None:
+            current = self._quota()
+            if current is not None:
+                self._last_prompt_quota = current
+            # Keep the checkboxes during a temporary read failure. Spending
+            # still requires a current, positive quota in advance().
+            quota = self._last_prompt_quota
         rows = self._rows()
         contexts = getattr(self.runtime, 'contexts', {})
         battles = []
@@ -216,7 +224,11 @@ class ExitWaitBonus(object):
                 return self._confirm(now, still_current)
             except Exception:
                 return self._failed()
-        if not allow_spend or not self._order or not self._budget or not self._quota():
+        if not allow_spend or not self._order or not self._budget:
+            self.cancel()
+            return None
+        quota = self._quota()
+        if quota == 0:
             self.cancel()
             return None
         rows = self._rows()
@@ -228,6 +240,8 @@ class ExitWaitBonus(object):
             if row.get('outcome') != 'win' or row.get('xp_bonus_applied') is True:
                 self._next()
                 continue
+            if quota is None:
+                return 'busy'
             try:
                 bundle = self.native.report(account, arena)
                 if bundle is None:
