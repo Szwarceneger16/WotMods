@@ -542,7 +542,7 @@
         nodes.wait.style.display = value.state === 'prompt' ? '' : 'none';
         button(nodes.wait, 'wait', generation, connected && value.state === 'prompt');
         button(nodes.quit, 'quit_now', generation, connected);
-        button(nodes.cancel, 'cancel', generation, connected);
+        button(nodes.cancel, 'return_to_garage', generation, connected);
         button(nodes.close, 'cancel', generation, connected);
         updateBonus(value, connected);
         dialog.setAttribute('data-state', value.state);

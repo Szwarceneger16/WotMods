@@ -528,6 +528,16 @@ class ExitWaitGameAPITests(unittest.TestCase):
 
 
 class ExitWaitNativeWindowTests(unittest.TestCase):
+    def test_return_button_closes_dialog_before_dispatching_to_the_controller(self):
+        calls = []
+        window = ExitWaitWindow()
+        window._window = object()
+        window._spec = {'state': 'prompt'}
+        window._on_action = calls.append
+        window.close = lambda: calls.append('close')
+        self.assertTrue(window._dispatch(0, {'action': 'return_to_garage', 'generation': '0'}))
+        self.assertEqual(calls, ['close', 'return_to_garage'])
+
     def test_modal_uses_the_native_fullscreen_window_at_the_top_layer(self):
         class FakeWindow(object):
             def __init__(self, flags, **settings):

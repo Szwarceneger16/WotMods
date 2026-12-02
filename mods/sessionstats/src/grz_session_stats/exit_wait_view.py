@@ -7,7 +7,7 @@ import logging
 import time
 
 from . import views
-from .exit_wait import MAX_PENDING, _identity
+from .exit_wait import ACTIONS, MAX_PENDING, _identity
 from .localization import message
 
 try:
@@ -20,7 +20,6 @@ except NameError:
     integer_types = (int,)
 
 LAYOUT_PATH = ('mods', 'grz', 'sessionstats', 'views', 'ExitWait')
-ACTIONS = ('wait', 'quit_now', 'cancel')
 STATES = ('prompt', 'waiting', 'error')
 LOG = logging.getLogger('grz.sessionstats')
 REASON_ALIASES = {
@@ -112,8 +111,8 @@ def build_window_class():
 class ExitWaitWindow(object):
     """show(model, on_action), update(model), close(), is_open() -> bool.
 
-    on_action receives 'wait' with optional bonus settings, 'quit_now', or
-    'cancel'. A programmatic close emits nothing. Stale pages cannot act.
+    on_action receives a button action or a native cancellation. A
+    programmatic close emits nothing. Stale pages cannot act.
     Native objects remain owned until their destruction is confirmed.
     """
     def __init__(self, localizer=None):
@@ -271,7 +270,7 @@ class ExitWaitWindow(object):
             return False
         callback = self._on_action
         self._action_pending = True
-        if action in ('cancel', 'quit_now'):
+        if action in ('cancel', 'return_to_garage', 'quit_now'):
             self.close()
         try:
             if callback(action, *choice) is False and action == 'wait':

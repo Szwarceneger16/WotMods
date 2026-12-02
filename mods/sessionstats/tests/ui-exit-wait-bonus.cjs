@@ -518,7 +518,7 @@ function waitForSettle(page) {
       await waitForSettle(nativePage);
       assert.deepEqual(await nativeList.locator('.ew-bonus-name').allTextContents(), afterWheel.map(row => row.label));
       await nativePage.locator('#ew-cancel').click();
-      assert.deepEqual(await nativePage.evaluate(() => window.actions), [{action:'cancel', generation:'37'}]);
+      assert.deepEqual(await nativePage.evaluate(() => window.actions), [{action:'return_to_garage', generation:'37'}]);
       assert.equal(await backdrop.evaluate(node => {
         window.GRZExitWait.destroy();
         return node.dispatchEvent(new Event('click', {bubbles:true, cancelable:true}));

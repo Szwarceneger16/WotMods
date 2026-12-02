@@ -17,7 +17,7 @@ except NameError:
 MAX_PENDING = 64
 MAX_SECONDS = 960
 REGISTRY = '_grz_sessionstats_exit_wait'
-_ACTIONS = ('wait', 'quit_now', 'cancel')
+ACTIONS = ('wait', 'quit_now', 'cancel', 'return_to_garage')
 LOG = logging.getLogger('grz.sessionstats')
 
 
@@ -179,6 +179,7 @@ class ExitWaitController(object):
         self._release_dispatch = False
         self._invoke_serial = 0
         self._continuation = self._account = self._normal_fallback = None
+        self._return_to_garage = None
         self._args, self._kwargs, self._pending = (), {}, {}
         self._deadline = self._last_now = None
         self._remaining, self._count = None, 0
@@ -316,6 +317,7 @@ class ExitWaitController(object):
     def _clear(self):
         self._account = None
         self._normal_fallback = None
+        self._return_to_garage = None
         self._pending.clear()
         self._deadline = None
         self._args, self._kwargs = (), {}
@@ -430,8 +432,9 @@ class ExitWaitController(object):
         if self.dialog.update(self.model()) is False:
             raise ValueError('dialog_unavailable')
 
-    def request_quit(self, continuation, args=(), kwargs=None, normal_fallback=None):
-        if not callable(continuation) or (normal_fallback is not None and not callable(normal_fallback)):
+    def request_quit(self, continuation, args=(), kwargs=None, normal_fallback=None, return_to_garage=None):
+        if not callable(continuation) or any(
+                callback is not None and not callable(callback) for callback in (normal_fallback, return_to_garage)):
             raise ValueError('invalid_quit_continuation')
         if self._releasing:
             if not self._release_dispatch:
@@ -465,6 +468,7 @@ class ExitWaitController(object):
         self._state, self._reason = 'checking', 'pending'
         self._continuation, self._args, self._kwargs = continuation, tuple(args), dict(kwargs or {})
         self._normal_fallback = normal_fallback
+        self._return_to_garage = return_to_garage
         self._busy = True
         LOG.info('Exit wait request: origin=%s', 'menu' if normal_fallback is not None else 'native')
         phase = 'snapshot'
@@ -526,12 +530,18 @@ class ExitWaitController(object):
         return None
 
     def action(self, action, bonus_order=None, bonus_quota=None, bonus_selected=None):
-        if action not in _ACTIONS or not self.active or self._disposed:
+        if action not in ACTIONS or not self.active or self._disposed:
             return False
         if action == 'quit_now':
             return self._invoke('quit_now')
-        if action == 'cancel':
+        if action in ('cancel', 'return_to_garage'):
+            callback = self._return_to_garage if action == 'return_to_garage' else None
             self._abort('cancelled', notify=False)
+            if callback is not None:
+                try:
+                    callback()
+                except Exception as error:
+                    LOG.warning('Exit wait could not close the lobby menu: %s', type(error).__name__)
             return True
         if self._state == 'waiting':
             return True
@@ -786,9 +796,16 @@ class LobbyMenuQuitHook(object):
             def normal_prompt():
                 return current(menu, *args, **kwargs)
 
+            def return_to_garage():
+                close = getattr(menu, 'cancelClick', None)
+                is_open = getattr(menu, '_isDAAPIInited', None)
+                if callable(close) and (not callable(is_open) or is_open()):
+                    close()
+
             if self.wrapper is not menu_quit or not callable(getattr(self.quit_hook.bw, 'quit', None)):
                 return normal_prompt()
-            return self.quit_hook.controller.request_quit(self._quit_client, normal_fallback=normal_prompt)
+            return self.quit_hook.controller.request_quit(
+                self._quit_client, normal_fallback=normal_prompt, return_to_garage=return_to_garage)
 
         menu_quit.__wrapped__ = current
         self.menu_class.quitClick = menu_quit

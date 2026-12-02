@@ -280,18 +280,31 @@ class LobbyMenuQuitTests(unittest.TestCase):
         self.bw = BigWorld()
         self.vanilla = []
         self.routes = []
+        self.render = Render()
         self.snapshot = dict(account=('EU:7', id(self.bw.current), 12, 13), mode='account', ready=True,
                              pending=(('99', None),), processing=False, storage_error=False, hangar_stable=True)
         self.controller = ExitWaitController(lambda: dict(self.snapshot), self.timer.schedule, self.timer.cancel,
-                                             self.dialog, Render(), self.clock, on_dispatch=self.routes.append)
+                                             self.dialog, self.render, self.clock, on_dispatch=self.routes.append)
         self.quit_hook = ExitWaitQuitHook(self.bw, self.controller)
         self.assertTrue(self.quit_hook.ensure())
         self.addCleanup(self.quit_hook.uninstall)
-        vanilla = self.vanilla
+        vanilla, dialog, render = self.vanilla, self.dialog, self.render
         class Menu(object):
+            def __init__(self):
+                self.open = True
+                self.closes = []
+
             def quitClick(self):
                 vanilla.append(1)
                 return 'native-confirmation'
+
+            def _isDAAPIInited(self):
+                return self.open
+
+            def cancelClick(self):
+                self.closes.append((dialog.closes, render.restores))
+                self.open = False
+
         self.menu = Menu()
         self.menu_hook = LobbyMenuQuitHook(Menu, self.quit_hook)
         self.assertTrue(self.menu_hook.ensure())
@@ -308,6 +321,34 @@ class LobbyMenuQuitTests(unittest.TestCase):
         self.assertEqual(self.vanilla, [])
         self.assertEqual(len(self.bw.quits), 1)
         self.assertEqual(self.routes, ['quit_now'])
+        self.assertEqual(self.menu.closes, [])
+
+    def test_return_to_garage_closes_only_the_menu_that_opened_the_dialog(self):
+        other = type(self.menu)()
+        self.menu.quitClick()
+        self.assertTrue(self.dialog.action('wait'))
+        self.assertTrue(self.dialog.action('return_to_garage'))
+        self.assertEqual(self.menu.closes, [(1, 1)])
+        self.assertFalse(self.menu.open)
+        self.assertTrue(other.open)
+        self.assertFalse(self.controller.active)
+        self.assertEqual(self.bw.quits, [])
+        self.assertEqual(self.vanilla, [])
+
+    def test_return_does_not_close_a_disposed_menu_or_reuse_an_old_menu(self):
+        self.menu.quitClick()
+        self.menu.open = False
+        self.assertTrue(self.dialog.action('return_to_garage'))
+        self.assertEqual(self.menu.closes, [])
+
+        self.menu.open = True
+        self.menu.quitClick()
+        self.assertTrue(self.dialog.action('cancel'))
+        self.bw.quit()
+        self.assertTrue(self.dialog.action('return_to_garage'))
+        self.assertTrue(self.menu.open)
+        self.assertEqual(self.menu.closes, [])
+        self.assertEqual(self.bw.quits, [])
 
     def test_no_pending_or_unavailable_mod_dialog_uses_vanilla_confirmation(self):
         self.snapshot['pending'] = ()
