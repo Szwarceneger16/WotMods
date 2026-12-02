@@ -96,59 +96,72 @@
     function translateRow(row, offset) {
         row.style.transform = offset ? 'translateY(' + offset + 'px)' : '';
     }
-    function stopPrioritySettle() {
+    function finishPriorityMotion(commit) {
         var animation = state.prioritySettle;
         if (!animation) { return; }
         state.prioritySettle = null;
         if (animation.frame !== null) { window.cancelAnimationFrame(animation.frame); }
         animation.moves.forEach(function (move) { translateRow(move.row, 0); });
-        // Apply the resting positions before restoring drag transitions.
+        if (commit && animation.complete) { animation.complete(); }
         animation.moves[0].row.getBoundingClientRect();
         animation.moves.forEach(function (move) { move.row.style.transition = ''; });
-        if (animation.front) { animation.front.classList.remove('ew-bonus-moving'); }
+        animation.front.classList.remove('ew-bonus-moving');
     }
-    function settlePriority(previous, movedId) {
-        var rows = priorityRows();
-        var offsets = rows.map(function (row) {
-            return previous[row.getAttribute('data-battle')] - row.getBoundingClientRect().top;
-        });
+    function animatePriority(moves, front, complete) {
         var reducedMotion = typeof window.matchMedia === 'function' &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var animation = {frame:null, front:null, started:null, moves:[]};
-        rows.forEach(function (row, at) {
-            if (row.getAttribute('data-battle') === movedId) { animation.front = row; }
-            if (!reducedMotion && Math.abs(offsets[at]) > 0.25) {
-                row.style.transition = 'none';
-                translateRow(row, offsets[at]);
-                animation.moves.push({row:row, offset:offsets[at]});
-            } else {
-                row.style.transition = '';
-            }
+        moves = moves.filter(function (move) { return Math.abs(move.from - move.to) > 0.25; });
+        if (reducedMotion || !moves.length) {
+            if (complete) { complete(); }
+            return;
+        }
+        var animation = {frame:null, front:front, started:null, moves:moves, complete:complete};
+        moves.forEach(function (move) {
+            move.row.style.transition = 'none';
+            translateRow(move.row, move.from);
         });
-        if (!animation.moves.length) { return; }
-        if (animation.front) { animation.front.classList.add('ew-bonus-moving'); }
+        front.classList.add('ew-bonus-moving');
         state.prioritySettle = animation;
-        // Gameface can coalesce two transform writes made during one input event.
-        // Paint the swap in successive frames using the same offsets as dragging.
         function frame() {
             if (state.prioritySettle !== animation) { return; }
             animation.frame = null;
             var now = Date.now();
             if (animation.started === null) { animation.started = now; }
             var elapsed = now - animation.started;
-            if (elapsed < 0 || elapsed >= PRIORITY_SETTLE_MS) { stopPrioritySettle(); return; }
+            if (elapsed < 0 || elapsed >= PRIORITY_SETTLE_MS) { finishPriorityMotion(true); return; }
             var remaining = Math.pow(1 - elapsed / PRIORITY_SETTLE_MS, 3);
-            animation.moves.forEach(function (move) { translateRow(move.row, move.offset * remaining); });
+            moves.forEach(function (move) {
+                translateRow(move.row, move.to + (move.from - move.to) * remaining);
+            });
             animation.frame = window.requestAnimationFrame(frame);
         }
         animation.frame = window.requestAnimationFrame(frame);
     }
-    function movePriority(from, to, previous) {
-        var view = state.priorityView;
+    function movePriority(rows, from, to, offsets) {
+        if (from < 0 || from >= rows.length || to < 0 || to >= rows.length || from === to) { return; }
+        var first = Math.min(from, to), last = Math.max(from, to);
+        var front = rows[from], reordered = rows.slice(first, last + 1);
+        // Measure the existing slots. Keep every row attached throughout the
+        // animation and translate only the rows whose slots are changing.
+        var top = rows[first].offsetTop;
+        var gap = rows[first + 1].offsetTop - top - rows[first].firstChild.offsetHeight;
+        reordered.splice(from - first, 1);
+        reordered.splice(to - first, 0, front);
+        var moves = reordered.map(function (row) {
+            var delta = top - row.offsetTop, id = row.getAttribute('data-battle');
+            top += row.firstChild.offsetHeight + gap;
+            return {row:row, from:offsets ? offsets[id] : 0, to:delta};
+        });
         var id = state.bonusOrder.splice(from, 1)[0];
         state.bonusOrder.splice(to, 0, id);
-        renderPriority(view.battles, view.messages, view.generation, view.connected);
-        settlePriority(previous, id);
+        prunePrioritySelections();
+        animatePriority(moves, front, function () {
+            var focus = priorityFocus(), scroll = priorityList.scrollTop;
+            priorityList.insertBefore(front, from < to ? rows[to].nextSibling : rows[to]);
+            reordered.forEach(function (row, at) { syncPriorityControls(row, first + at); });
+            restorePriorityFocus(focus);
+            if (priorityList.scrollTop !== scroll) { priorityList.scrollTop = scroll; }
+        });
     }
     function priorityRow(target, excludeButtons) {
         while (target && target !== priorityList && target.parentNode !== priorityList) {
@@ -170,11 +183,12 @@
         if (event.cancelable === false) { return; }
         handled(event);
         if (state.priorityDrag || (previous !== null && now - previous < WHEEL_QUIET_MS)) { return; }
+        finishPriorityMotion(true);
         var rows = priorityRows(), from = rows.indexOf(row);
         // The native wheel has the opposite vertical sign from the HTML preview.
         var direction = delta > 0 ? 1 : -1;
         var to = from + (state.nativeSeen ? -direction : direction);
-        if (from >= 0 && to >= 0 && to < rows.length) { movePriority(from, to, visualTops(rows)); }
+        movePriority(rows, from, to);
     }
     function dragCoordinate(event, touchId) {
         if (touchId === null) { return event.clientY; }
@@ -263,16 +277,23 @@
         var previous = animated ? visualTops(drag.rows) : null;
         drag.rows.forEach(function (row) {
             row.style.transition = 'none';
-            row.style.transform = '';
+            translateRow(row, 0);
         });
         drag.rows[drag.from].classList.remove('ew-bonus-dragging');
+        if (previous) {
+            drag.rows.forEach(function (row) {
+                previous[row.getAttribute('data-battle')] -= row.getBoundingClientRect().top;
+            });
+        }
+        drag.rows.forEach(function (row) { row.style.transition = ''; });
         if (commit && drag.from !== drag.to && validGeneration(drag.generation) &&
                 state.payload.state === 'prompt' && command()) {
-            movePriority(drag.from, drag.to, previous);
+            movePriority(drag.rows, drag.from, drag.to, previous);
         } else if (previous) {
-            settlePriority(previous);
-        } else {
-            drag.rows.forEach(function (row) { row.style.transition = ''; });
+            var moves = drag.rows.map(function (row) {
+                return {row:row, from:previous[row.getAttribute('data-battle')], to:0};
+            });
+            animatePriority(moves, drag.rows[drag.from]);
         }
     }
     function beginPriorityDrag(event) {
@@ -292,7 +313,7 @@
         var y = dragCoordinate(event, touch);
         if (typeof y !== 'number' || !isFinite(y)) { return; }
         finishPriorityDrag(false, false);
-        stopPrioritySettle();
+        finishPriorityMotion(true);
         var rows = priorityRows(), from = rows.indexOf(item);
         if (from < 0) { return; }
         var slots = rows.map(function (row) {
@@ -316,29 +337,61 @@
         var hint = typeof battle.wn8_hint === 'string' ? battle.wn8_hint : '';
         if (node.title !== hint) { node.title = hint; }
     }
+    function prunePrioritySelections() {
+        state.bonusOrder.slice(state.bonusQuota).forEach(function (id) { delete state.bonusSelected[id]; });
+    }
+    function syncPriorityControls(item, at) {
+        var connected = state.priorityView.connected;
+        var check = item.querySelector('.ew-bonus-check');
+        if (check) {
+            var eligible = at < state.bonusQuota;
+            check.style.display = eligible ? '' : 'none';
+            check.disabled = !eligible || !connected;
+            check.setAttribute('aria-checked', String(!!state.bonusSelected[item.getAttribute('data-battle')]));
+        }
+        var up = item.querySelector('.ew-bonus-move-up'), down = item.querySelector('.ew-bonus-move-down');
+        if (up) {
+            up.disabled = !connected || at === 0;
+            up.style.display = up.disabled ? 'none' : '';
+            down.disabled = !connected || at === state.bonusOrder.length - 1;
+            down.style.display = down.disabled ? 'none' : '';
+        }
+    }
+    function priorityFocus() {
+        var active = document.activeElement, row = priorityRow(active, false);
+        return row && {id:active.id, battle:row.getAttribute('data-battle')};
+    }
+    function restorePriorityFocus(previous) {
+        if (!previous) { return; }
+        var focus = document.getElementById(previous.id);
+        if (!focus || focus.disabled) {
+            var prefix = 'ew-bonus-' + previous.battle;
+            var up = document.getElementById(prefix + '-up');
+            focus = up && !up.disabled ? up : document.getElementById(prefix + '-down');
+        }
+        if (focus && !focus.disabled && focus !== document.activeElement) { focus.focus(); }
+    }
     function renderPriority(battles, messages, generation, connected) {
         var list = priorityList, multiple = state.bonusOrder.length > 1;
         var limit = Math.min(state.bonusOrder.length, state.bonusQuota);
-        state.bonusOrder.slice(limit).forEach(function (id) { delete state.bonusSelected[id]; });
+        prunePrioritySelections();
         nodes['bonus-order-label'].style.display = multiple ? '' : 'none';
         list.className = multiple ? (connected ? 'ew-bonus-sortable' : '') : 'ew-single-battle';
         var order = state.bonusOrder.map(function (id) { return battles[id]; });
-        var labels = order.map(function (battle) { return [battle.id, battle.label]; });
+        var labels = order.map(function (battle) { return [battle.id, battle.label]; }).sort();
         var key = JSON.stringify([generation, labels, limit, connected, messages.bonus_use,
             messages.bonus_up, messages.bonus_down]);
         state.priorityView = {battles:battles, messages:messages, generation:generation, connected:connected};
         if (key === state.priorityKey) {
-            priorityRows().forEach(function (item, at) {
-                paintRating(item.querySelector('.ew-bonus-wn8'), order[at], messages);
+            priorityRows().forEach(function (item) {
+                paintRating(item.querySelector('.ew-bonus-wn8'), battles[item.getAttribute('data-battle')], messages);
             });
             return;
         }
         finishPriorityDrag(false, false);
-        stopPrioritySettle();
+        finishPriorityMotion(false);
         state.priorityKey = key;
-        var scroll = list.scrollTop, active = document.activeElement;
-        var focusId = active && active.id, focusedRow = priorityRow(active, false);
-        var focusedBattle = focusedRow && focusedRow.getAttribute('data-battle');
+        var scroll = list.scrollTop, focus = priorityFocus();
         list.textContent = '';
         order.forEach(function (battle, at) {
             var item = document.createElement('li'), row = document.createElement('div'), label = document.createElement('span');
@@ -354,33 +407,28 @@
                 row.appendChild(grip);
             }
             text(label, battle.label);
-            if (at < limit) {
+            if (limit) {
                 var check = document.createElement('button'), mark = document.createElement('span');
+                var checkSlot = document.createElement('span');
+                checkSlot.className = 'ew-bonus-check-slot';
                 check.type = 'button';
                 check.className = 'ss-control ew-bonus-check';
                 check.id = 'ew-bonus-' + battle.id + '-use';
-                check.disabled = !connected;
                 check.setAttribute('role', 'checkbox');
                 check.setAttribute('aria-label', messages.bonus_use + ' ' + battle.label);
                 mark.className = 'ew-bonus-check-mark';
                 mark.setAttribute('aria-hidden', 'true');
                 check.appendChild(mark);
-                var paintCheck = function () {
-                    check.setAttribute('aria-checked', String(!!state.bonusSelected[battle.id]));
-                };
                 check.onclick = function (event) {
                     handled(event);
                     if (check.disabled || !validGeneration(generation) || state.payload.state !== 'prompt') { return; }
+                    finishPriorityMotion(true);
+                    if (check.disabled) { return; }
                     state.bonusSelected[battle.id] = !state.bonusSelected[battle.id];
-                    paintCheck();
+                    check.setAttribute('aria-checked', String(!!state.bonusSelected[battle.id]));
                 };
-                paintCheck();
-                row.appendChild(check);
-            } else if (limit) {
-                var spacer = document.createElement('span');
-                spacer.className = 'ew-bonus-check-slot';
-                spacer.setAttribute('aria-hidden', 'true');
-                row.appendChild(spacer);
+                checkSlot.appendChild(check);
+                row.appendChild(checkSlot);
             }
             row.appendChild(label);
             var rating = document.createElement('span');
@@ -389,20 +437,13 @@
             row.appendChild(rating);
             if (multiple) {
                 [-1, 1].forEach(function (direction) {
-                    var target = at + direction;
-                    if (!connected || target < 0 || target >= order.length) {
-                        var slot = document.createElement('span');
-                        slot.className = 'ew-bonus-move-slot';
-                        slot.setAttribute('aria-hidden', 'true');
-                        row.appendChild(slot);
-                        return;
-                    }
-                    var button = document.createElement('button');
+                    var slot = document.createElement('span'), button = document.createElement('button');
+                    slot.className = 'ew-bonus-move-slot';
                     var icon = document.createElement('span');
                     var caption = direction < 0 ? messages.bonus_up : messages.bonus_down;
                     button.type = 'button';
                     button.className = 'ss-control ss-button ew-bonus-move' +
-                        (direction < 0 ? ' ew-bonus-move-up' : '');
+                        (direction < 0 ? ' ew-bonus-move-up' : ' ew-bonus-move-down');
                     button.id = 'ew-bonus-' + battle.id + (direction < 0 ? '-up' : '-down');
                     button.title = caption;
                     button.setAttribute('aria-label', caption + ' ' + battle.label);
@@ -411,23 +452,23 @@
                     button.appendChild(icon);
                     button.onclick = function (event) {
                         handled(event);
-                        if (!validGeneration(generation) || state.payload.state !== 'prompt' || !command()) { return; }
+                        if (button.disabled || !validGeneration(generation) ||
+                                state.payload.state !== 'prompt' || !command()) { return; }
                         finishPriorityDrag(false, false);
-                        movePriority(at, target, visualTops(priorityRows()));
+                        finishPriorityMotion(true);
+                        var from = state.bonusOrder.indexOf(battle.id);
+                        movePriority(priorityRows(), from, from + direction);
                     };
-                    row.appendChild(button);
+                    slot.appendChild(button);
+                    row.appendChild(slot);
                 });
             }
             item.appendChild(row);
+            syncPriorityControls(item, at);
             list.appendChild(item);
         });
         list.scrollTop = scroll;
-        var focus = focusId && document.getElementById(focusId);
-        if (!focus && focusedBattle) {
-            var prefix = 'ew-bonus-' + focusedBattle;
-            focus = document.getElementById(prefix + '-up') || document.getElementById(prefix + '-down');
-        }
-        if (focus && focusedBattle && !focus.disabled) { focus.focus(); }
+        restorePriorityFocus(focus);
     }
     function updateBonus(value, connected) {
         var bonus = value.state === 'prompt' && value.bonus;
@@ -599,7 +640,7 @@
         if (state.retry !== null) { window.clearTimeout(state.retry); state.retry = null; }
         if (state.frame !== null) { window.cancelAnimationFrame(state.frame); state.frame = null; }
         cancelPriorityDrag();
-        stopPrioritySettle();
+        finishPriorityMotion(false);
         release(state.attempt); state.attempt = null; state.payload = null;
         priorityList.removeEventListener('mousedown', beginPriorityDrag);
         priorityList.removeEventListener('touchstart', beginPriorityDrag);

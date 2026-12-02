@@ -58,8 +58,9 @@ body { width: 540rem; }
   margin: 0 0 3rem;
   color: #f0eddc;
 }
-.ew-bonus-check, .ew-bonus-check-slot { flex: 0 0 24rem; width: 24rem; }
+.ew-bonus-check-slot { flex: 0 0 24rem; }
 .ew-bonus-check {
+  width: 100%;
   min-height: 24rem;
   padding: 0;
   border: 1rem solid #827747;
@@ -120,6 +121,7 @@ body { width: 540rem; }
 }
 .ew-bonus-sortable > .ew-bonus-dragging { z-index: 1; transition: none; }
 .ew-bonus-sortable > .ew-bonus-moving { z-index: 1; }
+.ew-bonus-sortable .ew-bonus-moving .ew-bonus-row { background: #23251c; }
 .ew-bonus-sortable .ew-bonus-dragging .ew-bonus-row {
   cursor: grabbing;
   border-color: #bfc2c7;
@@ -153,8 +155,9 @@ body { width: 540rem; }
   text-overflow: ellipsis;
 }
 .ew-bonus-row .ew-bonus-wn8 { margin-right: 0; }
-.ew-bonus-move, .ew-bonus-move-slot { flex: 0 0 30rem; }
+.ew-bonus-move-slot { flex: 0 0 30rem; }
 .ew-bonus-row .ew-bonus-move {
+  width: 100%;
   min-width: 0;
   min-height: 25rem;
   margin: 0;
