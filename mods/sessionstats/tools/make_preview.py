@@ -8,6 +8,7 @@ import copy
 from datetime import datetime, timezone
 from html import escape
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -21,6 +22,9 @@ from grz_session_stats.core import StatsService
 from grz_session_stats.appearance import CONFIG_FILENAME, load_config, build_presentation
 from grz_session_stats.localization import Localizer
 from grz_session_stats.date_locale import resolve_date_settings
+from grz_session_stats.graphs import catalog
+from grz_session_stats.panel_settings import settings_values
+from grz_session_stats.projection import ScopeIndex, contribution
 
 
 def preview_snapshot(service, version, manual):
@@ -36,20 +40,24 @@ def preview_snapshot(service, version, manual):
     return snapshot
 
 
-def snapshots(version):
+def snapshots(version, include_workspace=False):
     # Deliberately synthetic tank IDs and reference values, never a substitute
     # for the real WG table bundled in data/wn8exp.json.
     expected = {'header': {'version': 'example', 'source': 'synthetic'}, 'data': [
         {'IDNum':101, 'expDamage':1800, 'expFrag':1.0, 'expSpot':1.5, 'expDef':0.8, 'expWinRate':51},
         {'IDNum':202, 'expDamage':1650, 'expFrag':0.95, 'expSpot':1.2, 'expDef':0.8, 'expWinRate':51},
-        {'IDNum':303, 'expDamage':1750, 'expFrag':1.0, 'expSpot':1.6, 'expDef':0.75, 'expWinRate':51}]}
-    tanks = [(101, 'Leopard 1'), (202, 'E 50 M'), (303, 'Bat.-Châtillon 25 t')]
+        {'IDNum':303, 'expDamage':1750, 'expFrag':1.0, 'expSpot':1.6, 'expDef':0.75, 'expWinRate':51},
+        {'IDNum':404, 'expDamage':1580, 'expFrag':0.9, 'expSpot':1.45, 'expDef':0.7, 'expWinRate':50},
+        {'IDNum':505, 'expDamage':1490, 'expFrag':0.9, 'expSpot':1.3, 'expDef':0.7, 'expWinRate':50},
+        {'IDNum':606, 'expDamage':1620, 'expFrag':0.95, 'expSpot':1.3, 'expDef':0.75, 'expWinRate':50}]}
+    tanks = [(101, 'Leopard 1', 10), (202, 'E 50 M', 10), (303, 'Bat.-Châtillon 25 t', 10),
+             (404, 'Standard B', 9), (505, 'Progetto M35 mod. 46', 8), (606, 'AMX 30 1er prototype', 9)]
     maps = [('02_malinovka','Malinovka'), ('11_murovanka','Murovanka'), ('05_prohorovka','Prokhorovka'),
             ('04_himmelsdorf','Himmelsdorf'), ('34_redshire','Redshire')]
     start = datetime(2026,10,20,16,10,tzinfo=timezone.utc).timestamp()
     clock = [start-86400]
-    def make_record(i, offset):
-        tank = tanks[(i // 3) % 3]
+    def make_record(i, offset, tank=None):
+        tank = tank or tanks[(i // 3) % 3]
         map_info = maps[i % len(maps)]
         credit_income = 57680+i*1417
         # Mix known, zero and unavailable synthetic base earnings.
@@ -58,7 +66,7 @@ def snapshots(version):
         costs = repair+ammo+consumables
         xp_base = 346+((i*137)%907)
         return {'arena_id':str(offset+i), 'started_at':clock[0], 'ended_at':clock[0]+380,
-                'vehicle_id':tank[0], 'vehicle_name':tank[1], 'vehicle_tier':10,
+                'vehicle_id':tank[0], 'vehicle_name':tank[1], 'vehicle_tier':tank[2],
                 'vehicle_type':'mediumTank', 'map_id':map_info[0], 'map_name':map_info[1],
                 'mode':'random', 'outcome':('draw' if i==14 else ('win' if i%2==0 else 'loss')),
                 'damage':870+(i*347)%3030, 'frags':i%4, 'spots':i%5, 'defense':i%3,
@@ -80,7 +88,8 @@ def snapshots(version):
             clock[0] += 390
             service.record_result(record)
         clock[0] = start
-        service = StatsService(directory, 'DEMO:100', 'current-process', expected, now=lambda:clock[0])
+        service = StatsService(directory, 'DEMO:100', 'current-process', expected, now=lambda:clock[0],
+                               timeline_enabled=include_workspace)
         for i in range(16):
             clock[0] += 120
             record = make_record(i,2000000)
@@ -88,13 +97,45 @@ def snapshots(version):
             clock[0] += 390
             service.record_result(record)
         result = preview_snapshot(service, version, 'manual')
+        workspace = None
+        if include_workspace:
+            at = clock[0]
+            index = service.graph_index()
+            items = [index.records[key[1]][1] for key in index.order]
+            fields = ('damage', 'frags', 'spots', 'defense', 'wins')
+            for days_ago in range(1, 45):
+                for position, tank in enumerate(tanks):
+                    for battle in range(2):
+                        clock[0] = start - days_ago * 86400 + (battle * 63 + position * 8) * 60
+                        number = days_ago * len(tanks) * 2 + position * 2 + battle
+                        row = make_record(number, 7000000, tank)
+                        row['damage'] = round(2180 + 590 * math.sin(days_ago * 1.15 + position) + position * 85 + 160 * battle)
+                        row['outcome'] = 'draw' if number % 19 == 0 else 'win' if (number * 11) % 23 < 13 else 'loss'
+                        items.append(contribution(row, service.expected_table))
+            demo_index = ScopeIndex('demo-graphs', service.expected_table)
+            demo_index.build(items)
+            keys = ('started_at', 'vehicle_id', 'map_id', 'vehicle_tier', 'outcome', 'complete',
+                    'damage', 'frags', 'spots', 'defense', 'xp_base', 'xp_received', 'free_xp', 'currencies')
+            chart_rows = []
+            for record, rating, actual, reference in items:
+                row = dict((key, record.get(key)) for key in keys)
+                row.update(wn8=rating, actual=[actual[key] for key in fields] if actual else None,
+                           reference=[reference[key] for key in fields] if reference else None)
+                chart_rows.append(row)
+            workspace = {'catalog': {language: catalog(demo_index, Localizer(language))
+                                     for language in ('en', 'pl', 'ru', 'fr', 'de', 'es', 'uk')},
+                         'records': chart_rows, 'at': at,
+                         'points': [['demo-point-a', start - 4 * 86400], ['demo-point-b', start - 86400],
+                                    ['demo-point-c', start - 900]],
+                         'settings': settings_values(load_config(str(ROOT/CONFIG_FILENAME)), str(Path(directory)/'config.json'))}
+            clock[0] = at
         service.reset_manual()
         reset = preview_snapshot(service, version, 'reset')
-    return result, reset
+    return (result, reset, workspace) if include_workspace else (result, reset)
 
 
 def preview_files(version):
-    normal, reset = snapshots(version)
+    normal, reset, workspace = snapshots(version, include_workspace=True)
     config = load_config(str(ROOT/CONFIG_FILENAME))
     presentation = build_presentation(config)
     localizer = Localizer(config['language'])
@@ -118,10 +159,15 @@ def preview_files(version):
     wn8 = (ROOT/'ui'/'wn8.js').read_text(encoding='utf-8')
     html = html.replace('<link rel="stylesheet" href="session_stats.css">', '<style>\n'+css+'\n</style>')
     html = html.replace('<script src="wn8.js"></script>', '<script>\n'+wn8+'\n</script>')
+    workspace_css = (ROOT/'ui'/'session_stats_workspace.css').read_text(encoding='utf-8')
+    html = html.replace('<link rel="stylesheet" href="session_stats_workspace.css">', '<style>\n'+workspace_css+'\n</style>')
+    for asset in ('session_stats_charts.js', 'session_stats_workspace.js'):
+        source = (ROOT/'ui'/asset).read_text(encoding='utf-8')
+        html = html.replace('<script src="'+asset+'"></script>', '<script>\n'+source+'\n</script>')
     html = re.sub(r'<script(?: type="module")? src="session_stats.js"></script>',
                   lambda m:'<script>\n'+js+'\n</script>', html)
     controller = (ROOT/'preview/controller.js').read_text(encoding='utf-8')
-    demo = '<script>window.GRZ_DEMO_LANGUAGES = '+(ROOT/'data/languages.json').read_text(encoding='utf-8').replace('</','<\\/')+';window.GRZ_DEMO_FIXTURES = '+json.dumps(fixtures,ensure_ascii=False,separators=(',',':'),sort_keys=True).replace('</','<\\/')+';window.GRZ_DEMO_LOCALIZED = '+json.dumps(localized,ensure_ascii=False,separators=(',',':'),sort_keys=True).replace('</','<\\/')+';</script>'
+    demo = '<script>window.GRZ_DEMO_LANGUAGES = '+(ROOT/'data/languages.json').read_text(encoding='utf-8').replace('</','<\\/')+';window.GRZ_DEMO_FIXTURES = '+json.dumps(fixtures,ensure_ascii=False,separators=(',',':'),sort_keys=True).replace('</','<\\/')+';window.GRZ_DEMO_LOCALIZED = '+json.dumps(localized,ensure_ascii=False,separators=(',',':'),sort_keys=True).replace('</','<\\/')+';window.GRZ_DEMO_WORKSPACE = '+json.dumps(workspace,ensure_ascii=False,separators=(',',':'),sort_keys=True).replace('</','<\\/')+';</script>'
     html = html.replace('<body>', '<body>\n<div class="demo-toolbar"><span data-i18n="preview.label">Preview · synthetic data</span><button id="demo-reopen" type="button" data-i18n="preview.open">Open panel</button><button id="demo-restart" type="button" data-i18n="preview.restore">Restore example</button></div>')
     html = html.replace('</body>',demo+'\n<script>\n'+controller+'\n</script>\n</body>')
     preview_css = '''

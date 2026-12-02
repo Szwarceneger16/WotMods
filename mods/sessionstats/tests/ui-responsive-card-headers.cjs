@@ -85,14 +85,10 @@ module.exports=async({browser,nativeHost,check})=>{
           ink=node=>{const range=document.createRange();range.selectNodeContents(node);return [...range.getClientRects()].filter(b=>b.width>0&&b.height>0)
             .map(b=>({left:b.left/scale,right:b.right/scale,top:b.top/scale,bottom:b.bottom/scale}));};
         const panel=rect(document.getElementById('grz-session-stats')),titlebar=rect(document.getElementById('ss-titlebar')),timeline=rect(document.getElementById('ss-timeline')),
-          controls=['#ss-time-point-controls','.ss-background-control','.ss-language-row'].map(selector=>rect(document.querySelector(selector))),
-          language=rect(document.querySelector('#ss-language .ss-select-trigger')),actions=rect(document.getElementById('ss-title-actions')),
-          compactTitle=panel.width>=550&&panel.width<700,stackedTitle=compactTitle&&panel.width<594,
-          rowsOK=!compactTitle||(Math.abs(actions.height-(stackedTitle?60:30))<=0.5&&
-            (stackedTitle||Math.max(...controls.map(box=>box.top))-Math.min(...controls.map(box=>box.top))<=0.5)&&
-            rect(document.getElementById('ss-time-point-name')).width>=119.5),
-          topOK=controls.every(box=>inside(box,titlebar)&&!overlap(box,timeline))&&controls.every((box,index)=>controls.slice(index+1).every(other=>!overlap(box,other)))&&
-            language.width>=85&&language.height>=28&&inside(language,titlebar)&&rowsOK;
+          actions=rect(document.getElementById('ss-workspaces')),
+          controls=[...document.querySelectorAll('#ss-workspaces .ss-workspace-tab')].map(rect),
+          topOK=controls.length===3&&actions.top>=titlebar.bottom-1&&controls.every(box=>box.width>0&&inside(box,actions)&&!overlap(box,timeline))&&
+            controls.every((box,index)=>controls.slice(index+1).every(other=>!overlap(box,other)));
         const two=document.getElementById('ss-groups').classList.contains('ss-two-columns'),cards=[...document.querySelectorAll('#ss-groups .ss-group')].map(card=>{
           const bounds=rect(card),header=rect(card.querySelector('.ss-group-header')),name=card.querySelector('.ss-group-name'),identity=rect(name),
             title=card.querySelector('.ss-group-title'),titleBox=rect(title),titleInk=ink(title),stats=card.querySelector('.ss-group-stats'),more=card.querySelector('.ss-more-button'),
@@ -167,7 +163,7 @@ module.exports=async({browser,nativeHost,check})=>{
           return {id:card.getAttribute('data-group-id'),title:title.textContent,titleFits,titleEllipsis,twoIdentityRows,bounds,header,identity,button,expectedDock,docked,failures,selected,sortNumber,sortWidth,sortCaptionFits,inline,rating,activeHeadline,imageBox,xpBox,
             more:more&&more.textContent,expanded:more&&more.getAttribute('aria-expanded')};
         });
-        return {panel,titlebar,timeline,controls,language,actions,rowsOK,topOK,two,cards};
+        return {panel,titlebar,timeline,controls,actions,topOK,two,cards};
       },scale);}
       const valid=result=>result.topOK&&result.cards.length>=2&&result.cards.every(card=>!card.failures.length),
         selectedValid=(result,messages)=>valid(result)&&result.cards.some(card=>card.selected&&card.selected.contained&&card.selected.order&&card.selected.adjacent&&
@@ -175,7 +171,7 @@ module.exports=async({browser,nativeHost,check})=>{
       for(const [language,messages]of Object.entries(languages)){
         for(const width of [625,780]){
           await publish(language,width);const result=await audit();
-          check('Language controls stay enclosed above Timeline and both short map identities remain readable '+language+'/'+width+'/'+scale+'x: '+JSON.stringify(result),valid(result));
+          check('Main tabs stay enclosed above Timeline and both short map identities remain readable '+language+'/'+width+'/'+scale+'x: '+JSON.stringify(result),valid(result));
           const more=page.locator('#ss-groups .ss-more-button').first();await more.evaluate(node=>{window.__headerMore=node;window.__headerMoreParent=node.parentNode;});
           await more.click();await frames(page);const open=await audit();
           check('Localized More/Less preserves its node, parent and scoped border position '+language+'/'+width+'/'+scale+'x: '+JSON.stringify(open),valid(open)&&
@@ -294,10 +290,10 @@ module.exports=async({browser,nativeHost,check})=>{
       check('The first-card guard rejects a letter-wide map identity at '+scale+'x',!valid(await audit()));
       await squeezed.evaluate(node=>node.remove());await frames(page);
       check('Removing the squeezed identity restores the complete first map name at '+scale+'x',valid(await audit()));
-      const droppedLanguage=await page.addStyleTag({content:'.ss-language-row { transform:translateY(30rem) !important; }'});
-      check('The title-control guard rejects Language dropping toward Timeline at '+scale+'x',!valid(await audit()));
-      await droppedLanguage.evaluate(node=>node.remove());await frames(page);
-      check('Restoring Language recovers the enclosed one-row controls at '+scale+'x',valid(await audit()));
+      const droppedTab=await page.addStyleTag({content:'#ss-tab-maintenance { transform:translateY(30rem) !important; }'});
+      check('The tab-row guard rejects a tab dropping toward Timeline at '+scale+'x',!valid(await audit()));
+      await droppedTab.evaluate(node=>node.remove());await frames(page);
+      check('Restoring the tab recovers the enclosed one-row controls at '+scale+'x',valid(await audit()));
     }finally{await page.close();}
   }
 };

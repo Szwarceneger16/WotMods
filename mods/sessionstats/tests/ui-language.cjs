@@ -12,6 +12,7 @@ module.exports=async ({browser,nativeHost,check})=>{
   Object.defineProperty(document.documentElement,'lang',{configurable:true,get(){return 'en';}});
   model.payload=JSON.stringify(s);GRZSessionStats.update(model.payload);});
  await page.locator('#ss-scope-manual').click();
+ await page.locator('#ss-tab-maintenance').click();
  check('Language picker defaults to Automatic',await page.locator('#ss-language .ss-select-trigger .ss-control-label').textContent()==='Automatic');
  for(const code of ['pl','fr','de','es','uk','ru','en','auto']){
   await page.locator('#ss-language [role=combobox]').click();
@@ -22,6 +23,7 @@ module.exports=async ({browser,nativeHost,check})=>{
   },code));
   const resolved=code==='auto'?'pl':code;
   await page.evaluate(({code,resolved,messages})=>{const s=JSON.parse(model.payload);s.localization={selected:code,language:resolved,messages};model.payload=JSON.stringify(s);GRZSessionStats.update(model.payload);},{code,resolved,messages:catalogs[resolved]});
+  await page.locator('#ss-tab-statistics').click();
   check('Native language update changes visible captions immediately: '+code,await page.locator('#ss-refresh .ss-control-label').textContent()===catalogs[resolved].refresh);
   const clock=await page.evaluate(()=>({property:document.documentElement.lang,attribute:document.documentElement.getAttribute('lang'),
    from:document.querySelector('#ss-timeline-from .ss-select-trigger .ss-control-label').textContent,
@@ -34,6 +36,7 @@ module.exports=async ({browser,nativeHost,check})=>{
    clock.property==='en' && clock.attribute===resolved && clock.from===catalogs[resolved]['timeline.beginning'] &&
    clock.to===catalogs[resolved]['timeline.now'] && clock.custom===catalogs[resolved]['timeline.custom'] &&
    clock.chronology===catalogs[resolved]['sort.last_newest.description'] && clock.newest===catalogs[resolved]['sort.last_newest.description'] && clock.oldest===catalogs[resolved]['sort.first_oldest.description']);
+  await page.locator('#ss-tab-maintenance').click();
  }
  await page.evaluate(()=>{delete document.documentElement.lang;});
  for(const width of [320,744]){

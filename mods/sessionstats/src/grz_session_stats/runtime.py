@@ -16,8 +16,10 @@ from collections import OrderedDict
 
 from . import VERSION
 from .combat_intake import CombatIntake, captured_installation_battle, installation_battle_id
+from .core import _request_id, _text
 from .normalize import arena_start, normalize_result, report_diagnostics, _number, _integer, integer_types, text_type
 from .monitor import ResultMonitor
+from .panel_settings import LOCAL_DEFAULTS as DEFAULT_LOCAL_CONFIG, hotkey_parts
 from .recovery import RecoveryStore, CODES, MAX_ATTEMPTS, MAX_DELAY, valid_id, clean_entry, report_gained_data
 from .storage import GenerationStore, StorageError, check_json_depth, native_data_path
 
@@ -30,7 +32,6 @@ RESULT_RATING_WAIT_SECONDS = 30.0
 POSTED_RESULTS_PER_POLL = 8
 SUMMARY_DISCOVERY_LIMIT = 32
 MAX_EXPECTED_BYTES = 8 * 1024 * 1024
-DEFAULT_LOCAL_CONFIG = {'hotkey': 'CTRL+F10', 'footer_button': True}
 
 
 def _optional_attr(owner, name):
@@ -405,6 +406,8 @@ class Runtime(object):
         self._appearance_config = None
         self._presentation = {'panel_css': '', 'footer_css': '', 'scroll_speed': 1.0}
         self._window_settings_result = None
+        self._panel_update = None
+        self._graph_job = None
         self.services = {}
         self.active_service = None
         self.active_key = None
@@ -1084,6 +1087,7 @@ class Runtime(object):
         return True
 
     def stop(self):
+        self._graph_job = None
         exit_wait, self._exit_wait = self._exit_wait, None
         if exit_wait is not None:
             try:
@@ -1166,6 +1170,7 @@ class Runtime(object):
             return None
         key = '{0}:{1}'.format(self.api.region, int(dbid))
         if key != self.active_key:
+            self._graph_job = None
             self._window_call('close')
             if key not in self.services:
                 self.services[key] = self.service_factory(self.data_dir, key, LAUNCH_ID,
@@ -1203,7 +1208,7 @@ class Runtime(object):
 
     def _schedule_loading(self):
         if (not self.running or self._load_id is not None or self.api.in_battle() or
-                not self._loading_services()):
+                not (self._loading_services() or self._graph_job is not None)):
             return
         callback = self._guard(self._advance_loading, 'history_loading')
         try:
@@ -1242,6 +1247,8 @@ class Runtime(object):
                     self._window_call('refresh')
                     self._publish_activity()
                     self._service_diagnostics()
+                    return
+            self._advance_graph()
         finally:
             self._schedule_loading()
 
@@ -2448,10 +2455,14 @@ class Runtime(object):
                     'scopes': {}, 'appearance': dict(self._presentation)})
         result = self.active_service.snapshot()
         result['appearance'] = dict(self._presentation)
+        if self._panel_update is not None:
+            result['panel_update'] = self._panel_update
         timeline_snapshot = getattr(self.active_service, 'timeline_snapshot', None)
         timeline = timeline_snapshot() if callable(timeline_snapshot) else None
         if timeline is not None:
             result['scopes']['timeline'] = timeline
+            graph_index = getattr(self.active_service, 'graph_index', lambda: None)()
+            result['graph_revision'] = graph_index.data_revision if graph_index is not None else None
         instance_records = {}
         if self._instance_tab_enabled:
             session = self._ensure_installation_session()
@@ -2534,11 +2545,16 @@ class Runtime(object):
             self._window_call('close')
         elif self.api.in_battle():
             return
-        elif action in ('time_point', 'timeline_range') and self.active_service is not None:
+        elif action in ('graph_catalog', 'graph_query', 'graph_cancel', 'settings_read', 'settings_save'):
+            self._panel_action(action, getter)
+        elif action in ('time_point', 'time_point_edit', 'timeline_range') and self.active_service is not None:
             if getter('account_key') != self.active_key:
                 return
             if action == 'time_point':
                 self.active_service.create_time_point(getter('name'), getter('request_id'))
+            elif action == 'time_point_edit':
+                self.active_service.edit_time_point(getter('id'), getter('operation'), getter('name'), getter('request_id'))
+                self._schedule_loading()
             else:
                 dates = []
                 for field in ('from_date', 'to_date'):
@@ -2685,17 +2701,94 @@ class Runtime(object):
         elif action == 'resize':
             self._window_call('resize', getter('width'), getter('height'))
 
+    def _publish_panel(self, kind, request, data, refresh=False):
+        payload = dict(data, kind=kind, request_id=request, account_key=self.active_key)
+        if refresh:
+            # Keep the new settings, translated snapshot and acknowledgement in
+            # one model update. Gameface only exposes the latest string value.
+            self._panel_update = payload
+            try:
+                self._window_call('refresh')
+            finally:
+                self._panel_update = None
+        else:
+            self._window_call('publish_panel_update', payload)
+
+    def _panel_action(self, action, getter):
+        if self.active_service is None or getter('account_key') != self.active_key:
+            return
+        if action == 'graph_cancel':
+            self._graph_job = None
+            return
+        request = _request_id(getter('request_id'))
+        if request is None:
+            return
+        query = {}
+        if action in ('graph_query', 'settings_save'):
+            raw = getter('query')
+            try:
+                if not isinstance(raw, (bytes, text_type)) or len(raw) > 32768:
+                    raise ValueError('invalid_panel_data')
+                query = json.loads(_text(raw))
+                if not isinstance(query, dict):
+                    raise ValueError('invalid_panel_object')
+            except (TypeError, ValueError, RuntimeError):
+                self._publish_panel(action, request, {'error': True})
+                return
+        if action in ('settings_read', 'settings_save'):
+            from .panel_settings import settings_values, save_section
+            local_path = os.path.join(self.data_dir, 'config.json')
+            data, refresh = {}, False
+            if action == 'settings_save':
+                section = query.get('section')
+                data['saved'] = save_section(self.appearance_path, local_path, section, query.get('patch'))
+                if data['saved'] and section != 'startup':
+                    self._load_appearance()
+                    refresh = True
+            data['settings'] = settings_values(self._appearance_config, local_path)
+            self._publish_panel(action, request, data, refresh)
+            return
+        from .graphs import GraphQuery, catalog
+        index = self.active_service.graph_index()
+        if index is None:
+            self._publish_panel(action, request, {'error': True})
+        elif action == 'graph_catalog':
+            self._publish_panel(action, request, {'catalog': catalog(index, self._localizer)})
+        else:
+            self._graph_job = None
+            try:
+                graph = GraphQuery(index, query.get('dimension'), query.get('ids'), query.get('edges'),
+                                   query.get('metric'), query.get('statistic'))
+            except (TypeError, ValueError):
+                self._publish_panel(action, request, {'error': True})
+                return
+            self._graph_job = (self.active_service, request, graph)
+            self._advance_graph()
+            self._schedule_loading()
+
+    def _advance_graph(self):
+        if self._graph_job is None:
+            return
+        service, request, graph = self._graph_job
+        if service is not self.active_service or not self._window_call('is_open'):
+            self._graph_job = None
+            return
+        if service.graph_index() is not graph.index:
+            result = {'stale': True}
+        else:
+            try:
+                if graph.advance():
+                    return
+                result = graph.result
+            except Exception:
+                LOG.exception('Could not aggregate the graph query.')
+                result = {'error': True}
+        self._graph_job = None
+        self._publish_panel('graph_query', request, result)
+
     def _parse_hotkey(self, value):
         try:
-            if not isinstance(value, text_type) or len(value) > 64:
-                raise ValueError('Invalid hotkey shape')
-            parts = value.upper().replace(' ', '').split('+')
-            key_name = parts[-1]
-            if key_name not in ['F{0}'.format(i) for i in range(1, 13)]:
-                raise ValueError('Function key required')
-            modifiers = set(parts[:-1])
-            if not modifiers.issubset({'CTRL', 'SHIFT', 'ALT'}):
-                raise ValueError('Unknown hotkey modifier')
+            key_name, modifiers = hotkey_parts(value)
             return (getattr(self.api.keys, 'KEY_' + key_name), modifiers)
         except (ValueError, TypeError, AttributeError):
             LOG.warning('Invalid hotkey; using CTRL+F10.')

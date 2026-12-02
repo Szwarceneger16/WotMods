@@ -26,7 +26,7 @@ module.exports=async ({browser,nativeHost,check})=>{
         model.payload=JSON.stringify(payload);__grzEvents['viewEnv.onDataChanged']();
       },{scale,language,messages});await page.locator('#ss-scope-launch').click();await page.locator('#ss-group-vehicles').click();await frames(page);
       const controls=await page.evaluate(scale=>{
-        const selectors=['.ss-scopes','#ss-time-point-controls','.ss-background-control','#ss-language .ss-select-trigger',
+        const selectors=['.ss-scopes',
           '#ss-page-previous','#ss-page-next','#ss-sort-chronology .ss-select-trigger','#ss-sort-direction .ss-select-trigger',
           '#ss-sort-metric .ss-select-trigger','#ss-sort-statistic .ss-select-trigger'];
         const heights=selectors.map(selector=>({selector,height:document.querySelector(selector).getBoundingClientRect().height/scale}));

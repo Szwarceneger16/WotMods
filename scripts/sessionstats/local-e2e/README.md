@@ -41,6 +41,21 @@ New-Item -ItemType Directory -Path (Split-Path -Parent $profilePath) -Force
 
 Use `-GameClient` to select a different WoT installation. Reports that use a local profile or assets default to `%LOCALAPPDATA%/SessionStatsQA/runs/`. The runner blocks writing these reports inside a Git checkout.
 
+## Interactive mock with the CI fixture
+
+Open the mod for manual testing with the same synthetic battle history and
+artwork used by GitHub Actions. The mock listens on localhost and starts a
+fresh test session each time. Changes made in the panel live in that session.
+Use Ctrl+C to stop it.
+
+```powershell
+node mock.cjs --open --language pl
+```
+
+Set `SESSIONSTATS_VERSION` or pass `--version` to show the release candidate
+version. The mock uses Python and its time zone dependency for the same
+statistics, graph queries and configuration handlers as the mod.
+
 ## Running the suites on demand
 
 Inspect the case count and coverage without launching the renderer.

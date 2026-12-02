@@ -22,6 +22,7 @@ LOG = logging.getLogger('grz.sessionstats')
 CONFIG_FILENAME = 'grz.sessionstats.json'
 MAX_CONFIG_BYTES = 128 * 1024
 MAX_DIAGNOSTICS = 64
+MAX_GRAPH_PALETTE_OVERRIDES = 24
 SCHEMA_VERSION = 1
 try:
     text_type = unicode
@@ -209,7 +210,8 @@ DEFAULT_CONFIG = {'schema_version': 1,
  'wide_cards': {'battles': 720, 'vehicles': 720, 'maps': 720, 'tiers': 720},
  'window': {'background_transparency': 0, 'maximized': False,
             'restored_width': 700, 'restored_height': 620},
- 'sessions': {'instance_tab': False}}
+ 'sessions': {'instance_tab': False},
+ 'graph_palette': {}}
 
 PANEL_TEMPLATE = '''/* Native Gameface view. Deliberately limited to block/flex layout. */
 html { font-size:1px; }
@@ -240,9 +242,6 @@ button:disabled { opacity:{{opacity.disabled_controls}}; }
 .ss-window.is-native { max-width:none; max-height:none; }
 .ss-titlebar { position:relative; z-index:30; display:flex; flex-wrap:wrap; align-items:center; flex-shrink:0; min-height:47rem; padding:6rem 74rem 7rem 13rem; border-radius:{{radii.titlebar}}rem {{radii.titlebar}}rem 0 0; background:linear-gradient({{colors.titlebar_background_start}}, {{colors.titlebar_background_end}}); box-shadow:inset 0 1rem {{colors.session_tab_shadow}}, inset 0 -1rem {{colors.session_tabs_border}}; }
 .ss-title-identity { display:flex; align-items:center; flex:1 0 220rem; min-width:0; max-width:100%; min-height:32rem; }
-/* Let the complete action group use its intrinsic width. Wide windows keep
-   every control on the title row; smaller windows wrap the existing groups. */
-.ss-title-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; flex:0 1 auto; width:auto; max-width:100%; min-width:0; margin-left:auto; }
 .ss-titlebar h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:22rem; line-height:26rem; margin:0; font-weight:bold; color:{{colors.title_text}}; text-shadow:0 1rem 2rem {{colors.title_text_shadow}}; }
 .ss-game-mode { display:block; flex-shrink:0; white-space:nowrap; color:{{colors.game_mode_text}}; font-size:12rem; margin-left:12rem; }
 .ss-close, .ss-window-toggle { position:absolute; top:6rem; right:9rem; border:0; background:{{colors.close_background}}; color:{{colors.close_text}}; width:27rem; height:30rem; margin:0; padding:0; font-size:25rem; border-radius:{{radii.control}}rem; }
@@ -265,7 +264,7 @@ button:disabled { opacity:{{opacity.disabled_controls}}; }
 .ss-background-slider:hover .ss-background-thumb, .ss-background-slider:focus .ss-background-thumb { border-color:{{colors.button_shadow_1}}; background:linear-gradient({{colors.button_hover_background_start}}, {{colors.button_hover_background_end}}); }
 .ss-background-value { display:block; flex:0 0 38rem; width:38rem; color:{{colors.list_meta_text}}; font-size:14rem; line-height:18rem; text-align:right; }
 .ss-controls { padding:0 12rem 4rem; flex-shrink:0; }
-.ss-scopes { display:flex; flex:0 1 260rem; min-width:0; width:260rem; max-width:100%; margin:0 8rem 4rem 0; border:1rem solid {{colors.session_tabs_border}}; border-radius:{{radii.control}}rem; }
+.ss-scopes, .ss-workspaces { display:flex; flex:0 1 260rem; min-width:0; width:260rem; max-width:100%; margin:0 8rem 4rem 0; border:1rem solid {{colors.session_tabs_border}}; border-radius:{{radii.control}}rem; }
 .ss-scope { position:relative; flex:1 1 auto; min-width:0; width:auto; height:28rem; border:0; background:linear-gradient({{colors.session_tab_background_start}}, {{colors.session_tab_background_middle}} 58%, {{colors.session_tab_background_end}}); color:{{colors.session_tab_text}}; padding:4rem 6rem; border-radius:{{radii.control}}rem; box-shadow:inset 0 1rem {{colors.session_tab_shadow}}; }
 .ss-scope + .ss-scope { border-left:1rem solid {{colors.session_tab_separator_border_left}}; }
 .ss-scope:hover, .ss-scope:focus { color:{{colors.session_tab_hover_text}}; box-shadow:inset 0 1rem {{colors.button_shadow_1}}, inset 0 0 5rem {{colors.button_shadow_2}}; }
@@ -647,17 +646,6 @@ button:disabled { opacity:{{opacity.disabled_controls}}; }
 .ss-time-point-name { display:block; flex:1 1 0rem; width:0; min-width:0; height:28rem; padding:4rem 7rem; margin:0; border:0; border-radius:0 {{radii.control}}rem {{radii.control}}rem 0; background:{{colors.close_background}}; color:{{colors.button_text}}; font-family:Warhelios, Arial, sans-serif; font-size:12rem; line-height:18rem; }
 .ss-time-point-name:focus { outline:none; box-shadow:inset 0 0 6rem {{colors.button_shadow_2}}; }
 .ss-time-point { flex:0 0 auto; min-width:122rem; width:auto; min-height:28rem; padding-left:7rem; padding-right:7rem; border:0; border-right:1rem solid {{colors.button_border}}; border-radius:{{radii.control}}rem 0 0 {{radii.control}}rem; }
-/* Logical panel widths keep wrapped native title controls inside their bar.
-   The lower row can use the close buttons' otherwise empty right-hand inset. */
-.ss-titlebar.ss-title-controls-row { padding-left:13rem; padding-right:13rem; }
-.ss-title-controls-row .ss-title-identity { flex:0 0 100%; width:100%; padding-right:61rem; }
-.ss-title-controls-row .ss-title-actions { flex:0 0 100%; width:100%; height:30rem; min-height:30rem; margin-left:0; justify-content:flex-start; flex-wrap:nowrap; }
-.ss-title-controls-row .ss-time-point-controls { flex:1 1 0rem; width:0; max-width:266rem; }
-.ss-title-controls-row .ss-time-point { flex:0 0 122rem; width:122rem; min-width:0; max-width:122rem; }
-.ss-title-controls-row .ss-background-control { flex:0 0 148rem; width:148rem; }
-.ss-title-controls-row .ss-language-row { flex:0 0 158rem; width:158rem; }
-.ss-title-controls-row.ss-title-controls-stacked .ss-title-actions { height:60rem; min-height:60rem; flex-wrap:wrap; align-content:flex-start; }
-.ss-title-controls-row.ss-title-controls-stacked .ss-time-point-controls { flex:0 0 244rem; width:244rem; }
 .ss-has-help { cursor:help; }
 .ss-help-tooltip-anchor { position:absolute; z-index:95; display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
 .ss-help-tooltip { display:none; flex:0 0 auto; width:auto; max-width:100%; padding:9rem 11rem; border:1rem solid {{colors.confirmation_border}}; border-radius:{{radii.control}}rem; background:{{colors.window_background}}; color:{{colors.body_text}}; font-family:Warhelios, Arial, sans-serif; font-size:12rem; line-height:17rem; white-space:pre-line; overflow-wrap:break-word; overflow:hidden; box-shadow:0 3rem 14rem {{colors.title_text_shadow}}, inset 0 1rem {{colors.button_shadow_2}}; pointer-events:none; }
@@ -1080,7 +1068,6 @@ button:disabled { opacity:{{opacity.disabled_controls}}; }
 .ss-card-stream .ss-card-column-right .ss-group:before { left:-32rem; right:auto; }
 .ss-card-stream .ss-card-column-right .ss-group:after { left:-36rem; right:auto; }
 @media (max-width:480px) {
-  .ss-title-actions { flex:1 1 100%; width:100%; }
   .ss-language-row { margin-left:auto; margin-top:0; }
   .ss-time-point-controls { margin-right:0; }
 }
@@ -1277,10 +1264,31 @@ def _color(value):
     return 'rgb(%d,%d,%d)' % tuple(channels)
 
 
-def validate_config(raw):
+def _graph_palette(values, reporter):
+    if not isinstance(values, dict) or len(values) > MAX_GRAPH_PALETTE_OVERRIDES:
+        reporter.issue('graph_palette', 'expected_bounded_object')
+        return {}
+    result = {}
+    for key, value in values.items():
+        name = 'graph_palette.' + _key_label(key)
+        if not isinstance(key, text_type) or not re.match(r'\A(?:0|[1-9][0-9]{0,4})\Z', key):
+            reporter.issue(name, 'expected_wn8_threshold')
+            continue
+        if value == 'auto':
+            result[key] = value
+            continue
+        color = _color(value)
+        if not color or color[0] != '#':
+            reporter.issue(name, 'expected_opaque_hex_color')
+            continue
+        result[key] = '#' + ''.join(char * 2 for char in color[1:]) if len(color) == 4 else color
+    return result
+
+
+def validate_config(raw, reporter=None):
     """Normalize a partial object; independent invalid leaves use defaults."""
     result = default_config()
-    reporter = _Reporter()
+    reporter = reporter if reporter is not None else _Reporter()
     if not isinstance(raw, dict):
         reporter.issue('$', 'expected_object')
         return result
@@ -1292,6 +1300,8 @@ def validate_config(raw):
     for key in raw:
         if key not in result:
             reporter.issue(_key_label(key), 'unknown_field')
+    if 'graph_palette' in raw:
+        result['graph_palette'] = _graph_palette(raw['graph_palette'], reporter)
     if 'language' in raw:
         from .localization import LANGUAGE
         value = raw['language']
@@ -1510,5 +1520,6 @@ def build_presentation(config):
         'card_widths': copy.deepcopy(normalized['cards']),
         'wide_card_widths': copy.deepcopy(normalized['wide_cards']),
         'window_settings': copy.deepcopy(normalized['window']),
+        'graph_palette': normalized['graph_palette'],
     }
 

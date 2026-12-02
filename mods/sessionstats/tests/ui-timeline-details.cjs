@@ -156,43 +156,31 @@ module.exports = async function ({browser, nativeHost, check}) {
     await page.locator('#ss-timeline-to .ss-select-trigger').textContent() === 'Now' &&
     await page.locator('#ss-summary .ss-kpi-value').count() > 0 &&
     await page.locator('#ss-groups .ss-group').count() > 0);
-  async function controlsFit(wrapped) {
-    return page.evaluate(wrapped => {
+  async function controlsFit(keepMaintenance) {
+    const fields = await page.locator('.ss-timeline-field').evaluateAll(nodes => nodes.map(field => {
+      const label = field.firstElementChild.getBoundingClientRect();
+      const control = field.querySelector('.ss-select-trigger').getBoundingClientRect();
+      return control.width > 0 && label.right < control.left && control.right <= field.getBoundingClientRect().right + 1;
+    }));
+    await page.locator('#ss-tab-maintenance').click();
+    const controls = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
-      const title = box('.ss-title-identity');
-      const actions = box('#ss-title-actions');
       const input = box('#ss-time-point-name');
       const timePoint = box('#ss-time-point');
       const frame = box('#ss-time-point-controls');
       const language = box('#ss-language .ss-select-trigger');
-      const close = box('#ss-close');
-      const root = box('#grz-session-stats'), barStyle = getComputedStyle(document.getElementById('ss-titlebar'));
-      const minimumRow = parseFloat(getComputedStyle(document.querySelector('.ss-title-identity')).flexBasis) +
-        actions.width + parseFloat(barStyle.paddingLeft) + parseFloat(barStyle.paddingRight);
-      const expectedWrapped = wrapped === undefined ? root.width < minimumRow - 1 : wrapped;
-      const pass = input.width > 50 && timePoint.right <= input.left &&
-        timePoint.left >= frame.left && input.right <= frame.right &&
-        Math.abs(input.top - timePoint.top) < 1 && language.right <= close.left &&
-        (Math.abs(frame.top - language.top) < 1 ? input.right < language.left : language.top >= frame.bottom) &&
-        (expectedWrapped ? actions.top >= title.bottom : actions.top < title.bottom) &&
-        [title,actions,frame,language,close].every(item=>item.left>=root.left-1 && item.right<=root.right+1) &&
-        [...document.querySelectorAll('.ss-timeline-field')].every(field => {
-          const label = field.firstElementChild.getBoundingClientRect();
-          const control = field.querySelector('.ss-select-trigger').getBoundingClientRect();
-          return control.width > 0 && label.right < control.left &&
-            control.right <= field.getBoundingClientRect().right + 1;
-        });
-      const serial=rect=>({left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom,width:rect.width,height:rect.height});
-      return {pass,expectedWrapped,minimumRow,root:serial(root),title:serial(title),actions:serial(actions),
-        input:serial(input),timePoint:serial(timePoint),frame:serial(frame),language:serial(language),close:serial(close),
-        fields:[...document.querySelectorAll('.ss-timeline-field')].map(field=>({field:serial(field.getBoundingClientRect()),
-          label:serial(field.firstElementChild.getBoundingClientRect()),control:serial(field.querySelector('.ss-select-trigger').getBoundingClientRect())}))};
-    }, wrapped);
+      const root = box('#ss-maintenance');
+      return {pass:input.width>50 && timePoint.width>50 && language.width>50 && input.right<=timePoint.left+1 &&
+        Math.abs(input.top-timePoint.top)<1 && [frame,language].every(item=>item.left>=root.left-1 && item.right<=root.right+1),
+        input:input.toJSON(),button:timePoint.toJSON(),frame:frame.toJSON(),language:language.toJSON()};
+    });
+    if (!keepMaintenance) await page.locator('#ss-tab-statistics').click();
+    return {...controls, pass:controls.pass && fields.length===2 && fields.every(Boolean), fields};
   }
-  const controls200=await controlsFit();
-  check('Title actions and both timeline selectors fit at 200 percent'+(controls200.pass ? '' : ': '+JSON.stringify(controls200)),controls200.pass);
+  const controls200=await controlsFit(true);
+  check('Maintenance controls and both timeline selectors fit at 200 percent'+(controls200.pass ? '' : ': '+JSON.stringify(controls200)),controls200.pass);
   check('The time-point button and name share a visible frame',await page.locator('#ss-time-point-controls').evaluate(frame =>
-    frame.firstElementChild.id === 'ss-time-point' &&
+    frame.lastElementChild.id === 'ss-time-point' &&
     parseFloat(getComputedStyle(frame).borderTopWidth) > 0 &&
     frame.contains(document.getElementById('ss-time-point-name'))));
   const name = page.locator('#ss-time-point-name');
@@ -234,6 +222,7 @@ module.exports = async function ({browser, nativeHost, check}) {
   check('Time-point button gains depth on hover',
     await timePoint.evaluate(button => getComputedStyle(button).boxShadow) !== buttonShadow);
   await timePoint.click();
+  await page.locator('#ss-tab-statistics').click();
   await page.locator('#ss-timeline-from .ss-select-trigger').click();
   await page.locator('#ss-timeline-from [data-value="first"]').click();
   check('Creating and selecting a time point are account-scoped native actions', await page.evaluate(() =>
@@ -405,8 +394,8 @@ module.exports = async function ({browser, nativeHost, check}) {
     __grzEvents['viewEnv.onDataChanged']();
   });
   await page.waitForFunction(() => __nativeSize[0] === 460 && __nativeSize[1] === 720);
-  const narrowControls=await controlsFit(true);
-  check('Title actions wrap together and timeline selectors fit in a narrow window'+(narrowControls.pass ? '' : ': '+JSON.stringify(narrowControls)),narrowControls.pass);
+  const narrowControls=await controlsFit(false);
+  check('Maintenance controls and timeline selectors fit in a narrow window'+(narrowControls.pass ? '' : ': '+JSON.stringify(narrowControls)),narrowControls.pass);
   await page.close();
 
   for(const testCase of [{window:700,card:500,label:'500px battle card'},

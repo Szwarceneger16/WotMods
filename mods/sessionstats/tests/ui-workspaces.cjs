@@ -1,0 +1,178 @@
+/* Exercise the shipped workspace UI through the offline preview's actions. */
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+module.exports = async ({browser, check}) => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../ui/session_stats_charts.js'), 'utf8').replace(/\r\n/g, '\n');
+  const firstCurveLine = source.indexOf('    function cubicCurve(');
+  const nextFunction = source.indexOf('    function channels(', firstCurveLine);
+  const curve = vm.runInNewContext(source.slice(firstCurveLine, nextFunction) + '\ncubicCurve([[0.2,0.3],[0.5,0.9],[0.8,0.3]],0.1,0.9)');
+  check('The cubic curve rounds a peak and passes through each measured value exactly',
+    curve(0.2) === 0.3 && curve(0.5) === 0.9 && curve(0.8) === 0.3 &&
+    curve(0.49) > 0.898 && curve(0.51) > 0.898 && curve(0.49) < 0.9 && curve(0.51) < 0.9);
+  check('Extrapolation follows the endpoint slope inside its edge allowance',
+    curve(0.1) < 0.3 && curve(0.9) < 0.3 && curve(0.099) === null && curve(0.901) === null);
+  const refinement = source.slice(source.indexOf('    function refineTimes('), source.indexOf('    function surfaceMesh('));
+  check('The plot adds mesh rows where the curve bends and leaves straight spans alone', vm.runInNewContext(refinement +
+    '\nrefineTimes([0.2,0.5,0.8],[curve]).length > 3 && refineTimes([0.2,0.5,0.8],[x => x]).length === 3', {curve}));
+  const page = await browser.newPage({viewport:{width:840, height:830}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(String(error)));
+  try {
+    await page.goto(pathToFileURL(path.resolve(__dirname, '../preview/PREVIEW.html')).href);
+    check('WN8 and average WN8 follow the shared thresholds regardless of the visible values', await page.evaluate(() => {
+      const {color, palette} = window.GRZSessionStatsWN8;
+      const {surfacePalette} = window.GRZSessionStatsCharts;
+      return ['wn8', 'battle_wn8'].every(metric => {
+        const scale = surfacePalette(metric, 1700, 1800);
+        const scores = palette().flatMap(({at}) => at ? [at - 0.51, at - 0.5, at] : [0]);
+        return scale.isWN8 && scores.every(value => scale.color(value) === color(value));
+      });
+    }));
+    check('The relative scale blends the WN8 palette across signed values and respects color overrides', await page.evaluate(() => {
+      const {color} = window.GRZSessionStatsWN8;
+      const {surfacePalette} = window.GRZSessionStatsCharts;
+      const relative = surfacePalette('credits_net_received', -1000, 1900);
+      const custom = {'1900':'#123', '2900':'#ace', '600':'rgba(0,0,0,0)', '0300':'#aaa'};
+      const customRelative = surfacePalette('credits_net_received', -1000, 1900, custom);
+      const customWN8 = surfacePalette('wn8', 0, 0, custom);
+      return !relative.isWN8 &&
+        relative.color(-1000) === '#000000' && relative.color(1900) === '#5a3175' &&
+        relative.color(900) === color(1900) && relative.color(750) !== color(1600) && relative.color(750) !== color(1900) &&
+        customRelative.color(900) === '#112233' && customRelative.color(1900) === '#aaccee' &&
+        customWN8.color(2900) === '#aaccee' && customWN8.color(600) === color(600) &&
+        customWN8.color(300) === color(300);
+    }));
+    check('The main tabs use the existing Session Stats tab paint and height', await page.evaluate(() => {
+      const current = getComputedStyle(document.getElementById('ss-tab-statistics'));
+      const original = getComputedStyle(document.getElementById('ss-scope-launch'));
+      return current.backgroundImage === original.backgroundImage && current.height === original.height;
+    }));
+    const id = name => page.locator('#ss-' + name);
+    const choose = async (field, value) => {
+      await id('field-' + field).click();
+      await id('options-' + field).locator('[data-value="' + value + '"]').click();
+    };
+    const ready = async () => {
+      await page.locator('#ss-chart-canvas[aria-hidden="false"]').waitFor();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    };
+    const heightScaleTop = () => id('chart-canvas').evaluate(canvas => {
+      const top = (canvas.height - Math.min(168, canvas.height - 52)) / 2;
+      return Array.from(canvas.getContext('2d').getImageData(canvas.width - 75, Math.floor(top) + 4, 1, 1).data).slice(0, 3).join();
+    });
+    await id('tab-maintenance').click();
+    await id('language').locator('[role=combobox]').click();
+    await id('language').locator('[data-value=pl]').click();
+    check('All workspace tabs use the selected language', (await page.getByRole('tab').allTextContents()).join('|') === 'Statystyki|Wykresy|Ustawienia');
+    await id('time-point-name').fill('Sesja testowa');
+    await id('time-point-name').press('Enter');
+    await id('point-status').getByText('Utworzono punkt czasowy.').waitFor();
+    const row = value => page.locator('.ss-time-point-row').filter({hasText:value});
+    await row('Sesja testowa').getByRole('button', {name:'Zmień nazwę'}).click();
+    await id('point-editor').fill('Druga sesja');
+    await id('point-editor').press('Enter');
+    await row('Druga sesja').getByRole('button', {name:'Usuń'}).click();
+    await row('Usunąć punkt').getByRole('button', {name:'Anuluj'}).click();
+    check('Cancelling removal retains a renamed point', await row('Druga sesja').isVisible());
+    await row('Druga sesja').getByRole('button', {name:'Usuń'}).click();
+    await row('Usunąć punkt').getByRole('button', {name:'Usuń'}).click();
+    await id('point-status').getByText('Usunięto punkt czasowy.').waitFor();
+    check('Confirming removal updates the point list', await row('Druga sesja').count() === 0);
+    await choose('config-first_weekday', '0');
+    await id('config-save').click();
+    await id('config-status').getByText('Zapisano ustawienia.').waitFor();
+    await choose('config-section', 'colors');
+    await id('field-config-search').fill('window_background');
+    await id('field-config-window_background').fill('#203020');
+    await id('config-save').click();
+    await id('config-status').getByText('Zapisano ustawienia.').waitFor();
+    check('A searched configuration value is editable', await id('field-config-window_background').inputValue() === '#203020');
+    await id('tab-graphs').click(); await ready();
+    await id('chart-canvas').press('ArrowRight');
+    check('A chart point is inspectable by keyboard', (await id('chart-detail').textContent()).includes('Wszystkie bitwy'));
+    await choose('graph-dimension', 'maps');
+    await choose('graph-group', '04_himmelsdorf'); await ready();
+    check('Chart filtering uses the selected map', (await id('chart-caption').textContent()).includes('Himmelsdorf'));
+    await choose('graph-range', 'hour'); await ready();
+    check('The short range switches to minute buckets', await id('field-graph-interval').textContent() === 'Co minutę');
+    await choose('graph-range', 'week');
+    await id('graph-mode-surface').click();
+    await choose('graph-dimension', 'vehicles');
+    await id('field-graph-group').click();
+    for (let added = 0; added < 4; added++) {
+      await id('options-graph-group').locator('[role=option][aria-selected=false]:not([disabled])').first().click();
+    }
+    check('The comparison uses one list with five selections and disables the sixth',
+      await id('options-graph-group').locator('[aria-selected=true]').count() === 5 &&
+      await id('options-graph-group').locator('[aria-selected=false][disabled]').count() === 1);
+    await id('options-graph-group').locator('[aria-selected=true]').last().click();
+    check('Unchecking a row while the menu stays open frees a slot',
+      await id('options-graph-group').isVisible() && await id('options-graph-group').locator('[aria-selected=true]').count() === 4 &&
+      await id('options-graph-group').locator('[aria-selected=false][disabled]').count() === 0);
+    await id('field-graph-group').click();
+    await ready();
+    check('The rendered chart has a filled, color-scaled surface and an X-axis legend', await id('chart-canvas').evaluate(canvas => {
+      const width = Math.floor(canvas.width * 0.78), data = canvas.getContext('2d').getImageData(0, 0, width, canvas.height).data;
+      let colored = 0;
+      for (let offset = 0; offset < data.length; offset += 4) {
+        if (data[offset + 3] && Math.max(data[offset], data[offset + 1], data[offset + 2]) - Math.min(data[offset], data[offset + 1], data[offset + 2]) > 32) colored++;
+      }
+      return colored > 2000 && document.querySelectorAll('.ss-chart-index').length === 4;
+    }));
+    check('The minimum and maximum have distinct markers on the surface and values in the legend', await id('chart-canvas').evaluate(canvas => {
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let minimum = 0, maximum = 0;
+      for (let offset = 0; offset < pixels.length; offset += 4) {
+        if (pixels[offset] === 133 && pixels[offset + 1] === 201 && pixels[offset + 2] === 255) minimum++;
+        if (pixels[offset] === 255 && pixels[offset + 1] === 223 && pixels[offset + 2] === 102) maximum++;
+      }
+      const labels = [...document.querySelectorAll('.ss-chart-extreme')].map(entry => entry.textContent);
+      return minimum > 10 && maximum > 10 && labels.length === 2 && labels[0].startsWith('Min ') && labels[1].startsWith('Max ');
+    }));
+    const original = await id('chart-canvas').evaluate(canvas => canvas.toDataURL());
+    const box = await id('chart-canvas').boundingBox();
+    await page.mouse.move(box.x + 250, box.y + 130); await page.mouse.down();
+    await page.mouse.move(box.x + 310, box.y + 165, {steps:7}); await page.mouse.up();
+    await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() !== before, original);
+    await id('chart-reset').click();
+    await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() === before, original);
+    check('Dragging changes the surface projection and Reset restores it', true);
+    check('The WN8 color scale ends with the original purple swatch', await heightScaleTop() === '90,49,117');
+    await id('tab-maintenance').click();
+    await choose('config-section', 'graph_palette');
+    const topColor = id('field-config-palette-2900');
+    await topColor.fill('wrong');
+    await id('config-save').click();
+    await id('config-status').getByText('Wpisz kolor w formacie #RGB lub #RRGGBB.').waitFor();
+    await topColor.fill('#ABC');
+    await id('config-save').click();
+    await id('config-status').getByText('Zapisano ustawienia.').waitFor();
+    await id('tab-graphs').click(); await ready();
+    check('Saving a custom 3D palette updates the rendered color scale', await heightScaleTop() === '170,187,204');
+    await id('tab-maintenance').click();
+    await topColor.waitFor();
+    await page.waitForFunction(() => document.getElementById('ss-field-config-palette-2900').value === '#aabbcc');
+    await topColor.fill('');
+    await id('config-save').click();
+    await id('config-status').getByText('Zapisano ustawienia.').waitFor();
+    await id('tab-graphs').click(); await ready();
+    check('Clearing a palette field restores the rendered WN8 color', await heightScaleTop() === '90,49,117');
+    await choose('graph-metric', 'credits_net_received'); await ready();
+    check('The net credit surface has a continuous legend from near black to purple', await id('chart-canvas').evaluate(canvas => {
+      const barHeight = Math.min(168, canvas.height - 52), top = (canvas.height - barHeight) / 2;
+      const ctx = canvas.getContext('2d'), x = canvas.width - 75;
+      const high = ctx.getImageData(x, Math.floor(top) + 4, 1, 1).data;
+      const low = ctx.getImageData(x, Math.floor(top + barHeight) - 4, 1, 1).data;
+      return high[3] === 255 && low[3] === 255 && high[2] > high[0] && high[0] > high[1] &&
+        Math.max(low[0], low[1], low[2]) < 60;
+    }));
+    await id('graph-mode-outcomes').click(); await ready();
+    check('The outcomes chart shows wins, losses and draws', /Zwycięstwa.*Porażki.*Remisy/.test(await id('chart-legend').textContent()));
+    await id('tab-statistics').click();
+    check('Statistics and its existing cards remain accessible', await id('summary').isVisible() && await id('groups').isVisible() && !await id('graphs').isVisible());
+    check('The preview interactions produce no browser errors', errors.length === 0);
+  } finally { await page.close(); }
+};

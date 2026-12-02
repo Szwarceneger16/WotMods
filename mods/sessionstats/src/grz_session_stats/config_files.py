@@ -159,7 +159,7 @@ def _replace_file(source, destination):
         raise ctypes.WinError(ctypes.get_last_error())
 
 
-def _save_config(path, update, label):
+def _save_config(path, update, label, versioned=True):
     """Apply a validated mutation to raw JSON, retaining all unrelated fields."""
     from .appearance import _object_pairs, _reject_constant, SCHEMA_VERSION, integer_types
     from .storage import check_json_depth
@@ -188,7 +188,7 @@ def _save_config(path, update, label):
             if not isinstance(document, dict):
                 raise ValueError('config_object_required')
             version = document.get('schema_version', SCHEMA_VERSION)
-            if isinstance(version, bool) or not isinstance(version, integer_types) or version != SCHEMA_VERSION:
+            if versioned and (isinstance(version, bool) or not isinstance(version, integer_types) or version != SCHEMA_VERSION):
                 raise ValueError('unsupported_schema')
             check_json_depth(document)
             update(document)

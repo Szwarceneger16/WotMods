@@ -35,7 +35,7 @@ def main():
             if not path.is_file() or path.read_text(encoding='utf-8') != content:
                 raise RuntimeError('Generated translation fallback is stale: ' + path.name)
         else:
-            path.write_text(content, encoding='utf-8')
+            path.write_bytes(content.encode('utf-8'))
 
 
 if __name__ == '__main__':

@@ -30,7 +30,8 @@ const captions = {
 async function serveUI(page) {
   await page.route('http://grz-session.test/**',async route=>{
     const name=new URL(route.request().url()).pathname.slice(1);
-    if(!['SessionStats.html','session_stats.js','session_stats.css','session_stats_camo.png','wn8.js'].includes(name)) { await route.abort(); return; }
+    if(!['SessionStats.html','session_stats.js','session_stats.css','session_stats_camo.png','wn8.js',
+      'session_stats_workspace.css','session_stats_charts.js','session_stats_workspace.js'].includes(name)) { await route.abort(); return; }
     const contentType=name.endsWith('.js')?'text/javascript':(name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html');
     await route.fulfill({status:200,contentType,body:fs.readFileSync(path.join(root,'ui',name))});
   });
@@ -294,6 +295,7 @@ const FEATURE_PHASES = [
   ],
   [
     "./ui-timeline-details.cjs",
+    "./ui-workspaces.cjs",
     "./ui-wide-cards.cjs",
     "./ui-window-settings.cjs",
     "./ui-transparency-steps.cjs",
@@ -343,6 +345,7 @@ const FEATURE_DURATION_HINTS = {
   "./ui-notices.cjs": 11,
   "./ui-coverage-once.cjs": 21,
   "./ui-timeline-details.cjs": 22,
+  "./ui-workspaces.cjs": 11,
   "./ui-wide-cards.cjs": 25,
   "./ui-window-settings.cjs": 17,
   "./ui-transparency-steps.cjs": 9,

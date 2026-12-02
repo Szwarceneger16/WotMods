@@ -74,6 +74,7 @@ async function detailWidths({browser,nativeHost,check}){
       check('A 500rem card stacks long bonuses above readable missions without a bond column in '+language+' at'+(scale*100)+'%: '+JSON.stringify(narrow),
         Math.abs(narrow.card-500)<=1 && narrow.missions>=480 && narrow.stacked && narrow.within && narrow.readable && narrow.resources==='4');
       await page.evaluate(()=>{document.getElementById('synthetic-native-more-flex').remove();});
+      await page.locator('#ss-tab-maintenance').click();
       await page.locator('#ss-background-transparency').focus();await page.locator('#ss-background-transparency').press('End');
       const percentage=await page.locator('#ss-background-transparency-value').evaluate((node,scale)=>{
         const box=node.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(node);const text=range.getBoundingClientRect();
@@ -81,6 +82,7 @@ async function detailWidths({browser,nativeHost,check}){
       },scale);
       check('The full transparency percentage has a larger readable font in '+language+' at'+(scale*100)+'%: '+JSON.stringify(percentage),
         percentage.value==='100%' && percentage.font>=14 && percentage.fits);
+      await page.locator('#ss-tab-statistics').click();
     }
   }finally{await page.close();}
 }

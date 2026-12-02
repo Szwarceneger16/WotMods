@@ -48,22 +48,24 @@ module.exports=async ({browser,nativeHost,check})=>{
           const box=node=>{const r=node.getBoundingClientRect();return {left:r.left/scale,right:r.right/scale,
             top:r.top/scale,bottom:r.bottom/scale,width:r.width/scale,height:r.height/scale};};
           const root=box(document.getElementById('grz-session-stats')),bar=box(document.getElementById('ss-titlebar'));
-          const selectors=['.ss-title-identity','#ss-time-point-controls','.ss-background-control','.ss-language-row','#ss-maximize','#ss-close'];
+          const selectors=['.ss-title-identity','#ss-maximize','#ss-close'];
           const items=selectors.map(selector=>({selector,...box(document.querySelector(selector))}));
+          const tabs=[...document.querySelectorAll('#ss-workspaces .ss-workspace-tab')].map(tab=>box(tab));
           const overflow=[],clipped=[];
           for(const node of document.querySelectorAll('#ss-titlebar *')) {
             const r=box(node);if(!r.width || !r.height || node.closest('.ss-select-options'))continue;
             if(r.left<root.left-1 || r.right>root.right+1 || r.top<bar.top-1 || r.bottom>bar.bottom+1)overflow.push(node.id || node.className);
           }
-          for(const node of document.querySelectorAll('.ss-titlebar h1,.ss-game-mode,#ss-time-point .ss-control-label,.ss-background-caption,.ss-language-caption,#ss-language .ss-select-trigger .ss-control-label')) {
+          for(const node of document.querySelectorAll('.ss-titlebar h1,.ss-game-mode,.ss-workspace-tab .ss-control-label')) {
             const range=document.createRange();range.selectNodeContents(node);const text=range.getBoundingClientRect(),r=node.getBoundingClientRect();
             if(text.width>r.width+1 || text.height>r.height+1)clipped.push({text:node.textContent,width:text.width/scale,available:r.width/scale});
           }
-          return {root,bar,items,overflow,clipped};
+          return {root,bar,items,tabs,overflow,clipped};
         },scale);
         const label=language+' at'+width+'px/'+(scale*100)+'%';
-        check('Title controls remain visible inside the floating header: '+label+': '+JSON.stringify(audit.overflow),
-          audit.items.every(item=>item.width>0 && item.height>0) && audit.overflow.length===0);
+        check('Window controls and the three tabs fit their own rows: '+label+': '+JSON.stringify(audit.overflow),
+          audit.items.every(item=>item.width>0 && item.height>0) && audit.overflow.length===0 && audit.tabs.length===3 &&
+          audit.tabs.every(item=>item.width>0&&item.height>0&&item.top>=audit.bar.bottom-1&&item.right<=audit.root.right+1));
         const windowInk=await page.evaluate(()=>{
           function bounds(frame,pseudo) {
             const style=getComputedStyle(frame,pseudo);if(style.display==='none')return null;
@@ -108,7 +110,7 @@ module.exports=async ({browser,nativeHost,check})=>{
           await close.evaluate(button=>button.blur());
         }
         if(wide) {
-          check('Wide title, point name, slider, language and window controls share one row: '+label+': '+JSON.stringify(audit.items),
+          check('Wide title and window controls share one row: '+label+': '+JSON.stringify(audit.items),
             Math.min(...audit.items.map(item=>item.bottom))-Math.max(...audit.items.map(item=>item.top))>=15 && audit.bar.height<=51);
           check('Wide localized header text remains readable without clipping: '+label+': '+JSON.stringify(audit.clipped),audit.clipped.length===0);
         }

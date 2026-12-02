@@ -204,7 +204,7 @@ class Localizer(object):
                 # Generic UI formats such as "{0}: {1}" are not durable
                 # warning grammars. They would consume arbitrary notices and
                 # translate unrelated fragments before a real legacy pattern.
-                if key in PRESENTATION_ONLY_TEMPLATES:
+                if key in PRESENTATION_ONLY_TEMPLATES or key.startswith(('tab.', 'graphs.', 'maintenance.')):
                     continue
                 if not _fields(template):
                     self._known[template] = key
