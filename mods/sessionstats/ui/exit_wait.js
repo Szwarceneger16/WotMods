@@ -1,7 +1,8 @@
 (function () {
     'use strict';
     var dialog = document.getElementById('ew-dialog');
-    if (!dialog) { return; }
+    var backdrop = document.getElementById('ew-backdrop');
+    if (!dialog || !backdrop) { return; }
     var wn8Display = window.GRZSessionStatsWN8;
     var pageTitle = document.querySelector('title');
     var ids = ['title', 'body', 'close', 'count', 'pending-label', 'wait', 'quit', 'cancel',
@@ -10,11 +11,13 @@
     var nodes = {}, index;
     for (index = 0; index < ids.length; index += 1) { nodes[ids[index]] = document.getElementById('ew-' + ids[index]); }
     var priorityList = nodes['bonus-order'];
-    var state = {destroyed:false, payload:null, attempt:null, nativeSeen:false, retry:null, frame:null, focused:null,
+    var state = {destroyed:false, payload:null, attempt:null, nativeSeen:false, retry:null, focused:null,
         bonusGeneration:null, bonusKeys:'', bonusOrder:[], bonusSelected:{}, bonusQuota:0,
         priorityKey:'', priorityView:null, priorityDrag:null, prioritySettle:null, priorityWheelAt:null};
     var PRIORITY_SETTLE_MS = 165;
     var WHEEL_QUIET_MS = 400;
+    var OUTSIDE_INPUT = ['mousedown', 'mouseup', 'mousemove', 'click', 'dblclick', 'auxclick',
+        'contextmenu', 'wheel', 'touchstart', 'touchmove', 'touchend'];
     function current(attempt) {
         return !state.destroyed && attempt && attempt.active && state.attempt === attempt &&
             window.engine === attempt.engine && window.viewEnv === attempt.env;
@@ -37,11 +40,20 @@
         return !state.destroyed && state.payload && generation === state.payload.generation &&
             (!state.nativeSeen || (current(state.attempt) && state.attempt.bound));
     }
-    function handled(event) {
-        if (event) { event.preventDefault(); event.stopPropagation(); }
+    function handled(event, bubble) {
+        if (event) {
+            event.preventDefault();
+            if (!bubble) { event.stopPropagation(); }
+        }
         if (state.attempt && current(state.attempt) && typeof state.attempt.env.setEventHandled === 'function') {
             try { state.attempt.env.setEventHandled(); } catch (ignored) { /* DOM input is still consumed. */ }
         }
+    }
+    function blockOutsideInput(event) {
+        var drag = state.priorityDrag;
+        // A mouse drag started in the dialog still needs its document events.
+        var dragEvent = drag && drag.touch === null && (event.type === drag.move || event.type === drag.release);
+        handled(event, dragEvent);
     }
     function dispatch(action, generation, extra) {
         if (!validGeneration(generation)) { return false; }
@@ -50,24 +62,6 @@
         if (!send) { return false; }
         if (extra) { for (key in extra) { if (Object.prototype.hasOwnProperty.call(extra, key)) { args[key] = String(extra[key]); } } }
         try { send(args); return true; } catch (ignored) { return false; }
-    }
-    function layout(generation) {
-        state.frame = null;
-        if (!validGeneration(generation)) {
-            if (!state.destroyed && state.payload && generation !== state.payload.generation) { queueLayout(); }
-            return;
-        }
-        var rect = dialog.getBoundingClientRect(), width = Math.ceil(rect.width), height = Math.ceil(rect.height);
-        var attempt = state.attempt;
-        if (attempt && current(attempt) && typeof attempt.env.resizeViewPx === 'function') {
-            try { attempt.env.resizeViewPx(width, height); } catch (ignored) { /* Native centering still works. */ }
-        }
-        dispatch('layout', generation, {width:width, height:height});
-    }
-    function queueLayout() {
-        if (!state.payload || state.destroyed || state.frame !== null) { return; }
-        var generation = state.payload.generation;
-        state.frame = window.requestAnimationFrame(function () { layout(generation); });
     }
     function button(node, action, generation, enabled) {
         node.disabled = !enabled;
@@ -558,14 +552,13 @@
         var available = typeof viewport.width === 'number' && isFinite(viewport.width) ? viewport.width : 1024;
         var availableHeight = typeof viewport.height === 'number' && isFinite(viewport.height) ? viewport.height : 768;
         document.documentElement.style.fontSize = scale + 'px';
-        document.body.style.width = Math.max(1, Math.min(540 * scale, available - 24 * scale)) + 'px';
+        dialog.style.width = Math.max(1, Math.min(540 * scale, available - 24 * scale)) + 'px';
         dialog.style.maxHeight = Math.max(1, availableHeight - 24 * scale) + 'px';
         dialog.style.overflowY = 'auto';
         if (state.focused !== generation + ':' + value.state) {
             state.focused = generation + ':' + value.state;
             (value.state === 'prompt' && !nodes.wait.disabled ? nodes.wait : nodes.cancel).focus();
         }
-        queueLayout();
         return true;
     }
     function onKeyDown(event) {
@@ -656,7 +649,6 @@
         if (state.destroyed) { return; }
         state.destroyed = true;
         if (state.retry !== null) { window.clearTimeout(state.retry); state.retry = null; }
-        if (state.frame !== null) { window.cancelAnimationFrame(state.frame); state.frame = null; }
         cancelPriorityDrag();
         finishPriorityMotion(false);
         release(state.attempt); state.attempt = null; state.payload = null;
@@ -665,6 +657,7 @@
         priorityList.removeEventListener('wheel', wheelPriority);
         window.removeEventListener('blur', cancelPriorityDrag);
         document.removeEventListener('keydown', onKeyDown);
+        OUTSIDE_INPUT.forEach(function (name) { backdrop.removeEventListener(name, blockOutsideInput); });
         [nodes.close, nodes.wait, nodes.quit, nodes.cancel].forEach(function (node) {
             node.onclick = null; node.disabled = true;
         });
@@ -675,6 +668,7 @@
     priorityList.addEventListener('wheel', wheelPriority);
     window.addEventListener('blur', cancelPriorityDrag);
     document.addEventListener('keydown', onKeyDown);
+    OUTSIDE_INPUT.forEach(function (name) { backdrop.addEventListener(name, blockOutsideInput); });
     window.addEventListener('beforeunload', destroy);
     connect();
 }());

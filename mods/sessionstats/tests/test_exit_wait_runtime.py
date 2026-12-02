@@ -9,7 +9,7 @@ import unittest
 from test_exit_wait import BigWorld, Clock, Dialog, Render, Scheduler, State
 from grz_session_stats.exit_wait_bonus import CONFIRM_SECONDS, ELIGIBILITY_SECONDS, NativeExitBonus
 from grz_session_stats.exit_wait_runtime import ExitWaitRuntime, LiveBattleDamage
-from grz_session_stats.exit_wait_view import ExitWaitWindow, _clean_model
+from grz_session_stats.exit_wait_view import ExitWaitWindow, build_window_class, _clean_model
 from grz_session_stats.localization import Localizer, SUPPORTED, bundled_catalog, message
 from grz_session_stats.runtime import GameAPI
 
@@ -525,6 +525,43 @@ class ExitWaitGameAPITests(unittest.TestCase):
                 sys.modules.pop('Account', None)
             else:
                 sys.modules['Account'] = previous
+
+
+class ExitWaitNativeWindowTests(unittest.TestCase):
+    def test_modal_uses_the_native_fullscreen_window_at_the_top_layer(self):
+        class FakeWindow(object):
+            def __init__(self, flags, **settings):
+                self.flags, self.settings = flags, settings
+
+            def show(self, focus):
+                self.focused = focus
+
+        modules = dict((name, types.ModuleType(str(name))) for name in
+                       ('frameworks', 'frameworks.wulf', 'gui', 'gui.impl', 'gui.impl.pub'))
+        for name in ('frameworks', 'gui', 'gui.impl'):
+            modules[name].__path__ = []
+        flags = State(DIALOG=1, WINDOW_MODAL=2, WINDOW_FULLSCREEN=4)
+        modules['frameworks.wulf'].WindowFlags = flags
+        modules['frameworks.wulf'].WindowLayer = State(TOP_WINDOW=7)
+        modules['gui.impl.pub'].WindowImpl = FakeWindow
+        previous = dict((name, sys.modules.get(name)) for name in modules)
+        sys.modules.update(modules)
+        try:
+            window_class = build_window_class()
+            parent, content = object(), object()
+            native = window_class(content, parent, lambda unused: True, lambda unused: None)
+            self.assertEqual(native.flags, flags.DIALOG | flags.WINDOW_MODAL | flags.WINDOW_FULLSCREEN)
+            self.assertEqual(native.settings['layer'], 7)
+            self.assertIs(native.settings['parent'], parent)
+            self.assertIs(native.settings['content'], content)
+            native._onReady()
+            self.assertTrue(native.focused)
+        finally:
+            for name, old in previous.items():
+                if old is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = old
 
 
 class ExitWaitLocaleTests(unittest.TestCase):

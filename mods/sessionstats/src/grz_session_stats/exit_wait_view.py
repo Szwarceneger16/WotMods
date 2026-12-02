@@ -93,7 +93,7 @@ def build_window_class():
             self._grz_ready = on_ready
             self._grz_close = on_close
             super(ExitWaitNativeWindow, self).__init__(
-                WindowFlags.DIALOG | WindowFlags.WINDOW_MODAL,
+                WindowFlags.DIALOG | WindowFlags.WINDOW_MODAL | WindowFlags.WINDOW_FULLSCREEN,
                 content=content, parent=parent, layer=WindowLayer.TOP_WINDOW,
                 name=str('GrzSessionStatsExitWait'))
 
@@ -218,33 +218,12 @@ class ExitWaitWindow(object):
                                         'scale': views._interface_scale()}},
                           ensure_ascii=True, separators=(',', ':'))
 
-    def _place(self, native):
-        if native is not self._window or self._closing or self._parent is None:
-            return
-        outer = views._dimensions(getattr(self._parent, 'size', None))
-        inner = views._dimensions(getattr(native, 'size', None))
-        if outer and inner:
-            try:
-                native.move(max(0, (outer[0] - inner[0]) // 2),
-                            max(0, (outer[1] - inner[1]) // 2))
-            except Exception:
-                pass  # A changed placement API must not hide the cancel button.
-
     def _ready(self, generation, native):
-        if generation != self._generation or native is not self._window or self._closing:
-            return False
-        self._place(native)
         return generation == self._generation and native is self._window and not self._closing
-
-    def _native_size(self, native, *args):
-        if native is self._window and not self._closing:
-            self._place(native)
 
     def _parent_size(self, *args):
         if self._spec is not None and not self._closing:
             self.update(self._spec)
-            if self._window is not None:
-                self._place(self._window)
 
     def _status(self, native, status):
         if native is not self._window:
@@ -282,14 +261,6 @@ class ExitWaitWindow(object):
         if token != text_type(generation):
             return False
         action = views._read(arg, 'action')
-        if action == 'layout':
-            width, height = views._read(arg, 'width'), views._read(arg, 'height')
-            size = views._dimensions((width, height))
-            outer = views._dimensions(getattr(self._parent, 'size', None))
-            if size and outer and size[0] <= outer[0] and size[1] <= outer[1]:
-                self._place(self._window)
-                return True
-            return False
         if action not in ACTIONS or self._on_action is None or self._spec is None:
             return False
         if action == 'wait' and (self._action_pending or self._spec['state'] != 'prompt'):
@@ -356,7 +327,6 @@ class ExitWaitWindow(object):
             stage = 'attach'
             for event, callback in (
                     (getattr(native, 'onStatusChanged', None), lambda value: self._status(native, value)),
-                    (getattr(native, 'onSizeChanged', None), lambda *args: self._native_size(native, *args)),
                     (getattr(parent, 'onSizeChanged', None), self._parent_size)):
                 self._attach(event, callback, native)
                 if generation != self._generation or native is not self._window or self._closing:

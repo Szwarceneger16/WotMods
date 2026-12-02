@@ -46,7 +46,8 @@ async function openExitPreview(page, errors, nativePayload = null) {
       window.model.payload = payload;
       window.isDomBuilt = true;
       window.engine = {whenReady:Promise.resolve(), on() {}, off() {}};
-      window.viewEnv = {};
+      window.handledInput = 0;
+      window.viewEnv = {setEventHandled() { window.handledInput += 1; }};
     }
   }, nativePayload);
   await page.goto('http://grz-exit.test/ExitWait.html');
@@ -289,7 +290,7 @@ function waitForSettle(page) {
         });
         try {
           // A release can carry a different pointer coordinate from the last painted move.
-          input(document, 'mouseup', initialY);
+          input(document.getElementById('ew-backdrop') || document, 'mouseup', initialY);
         } finally {
           readers.forEach(([row, read]) => { row.getBoundingClientRect = read; });
         }
@@ -477,18 +478,56 @@ function waitForSettle(page) {
     assert.equal(await list.evaluate(node => node.dispatchEvent(new WheelEvent('wheel', {deltaY:40, bubbles:true,
       cancelable:true}))), true, 'scrolling the gutter is left to the list');
 
-    const nativePage = await browser.newPage({viewport:{width:360, height:640}});
+    const nativePage = await browser.newPage({viewport:{width:800, height:640}});
     try {
-      await openExitPreview(nativePage, errors, prompt('pl', 37, 2, 360));
+      await openExitPreview(nativePage, errors, prompt('pl', 37, 2, 800));
       const nativeList = nativePage.locator('#ew-bonus-order');
+      const backdrop = nativePage.locator('#ew-backdrop');
+      assert.equal(await backdrop.count(), 1, 'a transparent backdrop covers the native viewport');
+      assert.deepEqual(await backdrop.boundingBox(), {x:0, y:0, width:800, height:640});
+      const blocked = await nativePage.evaluate(() => {
+        const backdrop = document.getElementById('ew-backdrop');
+        const menu = document.createElement('button');
+        menu.style.cssText = 'position:absolute; left:4px; top:4px; width:90px; height:40px';
+        document.body.insertBefore(menu, backdrop);
+        window.backgroundClicks = 0;
+        menu.addEventListener('click', () => { window.backgroundClicks += 1; });
+        const hit = document.elementFromPoint(10, 10);
+        const before = window.handledInput;
+        const names = ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel', 'touchstart', 'touchend'];
+        const canceled = names.every(type => !hit.dispatchEvent(new Event(type, {bubbles:true, cancelable:true})));
+        return {target:hit.id, canceled, native:window.handledInput - before, expected:names.length};
+      });
+      assert.deepEqual(blocked, {target:'ew-backdrop', canceled:true, native:blocked.expected, expected:blocked.expected});
+      await nativePage.locator('#ew-wait').focus();
+      await nativePage.mouse.click(10, 10);
+      assert.equal(await nativePage.evaluate(() => document.activeElement.id), 'ew-wait');
+      assert.equal(await nativePage.evaluate(() => window.backgroundClicks), 0);
+      assert.deepEqual(await nativePage.evaluate(() => window.actions), []);
+      assert.equal(await nativePage.locator('#ew-dialog').isVisible(), true);
+
+      await nativePage.setViewportSize({width:920, height:720});
+      const resized = prompt('pl', 37, 2, 920);
+      resized.viewport.height = 720;
+      await nativePage.evaluate(value => window.GRZExitWait.update(value), resized);
+      assert.deepEqual(await backdrop.boundingBox(), {x:0, y:0, width:920, height:720});
+      const centered = await nativePage.locator('#ew-dialog').boundingBox();
+      assert.equal(centered.x + centered.width / 2, 460);
+      assert.equal(centered.y + centered.height / 2, 360);
       await nativeList.locator('[data-battle="' + battles[1].id + '"]').dispatchEvent('wheel', {deltaY:120, cancelable:true});
       await waitForSettle(nativePage);
       assert.deepEqual(await nativeList.locator('.ew-bonus-name').allTextContents(), afterWheel.map(row => row.label));
+      await nativePage.locator('#ew-cancel').click();
+      assert.deepEqual(await nativePage.evaluate(() => window.actions), [{action:'cancel', generation:'37'}]);
+      assert.equal(await backdrop.evaluate(node => {
+        window.GRZExitWait.destroy();
+        return node.dispatchEvent(new Event('click', {bubbles:true, cancelable:true}));
+      }), true);
     } finally {
       await nativePage.close();
     }
     assert.deepEqual(errors, []);
-    console.log('Exit wait bonus UI passed for all catalog languages, mouse drag, touch and wheel reorder');
+    console.log('Exit wait UI passed for all languages, reorder controls and the modal input backdrop');
   } finally {
     await browser.close();
   }
