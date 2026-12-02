@@ -231,6 +231,85 @@ function waitForSettle(page) {
       await swapPage.close();
     }
 
+    const dropPage = await browser.newPage({viewport:{width:360, height:640}});
+    try {
+      const start = new Date('2026-01-01T12:00:00Z');
+      await dropPage.clock.install({time:start});
+      await dropPage.clock.pauseAt(new Date(start.getTime() + 1000));
+      await openExitPreview(dropPage, errors);
+      await dropPage.evaluate(model => window.GRZExitWait.update(model), prompt('pl', 6, 2, 360));
+      const duringDrag = await dropPage.evaluate(() => {
+        const order = document.getElementById('ew-bonus-order');
+        const [untouched, neighbor, moving] = order.children;
+        const initialTop = moving.getBoundingClientRect().top;
+        const initialY = Math.round(initialTop + moving.firstChild.offsetHeight / 2);
+        const distance = Math.round((moving.offsetTop - neighbor.offsetTop) * 0.65);
+        const input = (target, type, y) => target.dispatchEvent(new MouseEvent(type, {
+          bubbles:true, cancelable:true, clientY:y, button:0
+        }));
+        input(moving.querySelector('.ew-bonus-name'), 'mousedown', initialY);
+        input(document, 'mousemove', initialY - 7);
+        const neighborDuration = getComputedStyle(neighbor).transitionDuration;
+        input(document, 'mousemove', initialY - distance);
+        const neighborMotion = neighbor.getAnimations()[0];
+        if (neighborMotion) {
+          neighborMotion.pause();
+          neighborMotion.currentTime = 50;
+        }
+        window.dropGesture = {order, untouched, neighbor, moving, initialY, input, neighborMotion,
+          targetTop:neighbor.offsetTop - moving.offsetTop + initialTop};
+        return {distance, displacement:moving.getBoundingClientRect().top - initialTop,
+          movingDuration:getComputedStyle(moving).transitionDuration, neighborDuration,
+          neighboringAnimation:!!neighborMotion};
+      });
+      assert.equal(duringDrag.displacement, -duringDrag.distance);
+      assert.equal(duringDrag.movingDuration, '0s');
+      assert(Number.parseFloat(duringDrag.neighborDuration) > 0);
+      assert.equal(duringDrag.neighboringAnimation, true);
+
+      const release = await dropPage.evaluate(() => {
+        const {order, untouched, neighbor, moving, initialY, input, neighborMotion} = window.dropGesture;
+        const before = moving.getBoundingClientRect().top;
+        const stationary = untouched.getBoundingClientRect().top;
+        const readers = Array.from(order.children, row => [row, row.getBoundingClientRect, row.getBoundingClientRect()]);
+        let geometryReads = 0;
+        readers.forEach(([row, read, last]) => {
+          row.getBoundingClientRect = () => { geometryReads += 1; return last; };
+        });
+        try {
+          // A release can carry a different pointer coordinate from the last painted move.
+          input(document, 'mouseup', initialY);
+        } finally {
+          readers.forEach(([row, read]) => { row.getBoundingClientRect = read; });
+        }
+        return {before, after:moving.getBoundingClientRect().top, geometryReads, stationary,
+          continues:neighbor.getAnimations().includes(neighborMotion)};
+      });
+      assert.equal(release.geometryReads, 0, 'drop must not resample row geometry');
+      assert.equal(release.after, release.before, 'the released row starts at its last painted position');
+      assert.equal(release.continues, true, 'the displaced row continues the same transition');
+      await dropPage.clock.runFor(64);
+      const settling = await dropPage.evaluate(() => {
+        const {moving, untouched, targetTop, neighborMotion} = window.dropGesture;
+        const top = moving.getBoundingClientRect().top;
+        neighborMotion.finish();
+        return {top, targetTop, stationary:untouched.getBoundingClientRect().top};
+      });
+      assert(settling.targetTop < settling.top && settling.top < release.before);
+      assert.equal(settling.stationary, release.stationary);
+      await dropPage.clock.runFor(165);
+      const landed = await dropPage.evaluate(() => {
+        const {order, moving, untouched} = window.dropGesture;
+        return {order:Array.from(order.children, row => row.dataset.battle),
+          top:moving.getBoundingClientRect().top, stationary:untouched.getBoundingClientRect().top,
+          cssMotion:getComputedStyle(moving).transitionDuration};
+      });
+      assert.deepEqual(landed, {order:[battles[0].id, battles[2].id, battles[1].id],
+        top:settling.targetTop, stationary:release.stationary, cssMotion:'0s'});
+    } finally {
+      await dropPage.close();
+    }
+
     for (const [index, language] of Object.keys(catalog).entries()) {
       const value = prompt(language, index + 10, 2, 360);
       await draw(value);
@@ -310,10 +389,10 @@ function waitForSettle(page) {
     assert.equal(await list.locator('.ew-bonus-dragging').count(), 1);
     await page.keyboard.press('Escape');
     await page.mouse.up();
+    await waitForSettle(page);
     assert.equal(await list.locator('.ew-bonus-dragging').count(), 0);
     assert.deepEqual(await labels(), draggedOrder.map(battle => battle.label));
     assert.deepEqual(await lastAction(), confirmation(30, draggedOrder, 2, [battles[0]]));
-    await waitForSettle(page);
     const topSlot = await rowCenter(page, battles[2]);
     const nextSlot = await rowCenter(page, battles[0]);
     await page.mouse.move(topSlot.x, topSlot.y);

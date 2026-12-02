@@ -88,10 +88,11 @@
     function priorityRows() {
         return Array.prototype.slice.call(priorityList.children);
     }
-    function visualTops(rows) {
-        var tops = {};
-        rows.forEach(function (row) { tops[row.getAttribute('data-battle')] = row.getBoundingClientRect().top; });
-        return tops;
+    function measurePrioritySlots(rows) {
+        return rows.map(function (row) {
+            var top = row.offsetTop, height = row.firstChild.offsetHeight;
+            return {row:row, top:top, height:height, center:top + height / 2};
+        });
     }
     function translateRow(row, offset) {
         row.style.transform = offset ? 'translateY(' + offset + 'px)' : '';
@@ -103,9 +104,12 @@
         if (animation.frame !== null) { window.cancelAnimationFrame(animation.frame); }
         var complete = commit && animation.complete;
         var focus = complete && priorityFocus(), scroll = complete ? priorityList.scrollTop : 0;
-        // Clear transforms and place the row together. Drag transitions are
-        // already off, and focus/scroll updates happen after the DOM move.
-        animation.moves.forEach(function (move) { translateRow(move.row, 0); });
+        // Remove the drag transitions before clearing offsets and moving the row.
+        if (animation.drag) {
+            resetPriorityDrag(animation.drag);
+        } else {
+            animation.moves.forEach(function (move) { translateRow(move.row, 0); });
+        }
         if (complete) { complete(); }
         animation.front.classList.remove('ew-bonus-moving');
         if (complete) {
@@ -113,13 +117,13 @@
             if (priorityList.scrollTop !== scroll) { priorityList.scrollTop = scroll; }
         }
     }
-    function animatePriority(moves, front, complete) {
+    function animatePriority(moves, front, complete, drag) {
         var reducedMotion = typeof window.matchMedia === 'function' &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         moves = moves.filter(function (move) { return Math.abs(move.from - move.to) > 0.25; });
-        var animation = {frame:null, front:front, started:null, moves:moves, complete:complete};
+        var animation = {frame:null, front:front, started:null, moves:moves, complete:complete, drag:drag};
         state.prioritySettle = animation;
-        if (reducedMotion || !moves.length) {
+        if (reducedMotion || (!moves.length && !drag)) {
             finishPriorityMotion(true);
             return;
         }
@@ -140,28 +144,30 @@
         }
         animation.frame = window.requestAnimationFrame(frame);
     }
-    function movePriority(rows, from, to, offsets) {
+    function movePriority(rows, from, to, drag) {
         if (from < 0 || from >= rows.length || to < 0 || to >= rows.length || from === to) { return; }
         var first = Math.min(from, to), last = Math.max(from, to);
-        var front = rows[from], reordered = rows.slice(first, last + 1);
-        // Measure the existing slots. Keep every row attached throughout the
-        // animation and translate only the rows whose slots are changing.
-        var top = rows[first].offsetTop;
-        var gap = rows[first + 1].offsetTop - top - rows[first].firstChild.offsetHeight;
+        var reordered = drag ? drag.slots.slice(first, last + 1) : measurePrioritySlots(rows.slice(first, last + 1));
+        var moving = reordered[from - first], front = moving.row;
+        var top = reordered[0].top, gap = reordered[1].top - top - reordered[0].height;
         reordered.splice(from - first, 1);
-        reordered.splice(to - first, 0, front);
-        var moves = reordered.map(function (row) {
-            var delta = top - row.offsetTop, id = row.getAttribute('data-battle');
-            top += row.firstChild.offsetHeight + gap;
-            return {row:row, from:offsets ? offsets[id] : 0, to:delta};
+        reordered.splice(to - first, 0, moving);
+        var moves = [];
+        reordered.forEach(function (slot) {
+            // After a drag, the other rows are already using CSS transitions
+            // toward their destination. Only the released row needs a tween.
+            if (!drag || slot === moving) {
+                moves.push({row:slot.row, from:drag ? drag.offset : 0, to:top - slot.top});
+            }
+            top += slot.height + gap;
         });
         var id = state.bonusOrder.splice(from, 1)[0];
         state.bonusOrder.splice(to, 0, id);
         prunePrioritySelections();
         animatePriority(moves, front, function () {
             priorityList.insertBefore(front, from < to ? rows[to].nextSibling : rows[to]);
-            reordered.forEach(function (row, at) { syncPriorityControls(row, first + at); });
-        });
+            reordered.forEach(function (slot, at) { syncPriorityControls(slot.row, first + at); });
+        }, drag);
     }
     function priorityRow(target, excludeButtons) {
         while (target && target !== priorityList && target.parentNode !== priorityList) {
@@ -219,6 +225,18 @@
             drag.frame = window.requestAnimationFrame(function () { scrollPriority(drag); });
         }
     }
+    function shiftPriorityDrag(drag, to) {
+        if (to === drag.to) { return; }
+        drag.to = to;
+        var from = drag.from;
+        drag.rows.forEach(function (row, at) {
+            if (at === from) { return; }
+            var offset = 0;
+            if (from < at && at <= to) { offset = -drag.stride; }
+            if (to <= at && at < from) { offset = drag.stride; }
+            translateRow(row, offset);
+        });
+    }
     function paintPriorityDrag(drag) {
         var slots = drag.slots, from = drag.from, original = slots[from];
         var offset = drag.y - drag.start + priorityList.scrollTop - drag.scroll;
@@ -226,17 +244,9 @@
         var center = original.center + offset, to = from;
         while (to > 0 && center < (slots[to - 1].center + slots[to].center) / 2) { to -= 1; }
         while (to < slots.length - 1 && center > (slots[to].center + slots[to + 1].center) / 2) { to += 1; }
+        drag.offset = offset;
         translateRow(drag.rows[from], offset);
-        if (to !== drag.to) {
-            drag.to = to;
-            drag.rows.forEach(function (row, at) {
-                if (at === from) { return; }
-                var destination = at;
-                if (from < at && at <= to) { destination -= 1; }
-                if (to <= at && at < from) { destination += 1; }
-                translateRow(row, slots[destination].top - slots[at].top);
-            });
-        }
+        shiftPriorityDrag(drag, to);
     }
     function trackPriorityDrag(event) {
         var drag = state.priorityDrag, y = drag && dragCoordinate(event, drag.touch);
@@ -259,12 +269,15 @@
         var drag = state.priorityDrag, y = drag && dragCoordinate(event, drag.touch);
         if (typeof y !== 'number' || !isFinite(y) || (drag.touch === null && event.button !== 0)) { return; }
         handled(event);
-        drag.y = y;
-        if (drag.active) { paintPriorityDrag(drag); }
         finishPriorityDrag(true, true);
     }
     function cancelPriorityDrag() {
         finishPriorityDrag(false, false);
+    }
+    function resetPriorityDrag(drag) {
+        priorityList.classList.remove('ew-bonus-drag-live');
+        drag.rows.forEach(function (row) { translateRow(row, 0); });
+        drag.rows[drag.from].classList.remove('ew-bonus-dragging');
     }
     function finishPriorityDrag(commit, animated) {
         var drag = state.priorityDrag;
@@ -275,23 +288,17 @@
         if (drag.touch !== null) { drag.target.removeEventListener('touchcancel', cancelPriorityDrag); }
         if (drag.frame !== null) { window.cancelAnimationFrame(drag.frame); }
         if (!drag.active) { return; }
-        var previous = animated ? visualTops(drag.rows) : null;
-        priorityList.classList.remove('ew-bonus-drag-live');
-        drag.rows.forEach(function (row) { translateRow(row, 0); });
-        drag.rows[drag.from].classList.remove('ew-bonus-dragging');
-        if (previous) {
-            drag.rows.forEach(function (row) {
-                previous[row.getAttribute('data-battle')] -= row.getBoundingClientRect().top;
-            });
+        if (!animated) {
+            resetPriorityDrag(drag);
+            return;
         }
         if (commit && drag.from !== drag.to && validGeneration(drag.generation) &&
                 state.payload.state === 'prompt' && command()) {
-            movePriority(drag.rows, drag.from, drag.to, previous);
-        } else if (previous) {
-            var moves = drag.rows.map(function (row) {
-                return {row:row, from:previous[row.getAttribute('data-battle')], to:0};
-            });
-            animatePriority(moves, drag.rows[drag.from]);
+            movePriority(drag.rows, drag.from, drag.to, drag);
+        } else {
+            var row = drag.rows[drag.from];
+            shiftPriorityDrag(drag, drag.from);
+            animatePriority([{row:row, from:drag.offset, to:0}], row, null, drag);
         }
     }
     function beginPriorityDrag(event) {
@@ -314,10 +321,9 @@
         finishPriorityMotion(true);
         var rows = priorityRows(), from = rows.indexOf(item);
         if (from < 0) { return; }
-        var slots = rows.map(function (row) {
-            return {top:row.offsetTop, center:row.offsetTop + row.offsetHeight / 2};
-        });
+        var slots = measurePrioritySlots(rows), gap = slots[1].top - slots[0].top - slots[0].height;
         var drag = {rows:rows, slots:slots, from:from, to:from, start:y, y:y, touch:touch,
+            offset:0, stride:slots[from].height + gap,
             scroll:priorityList.scrollTop, scale:parseFloat(document.documentElement.style.fontSize) || 1,
             generation:view.generation, active:false, frame:null,
             target:touch === null ? document : priorityList,
