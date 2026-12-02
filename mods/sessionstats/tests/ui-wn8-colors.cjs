@@ -16,8 +16,16 @@ function assertWN8Source(){
     querySelector(selector){return this.children.find(child=>child.className.split(/\s+/).includes(selector.slice(1)))||null;}
     setAttribute(key,value){this.attributes[key]=String(value);}removeAttribute(key){delete this.attributes[key];}}
   let panel;
-  for(const file of ['session_stats.js','postbattle.js']){
-    const context={};vm.createContext(context);vm.runInContext(['wn8Color','paintWN8Ink','paintWN8','paintWN8Caption'].map(name=>sourceFunction(read(file),name)).join('\n'),context);
+  for(const file of ['wn8.js','postbattle.js']){
+    const context={window:{}};vm.createContext(context);
+    if(file==='wn8.js'){
+      vm.runInContext(read(file),context);
+      const shared=context.window.GRZSessionStatsWN8;
+      Object.assign(context,{wn8Color:shared.color,paintWN8:shared.paintValue,paintWN8Caption:shared.paintCaption});
+    }else{
+      vm.runInContext(['wn8Color','paintWN8Ink','paintWN8','paintWN8Caption']
+        .map(name=>sourceFunction(read(file),name)).join('\n'),context);
+    }
     for(let index=0;index<bands.length;index++){
       const [minimum,color]=bands[index];assert.strictEqual(context.wn8Color(minimum),color,file+' lower boundary '+minimum);
       if(index)assert.strictEqual(context.wn8Color(minimum-1),bands[index-1][1],file+' previous band '+minimum);
@@ -50,7 +58,7 @@ function assertWN8Source(){
     assert.strictEqual(correction.children.length,0,file+' the red band retires black-only backing');
     context.paintWN8(correction,0);context.paintWN8(correction,null);assert.strictEqual(correction.style.textShadow,'',file+' clears black-only paint for unknown results');
     assert.strictEqual(context.wn8Color(2899.5),'#5a3175');
-    if(file==='session_stats.js')panel=context;
+    if(file==='wn8.js')panel=context;
   }
   const wrapped=new Node('div','','0');panel.paintWN8(wrapped,0);
   const originalInk=wrapped.querySelector('.ss-wn8-low-ink'),paint=new Node('span','ss-extreme-number','0'),action=new Node('button','ss-metric-battle-link','');

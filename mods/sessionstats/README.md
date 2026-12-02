@@ -1,6 +1,6 @@
 # Session Stats for World of Tanks
 
-Version 0.9.38 source: independent sessions, WN8, XP, finances including bonds,
+Version 0.9.39 source: independent sessions, WN8, XP, finances including bonds,
 vehicle/map/battle grouping, result health checks, local logging and configurable
 appearance. See the [user guide](USER_GUIDE.txt) and [changelog](CHANGELOG.md).
 

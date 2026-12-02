@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Battle results</title>
+  <link rel="stylesheet" href="session_stats.css">
+  <link rel="stylesheet" href="exit_wait.css">
+</head>
+<body>
+  <div id="ew-backdrop" aria-hidden="true"></div>
+  <main id="ew-dialog" class="ss-window" role="dialog" aria-modal="true" aria-labelledby="ew-title" aria-describedby="ew-body">
+    <div class="ss-window-background" aria-hidden="true"></div>
+    <header class="ss-titlebar ew-header">
+      <h1 id="ew-title">Waiting for battle results</h1>
+      <button id="ew-close" class="ss-control ss-close" type="button" aria-label="Return to garage">
+        <span class="ss-control-label" aria-hidden="true">×</span>
+      </button>
+    </header>
+    <section class="ew-content">
+      <div class="ss-client-warning ew-warning ew-intro">
+        <p id="ew-body" class="ss-warning-message">The game will close when the results are saved.</p>
+        <span class="ss-warning-icon" aria-hidden="true"></span>
+      </div>
+      <div id="ew-progress" class="ew-progress" role="status" aria-live="polite" aria-atomic="true">
+        <span id="ew-pending-label">Battles still waiting</span><strong id="ew-count">—</strong>
+      </div>
+      <div id="ew-bonus" class="ew-bonus" style="display:none">
+        <p id="ew-bonus-use-label"></p>
+        <span id="ew-bonus-count" aria-live="polite"></span>
+        <p id="ew-bonus-order-label"></p>
+        <ol id="ew-bonus-order" role="list" aria-labelledby="ew-bonus-use-label"></ol>
+      </div>
+      <div id="ew-reason" class="ss-client-warning ew-warning" role="alert" style="display:none">
+        <span id="ew-reason-text" class="ss-warning-message"></span>
+        <span class="ss-warning-icon" aria-hidden="true"></span>
+      </div>
+      <div id="ew-connection" class="ss-client-warning ew-warning" role="alert" style="display:none">
+        <span id="ew-connection-text" class="ss-warning-message"></span>
+        <span class="ss-warning-icon" aria-hidden="true"></span>
+      </div>
+      <p id="ew-hint" class="ew-hint"></p>
+    </section>
+    <footer class="ew-actions">
+      <button id="ew-wait" class="ss-control ss-button ew-primary" type="button" disabled><span class="ss-control-label">Wait and close</span></button>
+      <button id="ew-quit" class="ss-control ss-button" type="button" disabled><span class="ss-control-label">Exit now</span></button>
+      <button id="ew-cancel" class="ss-control ss-button" type="button" disabled><span class="ss-control-label">Return to garage</span></button>
+    </footer>
+  </main>
+  <script src="wn8.js"></script>
+  <script src="exit_wait.js"></script>
+</body>
+</html>

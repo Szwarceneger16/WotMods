@@ -6,6 +6,7 @@ function sourceChecks(source=fs.readFileSync(path.join(__dirname,'../ui/session_
     appendChild(node){this.children.push(node);node.parentNode=this;return node;}
     removeChild(node){this.children.splice(this.children.indexOf(node),1);node.parentNode=null;}
     get firstChild(){return this.children[0] || null;}
+    get ownerDocument(){return context.document;}
     get textContent(){return this.ownText+this.children.map(node=>node.textContent).join('');}
     set textContent(value){this.ownText=String(value);this.children=[];}
     setAttribute(key,value){this.attrs[key]=String(value);}
@@ -20,7 +21,7 @@ function sourceChecks(source=fs.readFileSync(path.join(__dirname,'../ui/session_
   const append=(parent,node)=>parent.appendChild(node),documentRoot=new Node(),commands=[];
   const state={group:'maps',openMaps:{}},nodes={scroll:new Node()};
   const timers=new Map();let nextTimer=0;
-  const context={state,nodes,document:{activeElement:null,documentElement:documentRoot},
+  const context={state,nodes,document:{activeElement:null,documentElement:documentRoot,createElement:()=>new Node()},
     window:{setTimeout(callback){const id=++nextTimer;timers.set(id,callback);return id;},clearTimeout:id=>timers.delete(id)},
     append,element:(tag,cls,text)=>new Node(cls,text),clear:node=>node.children.slice().forEach(child=>node.removeChild(child)),
     t:(key,args=[])=>String(messages[key] || key).replace(/\{(\d+)\}/g,(match,index)=>args[index]===undefined?match:args[index]),
@@ -33,9 +34,10 @@ function sourceChecks(source=fs.readFileSync(path.join(__dirname,'../ui/session_
     sameContext:()=>true,invoke:(action,args)=>{commands.push({action,...args});return true;},
     pinnedFilterHeight:()=>0,date:()=> '09.11, 18:58',focusControl(){},selectMapBattle(){},invalidateCardFlow(){},queueResize(){}};
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/wn8.js'),'utf8'),context);
+  context.wn8Display=context.window.GRZSessionStatsWN8;
   function extract(startName,endName){const start=source.indexOf(startName),end=source.indexOf(endName,start);assert(start>=0 && end>start);return source.slice(start,end);}
-  vm.runInContext(extract('    function wn8Color(value) {','    function headlineStat(')+
-    extract('    function battleOutcome(','    var defaultOrder = ')+
+  vm.runInContext(extract('    function battleOutcome(','    var defaultOrder = ')+
     extract('    function nativeVisualSource(','    function appendBattleMap(')+
     extract('    var bonusLabels = {','    function missionProgress(')+
     extract('    function renderBattleMore(panel, battle) {','    function attachBattleMore(')+

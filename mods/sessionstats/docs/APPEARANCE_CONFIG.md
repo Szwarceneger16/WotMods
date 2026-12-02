@@ -1,4 +1,4 @@
-# Appearance and scrolling configuration — 0.9.38
+# Appearance and scrolling configuration — 0.9.39
 
 ## File placement and applying changes
 

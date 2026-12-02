@@ -1,0 +1,218 @@
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body { display: flex; align-items: center; justify-content: center; }
+
+#ew-backdrop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+#ew-dialog {
+  z-index: 1;
+  display: block;
+  width: 540rem;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+}
+
+#ew-dialog .ew-header { padding-right: 43rem; }
+#ew-dialog .ew-header h1 {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+}
+
+.ew-content { position: relative; padding: 14rem; }
+.ew-warning {
+  justify-content: space-between;
+  color: #ee7000;
+  font-size: 14rem;
+  line-height: 19rem;
+  overflow-wrap: break-word;
+}
+.ew-warning + .ew-warning { margin-top: 8rem; }
+.ew-intro { padding: 9rem 11rem; }
+.ew-intro .ss-warning-message { margin: 0; }
+
+.ew-progress {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10rem 0 0;
+  padding: 7rem 10rem;
+  border: 1rem solid #555944;
+  border-radius: 5rem;
+  background: #111309;
+  color: #bcb693;
+  font-size: 14rem;
+  line-height: 20rem;
+}
+.ew-progress + .ew-warning { margin-top: 10rem; }
+.ew-progress strong { margin-left: 10rem; color: #f0eddc; font-size: 18rem; }
+.ew-bonus {
+  margin-top: 10rem;
+  padding: 8rem 10rem;
+  border: 1rem solid #555944;
+  border-radius: 5rem;
+  background: #111309;
+  color: #bcb693;
+  font-size: 14rem;
+  line-height: 20rem;
+}
+#ew-bonus-use-label {
+  margin: 0 0 3rem;
+  color: #f0eddc;
+}
+.ew-bonus-check-slot { flex: 0 0 24rem; }
+.ew-bonus-check {
+  width: 100%;
+  min-height: 24rem;
+  padding: 0;
+  border: 1rem solid #827747;
+  border-radius: 3rem;
+  background: #252617;
+}
+.ew-bonus-check[aria-checked="true"] {
+  border-color: #d5bf84;
+  background: #41422b;
+  color: #f5e3a5;
+}
+/* Draw the icons with borders, as in the main panel's dropdowns. */
+.ew-bonus-check-mark, .ew-bonus-arrow {
+  flex-shrink: 0;
+  border-right: 2rem solid currentColor;
+  border-bottom: 2rem solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.ew-bonus-check-mark {
+  display: none;
+  width: 7rem;
+  height: 12rem;
+  margin-top: -3rem;
+}
+.ew-bonus-check[aria-checked="true"] .ew-bonus-check-mark { display: block; }
+#ew-bonus-count { display: block; }
+#ew-bonus-order-label { margin: 8rem 0 3rem; }
+#ew-bonus-order {
+  position: relative;
+  max-height: 174rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  list-style: none;
+  margin: 0;
+  padding: 2rem 3rem;
+}
+#ew-bonus-order.ew-single-battle { margin-top: 6rem; }
+.ew-bonus-item { position: relative; margin: 0; padding: 0 0 5rem; transition: none; }
+.ew-bonus-item:last-child { padding-bottom: 0; }
+.ew-bonus-drag-live > .ew-bonus-item { transition: transform 165ms cubic-bezier(.2, .75, .3, 1); }
+.ew-bonus-row {
+  display: flex;
+  align-items: center;
+  gap: 6rem;
+  min-height: 34rem;
+  padding: 3rem 5rem;
+  border: 1rem solid rgba(220, 223, 228, .36);
+  border-radius: 5rem;
+  background: rgba(215, 218, 223, .09);
+  color: #eeece4;
+  user-select: none;
+}
+.ew-bonus-sortable .ew-bonus-row { cursor: grab; touch-action: none; }
+.ew-bonus-sortable .ew-bonus-row:hover {
+  border-color: rgba(244, 246, 249, .59);
+  background: rgba(215, 218, 223, .14);
+}
+.ew-bonus-sortable > .ew-bonus-dragging { z-index: 1; transition: none; }
+.ew-bonus-sortable > .ew-bonus-moving { z-index: 1; }
+.ew-bonus-sortable .ew-bonus-moving .ew-bonus-row { background: #23251c; }
+.ew-bonus-sortable .ew-bonus-dragging .ew-bonus-row {
+  cursor: grabbing;
+  border-color: #bfc2c7;
+  background: #37393c;
+  box-shadow: 0 3rem 9rem rgba(0, 0, 0, .45);
+}
+.ew-bonus-grip {
+  position: relative;
+  flex: 0 0 13rem;
+  height: 15rem;
+}
+.ew-bonus-grip::before {
+  content: '';
+  position: absolute;
+  left: 3rem;
+  top: 2rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: #b5b7ba;
+  box-shadow: 5rem 0 #b5b7ba, 0 5rem #b5b7ba, 5rem 5rem #b5b7ba, 0 10rem #b5b7ba, 5rem 10rem #b5b7ba;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-bonus-drag-live > .ew-bonus-item { transition: none; }
+}
+.ew-bonus-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ew-bonus-row .ew-bonus-wn8 { margin-right: 0; }
+.ew-bonus-move-slot { flex: 0 0 30rem; }
+.ew-bonus-row .ew-bonus-move {
+  width: 100%;
+  min-width: 0;
+  min-height: 25rem;
+  margin: 0;
+  padding: 0;
+}
+.ew-bonus-arrow {
+  display: block;
+  width: 8rem;
+  height: 8rem;
+  margin-top: -4rem;
+}
+.ew-bonus-move-up .ew-bonus-arrow {
+  margin-top: 4rem;
+  transform: rotate(-135deg);
+}
+.ew-bonus + .ew-warning { margin-top: 10rem; }
+.ew-hint { margin: 11rem 0 0; color: #a9a487; font-size: 12rem; line-height: 16rem; }
+.ew-hint:empty { display: none; }
+
+.ew-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding: 5rem 10rem 9rem;
+  border-top: 1rem solid #373923;
+  background: #171a10;
+  border-radius: 0 0 7rem 7rem;
+}
+.ew-actions .ss-button, .ew-actions .ss-button + .ss-button {
+  flex: 1 1 auto;
+  min-height: 34rem;
+  max-width: 100%;
+  margin: 4rem;
+}
+.ew-actions .ss-control-label {
+  white-space: normal;
+  overflow-wrap: break-word;
+  overflow: visible;
+  text-overflow: clip;
+}
+.ew-actions .ew-primary {
+  color: #f5e3a5;
+  border-color: #8a7847;
+}
+#ew-dialog button:focus { outline: 1rem solid #d5bf84; outline-offset: 1rem; }
+#ew-dialog button:disabled { opacity: .55; cursor: default; }

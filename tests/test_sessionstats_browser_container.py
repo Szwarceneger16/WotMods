@@ -21,7 +21,7 @@ SPEC.loader.exec_module(qa)
 EXPECTED_IMAGE = ('mcr.microsoft.com/playwright:v1.62.1-noble@sha256:'
                   'dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e')
 EXPECTED_SUITES = ('ui_contract', 'ui-wheel', 'ui-footer', 'ui-footer-activity',
-                   'ui-footer-compat', 'ui-appearance')
+                   'ui-footer-compat', 'ui-appearance', 'ui-exit-wait-bonus')
 
 
 def docker_mounts(command):
@@ -72,7 +72,7 @@ class BrowserContainerTests(unittest.TestCase):
         self.assertEqual(qa.IMAGE, EXPECTED_IMAGE)
         self.assertEqual(qa.PLAYWRIGHT_VERSION, '1.62.1')
         self.assertEqual(tuple(qa.UI_TESTS), EXPECTED_SUITES)
-        self.assertEqual(len(set(qa.UI_TESTS)), 6)
+        self.assertEqual(len(set(qa.UI_TESTS)), len(EXPECTED_SUITES))
 
     def test_only_workspace_and_temporary_tools_are_writable_mounts(self):
         payload = ['node', '-e', 'synthetic command with spaces']
@@ -429,7 +429,7 @@ process.stdout.write(JSON.stringify(report));
                                 text=True, capture_output=True, check=True, timeout=10)
         return json.loads(result.stdout)
 
-    def test_actual_suite_runner_executes_all_six_once_in_order_with_pinned_chromium(self):
+    def test_actual_suite_runner_executes_each_suite_once_in_order_with_pinned_chromium(self):
         report = self.run_script()
         self.assertIsNone(report['error'])
         self.assertEqual(report['exit'], 0)
