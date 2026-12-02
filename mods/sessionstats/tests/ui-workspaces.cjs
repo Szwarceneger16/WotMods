@@ -75,12 +75,35 @@ module.exports = async ({browser, check}) => {
       const top = (canvas.height - Math.min(168, canvas.height - 52)) / 2;
       return Array.from(canvas.getContext('2d').getImageData(canvas.width - 75, Math.floor(top) + 4, 1, 1).data).slice(0, 3).join();
     });
+    const sharedBackground = (opacity, panels) => page.evaluate(({opacity, panels}) => {
+      const layer = getComputedStyle(document.getElementById('ss-window-background'));
+      return layer.opacity === opacity && layer.backgroundImage !== 'none' && panels.every(selector => {
+        const paint = getComputedStyle(document.querySelector(selector));
+        return paint.backgroundColor === 'rgba(0, 0, 0, 0)' && paint.backgroundImage === 'none' && paint.opacity === '1';
+      });
+    }, {opacity, panels});
     await id('tab-maintenance').click();
     await category('window').waitFor();
     check('Configuration opens on Window and has immediate access to the shipped language and transparency options',
       await category('window').getAttribute('aria-pressed') === 'true' &&
       await id('config-display').locator('#ss-language [role=combobox]').isVisible() &&
       await id('config-display').locator('#ss-background-transparency').isVisible());
+    const settingsPanels = ['.ss-point-card', '.ss-configuration'];
+    check('Settings expose the shared camouflage through both sections', await sharedBackground('1', settingsPanels));
+    await id('background-transparency').press('End');
+    check('The transparency slider exposes the hangar behind Settings while preserving content opacity',
+      await sharedBackground('0', settingsPanels));
+    await id('tab-graphs').click(); await ready();
+    check('Graphs use the same transparent background around the plot and controls',
+      await sharedBackground('0', ['.ss-graph-toolbar', '.ss-chart-card', '#ss-chart-stage']));
+    check('The 2D plotting area exposes the background between its data and axes', await id('chart-canvas').evaluate(canvas => {
+      const patch = canvas.getContext('2d').getImageData(Math.floor(canvas.width / 4), 25, 30, 30).data;
+      let clear = 0;
+      for (let index = 3; index < patch.length; index += 4) { if (!patch[index]) { clear++; } }
+      return clear >= 450;
+    }));
+    await id('tab-maintenance').click();
+    await id('background-transparency').press('Home');
     await id('language').locator('[role=combobox]').click();
     await id('language').locator('[data-value=pl]').click();
     check('All workspace tabs use the selected language', (await page.getByRole('tab').allTextContents()).join('|') === 'Statystyki|Wykresy|Ustawienia');

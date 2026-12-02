@@ -1,12 +1,14 @@
-.ss-workspace-nav { position:relative; flex:0 0 auto; padding:5rem 12rem 4rem; }
-.ss-workspace-nav .ss-workspaces { flex:0 0 auto; width:100%; margin:0; }
-.ss-workspaces .ss-workspace-tab { flex:1 1 0rem; }
+.ss-workspace-nav { position:relative; flex:0 1 auto; min-width:0; max-width:100%; margin:0 0 0 8rem; }
+.ss-workspace-nav .ss-workspaces { flex:0 0 auto; flex-wrap:wrap; width:auto; margin:0; }
+.ss-workspaces .ss-workspace-tab { flex:0 0 auto; padding-left:10rem; padding-right:10rem; }
+.ss-workspace-tab .ss-control-label { flex:0 0 auto; }
 .ss-statistics-workspace { position:relative; display:flex; flex:1; min-height:0; flex-direction:column; }
 .ss-show-workspace #ss-scrollbar, .ss-show-workspace #ss-scroll-top, .ss-show-workspace #ss-filter-loading, .ss-show-workspace #ss-reset { display:none !important; }
 .ss-workspace-scroll { position:relative; display:block; flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:14rem 12rem 16rem; }
 .ss-workspace-scroll::-webkit-scrollbar { width:9rem; }
 .ss-workspace-scroll::-webkit-scrollbar-thumb { background:#615b3c; border-radius:4rem; }
-.ss-graph-toolbar, .ss-chart-card, .ss-settings-card { display:block; min-width:0; padding:12rem; border:1rem solid #444831; border-radius:6rem; background:#1a1e13; }
+/* The window paints the camouflage and applies the background slider to it. */
+.ss-graph-toolbar, .ss-chart-card, .ss-settings-card { display:block; min-width:0; padding:12rem; border:1rem solid #444831; border-radius:6rem; }
 .ss-chart-card, .ss-configuration { margin-top:10rem; }
 .ss-graph-toolbar { position:relative; z-index:2; }
 .ss-workspace-switch { margin:0 0 8rem; }
@@ -36,7 +38,7 @@
 .ss-chart-title h2, .ss-settings-card h2 { display:block; margin:0; color:#f0e2b9; font-size:17rem; line-height:22rem; font-weight:bold; }
 .ss-chart-title p { display:block; margin:2rem 0 0; color:#b2b499; font-size:12rem; line-height:17rem; }
 .ss-chart-title p:empty { display:none; }
-.ss-chart-stage { position:relative; display:block; height:270rem; border:1rem solid #383d2b; border-radius:4rem; background:#13170f; }
+.ss-chart-stage { position:relative; display:block; height:270rem; border:1rem solid #383d2b; border-radius:4rem; }
 .ss-chart-stage.is-surface { height:274rem; }
 .ss-chart-canvas { display:block; width:100%; height:100%; outline:none; }
 .ss-chart-canvas:focus { outline:1rem solid #c1a159; outline-offset:-2rem; }

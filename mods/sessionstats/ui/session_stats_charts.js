@@ -79,7 +79,6 @@
         var edges = model.edges, hits = [];
         function x(slot) { return left + timeRatio(edges, sampleTime(edges, slot)) * (right - left); }
         function y(value) { return bottom - valueRatio(scale, value) * (bottom - top); }
-        ctx.fillStyle = '#171d13'; ctx.fillRect(left, top, right - left, bottom - top);
         for (var tick = scale.min, i = 0; tick <= scale.max + scale.step * 0.001 && i < 10; tick += scale.step, i += 1) {
             var gridY = y(tick);
             path(ctx, [{x:left,y:gridY},{x:right,y:gridY}], Math.abs(tick) < scale.step * 0.01 ? '#5b6147' : '#303928', 1);

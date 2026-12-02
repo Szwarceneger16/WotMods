@@ -50,7 +50,10 @@ module.exports=async ({browser,nativeHost,check})=>{
           const root=box(document.getElementById('grz-session-stats')),bar=box(document.getElementById('ss-titlebar'));
           const selectors=['.ss-title-identity','#ss-maximize','#ss-close'];
           const items=selectors.map(selector=>({selector,...box(document.querySelector(selector))}));
-          const tabs=[...document.querySelectorAll('#ss-workspaces .ss-workspace-tab')].map(tab=>box(tab));
+          const tabs=[...document.querySelectorAll('#ss-workspaces .ss-workspace-tab')].map(tab=>{
+            const rect=box(tab),label=box(tab.querySelector('.ss-control-label'));
+            return {...rect,before:label.left-rect.left,after:rect.right-label.right};
+          });
           const overflow=[],clipped=[];
           for(const node of document.querySelectorAll('#ss-titlebar *')) {
             const r=box(node);if(!r.width || !r.height || node.closest('.ss-select-options'))continue;
@@ -63,9 +66,10 @@ module.exports=async ({browser,nativeHost,check})=>{
           return {root,bar,items,tabs,overflow,clipped};
         },scale);
         const label=language+' at'+width+'px/'+(scale*100)+'%';
-        check('Window controls and the three tabs fit their own rows: '+label+': '+JSON.stringify(audit.overflow),
+        check('The three compact tabs fit inside the title bar with the window controls: '+label+': '+JSON.stringify(audit.overflow),
           audit.items.every(item=>item.width>0 && item.height>0) && audit.overflow.length===0 && audit.tabs.length===3 &&
-          audit.tabs.every(item=>item.width>0&&item.height>0&&item.top>=audit.bar.bottom-1&&item.right<=audit.root.right+1));
+          audit.tabs.every(item=>item.width>0&&item.height>0&&item.top>=audit.bar.top-1&&item.bottom<=audit.bar.bottom+1&&
+            item.right<=audit.items[1].left-1&&item.before>=9&&item.before<=12&&item.after>=9&&item.after<=12));
         const windowInk=await page.evaluate(()=>{
           function bounds(frame,pseudo) {
             const style=getComputedStyle(frame,pseudo);if(style.display==='none')return null;
@@ -110,8 +114,9 @@ module.exports=async ({browser,nativeHost,check})=>{
           await close.evaluate(button=>button.blur());
         }
         if(wide) {
-          check('Wide title and window controls share one row: '+label+': '+JSON.stringify(audit.items),
-            Math.min(...audit.items.map(item=>item.bottom))-Math.max(...audit.items.map(item=>item.top))>=15 && audit.bar.height<=51);
+          const line=[...audit.items,...audit.tabs];
+          check('Wide title, workspace tabs and window controls share one row: '+label+': '+JSON.stringify(line),
+            Math.min(...line.map(item=>item.bottom))-Math.max(...line.map(item=>item.top))>=15 && audit.bar.height<=51);
           check('Wide localized header text remains readable without clipping: '+label+': '+JSON.stringify(audit.clipped),audit.clipped.length===0);
         }
         await page.locator('#ss-group-battles').click();await frames(page);
