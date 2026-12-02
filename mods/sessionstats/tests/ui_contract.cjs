@@ -113,6 +113,7 @@ async function numericTextOverflow(page) {
 
 async function nativeHost(browser, options) {
   const native=await browser.newPage({viewport:options.initialViewport || {width:1440,height:900}});
+  if(options.clockStart!==undefined)await native.clock.install({time:options.clockStart});
   collectPageErrors(native);
   const snapshot=JSON.parse(JSON.stringify(fixtures.normal));
   snapshot.viewport=options.viewport || {width:1440,height:900};

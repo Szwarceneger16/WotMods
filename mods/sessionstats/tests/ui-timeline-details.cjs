@@ -600,49 +600,47 @@ module.exports = async function ({browser, nativeHost, check}) {
   await wide.close();
   await require('./ui-timeline-expansion.cjs')({browser,nativeHost,check});
 
+  const clockStart=Date.UTC(2026,10,1);
   for(const edge of ['nw','ne','sw','se','n','e','s','w']) {
     const resize=await nativeHost(browser, {
-      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},realTimers:true,
+      initialViewport:{width:1600,height:1100},viewport:{width:1600,height:1100,scale:1},
+      realTimers:true,clockStart,
     });
+    // Keep the resize clock and its scheduled callbacks on the same timeline.
+    await resize.clock.pauseAt(clockStart+60_000);
     const horizontal=/[ew]/.test(edge),vertical=/[ns]/.test(edge);
     const x=edge.includes('w') ? 6 : edge.includes('e') ? 694 : 350;
     const y=edge.includes('n') ? 6 : edge.includes('s') ? 724 : 365;
     const selector=edge==='se' ? '#ss-resize-grip' : '[data-corner="'+edge+'"]';
-    await resize.evaluate(() => {window.__resizeClock=100000;Date.now=()=>__resizeClock;});
     await resize.locator(selector).dispatchEvent('pointerdown',{button:0,pointerId:77,clientX:x,clientY:y});
-    await resize.evaluate(({edge,x,y}) => {
-      window.__resizeStart={x,y};
+    const movePointer=offset=>resize.evaluate(({edge,x,y,offset}) => {
       document.dispatchEvent(new PointerEvent('pointermove',{
-        pointerId:77,buttons:1,clientX:x+(edge.includes('w') ? -240 : 240),
-        clientY:y+(edge.includes('n') ? -160 : 160),bubbles:true,
+        pointerId:77,buttons:1,clientX:x+(edge.includes('w') ? -1 : 1)*(240+offset),
+        clientY:y+(edge.includes('n') ? -1 : 1)*(160+offset),bubbles:true,
       }));
-    },{edge,x,y});
+    },{edge,x,y,offset});
+    await movePointer(0);
+    await resize.clock.runFor(20);
     const firstWidth=horizontal ? 940 : 700,firstHeight=vertical ? 890 : 730;
-    await resize.waitForFunction(({width,height}) => __nativeSize[0]===width && __nativeSize[1]===height,
-      {width:firstWidth,height:firstHeight});
-    const beforeBurst=await resize.evaluate(edge => {
-      const before=__grzHelperCalls.resize;
-      for(const offset of [20,80]) {
-        __resizeClock=100000+offset;
-        document.dispatchEvent(new PointerEvent('pointermove',{
-          pointerId:77,buttons:1,clientX:__resizeStart.x+(edge.includes('w') ? -(240+offset) : 240+offset),
-          clientY:__resizeStart.y+(edge.includes('n') ? -(160+offset) : 160+offset),bubbles:true,
-        }));
-      }
-      return before;
-    },edge);
-    await resize.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    check('The first '+edge+' movement immediately updates the window size',
+      await resize.evaluate(({width,height}) => __nativeSize[0]===width && __nativeSize[1]===height,
+        {width:firstWidth,height:firstHeight}));
+    const beforeBurst=await resize.evaluate(() => __grzHelperCalls.resize);
+    await movePointer(20);
+    await resize.clock.runFor(60);
+    await movePointer(80);
+    await resize.clock.runFor(19);
     check('Rapid '+edge+' movement coalesces expensive sizing within its 100ms interval',
       await resize.evaluate(() => __grzHelperCalls.resize)===beforeBurst);
-    await resize.evaluate(edge => document.dispatchEvent(new PointerEvent('pointerup',{
-      pointerId:77,button:0,clientX:__resizeStart.x+(edge.includes('w') ? -320 : 320),
-      clientY:__resizeStart.y+(edge.includes('n') ? -240 : 240),bubbles:true,
-    })),edge);
+    await resize.evaluate(({edge,x,y}) => document.dispatchEvent(new PointerEvent('pointerup',{
+      pointerId:77,button:0,clientX:x+(edge.includes('w') ? -320 : 320),
+      clientY:y+(edge.includes('n') ? -240 : 240),bubbles:true,
+    })),{edge,x,y});
+    await resize.clock.runFor(40);
     const finalWidth=horizontal ? 1020 : 700,finalHeight=vertical ? 970 : 730;
-    await resize.waitForFunction(({width,height}) => __nativeSize[0]===width && __nativeSize[1]===height,
-      {width:finalWidth,height:finalHeight});
     check('Releasing '+edge+' flushes the latest movement and preserves the unused edge dimension',
       await resize.evaluate(({edge,width,height}) =>
+        __nativeSize[0]===width && __nativeSize[1]===height &&
         __grzCommands.some(command => command.action==='resize_begin' && command.corner===edge) &&
         __grzCommands.some(command => command.action==='resize_end') &&
         __grzCommands.some(command => command.action==='size_preference' && command.width===String(width) && command.height===String(height)),
