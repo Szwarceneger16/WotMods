@@ -158,22 +158,42 @@ function waitForSettle(page) {
       await openExitPreview(swapPage, errors);
       const model = prompt('pl', 5, 2, 360);
       const drawSwap = payload => swapPage.evaluate(data => window.GRZExitWait.update(data), payload);
-      const positions = () => swapPage.evaluate(() =>
-        Object.fromEntries(Array.from(document.querySelectorAll('#ew-bonus-order > li'),
-          row => [row.dataset.battle, row.getBoundingClientRect().top])));
+      const positions = () => swapPage.evaluate(() => window.exitRowPositions());
       const swapVia = direction => swapPage.locator('#ew-bonus-' + battles[1].id + '-' + direction)
         .evaluate(button => { button.focus(); button.click(); });
       await drawSwap(model);
       const [first, second, third] = battles.map(battle => battle.id);
       await swapPage.evaluate(() => {
-        window.originalRows = Array.from(document.querySelectorAll('#ew-bonus-order > li'));
+        const order = document.getElementById('ew-bonus-order');
+        window.exitRowPositions = () => Object.fromEntries(Array.from(order.children,
+          row => [row.dataset.battle, row.getBoundingClientRect().top]));
+        window.originalRows = Array.from(order.children);
         window.originalLabels = window.originalRows.map(row => row.querySelector('.ew-bonus-name'));
+        window.landingFrames = [];
+        const insert = order.insertBefore;
+        order.insertBefore = function (row, next) {
+          const result = insert.call(this, row, next);
+          window.landingFrames.push(window.exitRowPositions());
+          return result;
+        };
       });
       const assertSameRows = () => swapPage.evaluate(() => window.originalRows.every((row, at) =>
         row.parentNode === document.getElementById('ew-bonus-order') &&
         row.querySelector('.ew-bonus-name') === window.originalLabels[at]));
       const movingRows = () => swapPage.evaluate(() => Array.from(document.querySelectorAll('#ew-bonus-order > li'))
         .filter(row => row.style.transform).map(row => row.dataset.battle));
+      const landingFrames = [];
+      const assertLanding = async expected => {
+        landingFrames.push(expected);
+        assert.deepEqual(await swapPage.evaluate(() => window.landingFrames), landingFrames,
+          'the first layout after the DOM move is already at the resting positions');
+        assert.deepEqual(await positions(), expected);
+        assert.equal(await swapPage.evaluate(() => window.originalRows.every(row =>
+          getComputedStyle(row).transitionDuration === '0s' && row.getAnimations().length === 0)), true,
+        'no additional transform transition is active after landing');
+        await swapPage.clock.runFor(64);
+        assert.deepEqual(await positions(), expected, 'later frames keep the exact final positions');
+      };
       const initial = await positions();
       await swapVia('up');
       assert.deepEqual(Object.keys(await positions()), [first, second, third], 'the DOM order holds during the slide');
@@ -188,7 +208,7 @@ function waitForSettle(page) {
       await drawSwap({...model, pending_count:2});
       assert.deepEqual(await positions(), during, 'a status refresh preserves the running animation');
       await swapPage.clock.runFor(165);
-      assert.deepEqual(await positions(), {[second]:initial[first], [first]:initial[second], [third]:initial[third]});
+      await assertLanding({[second]:initial[first], [first]:initial[second], [third]:initial[third]});
       assert.equal(await assertSameRows(), true);
       assert.deepEqual(await movingRows(), []);
       assert.equal(await swapPage.evaluate(() => document.activeElement.id), 'ew-bonus-' + second + '-down');
@@ -201,7 +221,7 @@ function waitForSettle(page) {
       assert(returning[second] > initial[first] && returning[second] < initial[second]);
       assert.equal(returning[third], initial[third]);
       await swapPage.clock.runFor(165);
-      assert.deepEqual(await positions(), initial);
+      await assertLanding(initial);
       assert.equal(await assertSameRows(), true);
       await swapPage.emulateMedia({reducedMotion:'reduce'});
       await swapVia('up');
@@ -260,6 +280,8 @@ function waitForSettle(page) {
     await draw({...mousePrompt, pending_count:2, bonus:{...mousePrompt.bonus,
       battles:[{...battles[0], wn8:2250}, {...battles[1], wn8:0}, battles[2]]}});
     assert.equal(await list.locator('.ew-bonus-dragging').count(), 1, 'a result refresh keeps the gesture');
+    assert.equal(await list.locator('[data-battle]').first().evaluate(row =>
+      Number.parseFloat(getComputedStyle(row).transitionDuration) > 0), true);
     assert.equal(await rating.textContent(), 'WN8 2250');
     assert.equal(await rating.getAttribute('title'), '');
     assert.equal(await inkColor(figure), 'rgb(74, 146, 183)');
@@ -271,6 +293,8 @@ function waitForSettle(page) {
     await page.mouse.up();
     const draggedOrder = [battles[2], battles[0], battles[1]];
     await waitForSettle(page);
+    assert.equal(await list.locator('[data-battle]').first().evaluate(row =>
+      getComputedStyle(row).transitionDuration), '0s');
     assert.deepEqual(await labels(), draggedOrder.map(battle => battle.label));
     assert.equal(await choice(battles[0]).getAttribute('aria-checked'), 'true');
     assert.equal(await choice(battles[2]).getAttribute('aria-checked'), 'false');

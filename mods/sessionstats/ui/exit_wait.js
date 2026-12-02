@@ -101,27 +101,30 @@
         if (!animation) { return; }
         state.prioritySettle = null;
         if (animation.frame !== null) { window.cancelAnimationFrame(animation.frame); }
+        var complete = commit && animation.complete;
+        var focus = complete && priorityFocus(), scroll = complete ? priorityList.scrollTop : 0;
+        // Clear transforms and place the row together. Drag transitions are
+        // already off, and focus/scroll updates happen after the DOM move.
         animation.moves.forEach(function (move) { translateRow(move.row, 0); });
-        if (commit && animation.complete) { animation.complete(); }
-        animation.moves[0].row.getBoundingClientRect();
-        animation.moves.forEach(function (move) { move.row.style.transition = ''; });
+        if (complete) { complete(); }
         animation.front.classList.remove('ew-bonus-moving');
+        if (complete) {
+            restorePriorityFocus(focus);
+            if (priorityList.scrollTop !== scroll) { priorityList.scrollTop = scroll; }
+        }
     }
     function animatePriority(moves, front, complete) {
         var reducedMotion = typeof window.matchMedia === 'function' &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         moves = moves.filter(function (move) { return Math.abs(move.from - move.to) > 0.25; });
+        var animation = {frame:null, front:front, started:null, moves:moves, complete:complete};
+        state.prioritySettle = animation;
         if (reducedMotion || !moves.length) {
-            if (complete) { complete(); }
+            finishPriorityMotion(true);
             return;
         }
-        var animation = {frame:null, front:front, started:null, moves:moves, complete:complete};
-        moves.forEach(function (move) {
-            move.row.style.transition = 'none';
-            translateRow(move.row, move.from);
-        });
+        moves.forEach(function (move) { translateRow(move.row, move.from); });
         front.classList.add('ew-bonus-moving');
-        state.prioritySettle = animation;
         function frame() {
             if (state.prioritySettle !== animation) { return; }
             animation.frame = null;
@@ -156,11 +159,8 @@
         state.bonusOrder.splice(to, 0, id);
         prunePrioritySelections();
         animatePriority(moves, front, function () {
-            var focus = priorityFocus(), scroll = priorityList.scrollTop;
             priorityList.insertBefore(front, from < to ? rows[to].nextSibling : rows[to]);
             reordered.forEach(function (row, at) { syncPriorityControls(row, first + at); });
-            restorePriorityFocus(focus);
-            if (priorityList.scrollTop !== scroll) { priorityList.scrollTop = scroll; }
         });
     }
     function priorityRow(target, excludeButtons) {
@@ -246,6 +246,7 @@
         drag.y = y;
         if (!drag.active && Math.abs(y - drag.start) >= 5 * drag.scale) {
             drag.active = true;
+            priorityList.classList.add('ew-bonus-drag-live');
             drag.rows[drag.from].classList.add('ew-bonus-dragging');
         }
         if (!drag.active) { return; }
@@ -275,17 +276,14 @@
         if (drag.frame !== null) { window.cancelAnimationFrame(drag.frame); }
         if (!drag.active) { return; }
         var previous = animated ? visualTops(drag.rows) : null;
-        drag.rows.forEach(function (row) {
-            row.style.transition = 'none';
-            translateRow(row, 0);
-        });
+        priorityList.classList.remove('ew-bonus-drag-live');
+        drag.rows.forEach(function (row) { translateRow(row, 0); });
         drag.rows[drag.from].classList.remove('ew-bonus-dragging');
         if (previous) {
             drag.rows.forEach(function (row) {
                 previous[row.getAttribute('data-battle')] -= row.getBoundingClientRect().top;
             });
         }
-        drag.rows.forEach(function (row) { row.style.transition = ''; });
         if (commit && drag.from !== drag.to && validGeneration(drag.generation) &&
                 state.payload.state === 'prompt' && command()) {
             movePriority(drag.rows, drag.from, drag.to, previous);
@@ -375,8 +373,6 @@
         var list = priorityList, multiple = state.bonusOrder.length > 1;
         var limit = Math.min(state.bonusOrder.length, state.bonusQuota);
         prunePrioritySelections();
-        nodes['bonus-order-label'].style.display = multiple ? '' : 'none';
-        list.className = multiple ? (connected ? 'ew-bonus-sortable' : '') : 'ew-single-battle';
         var order = state.bonusOrder.map(function (id) { return battles[id]; });
         var labels = order.map(function (battle) { return [battle.id, battle.label]; }).sort();
         var key = JSON.stringify([generation, labels, limit, connected, messages.bonus_use,
@@ -391,6 +387,8 @@
         finishPriorityDrag(false, false);
         finishPriorityMotion(false);
         state.priorityKey = key;
+        nodes['bonus-order-label'].style.display = multiple ? '' : 'none';
+        list.className = multiple ? (connected ? 'ew-bonus-sortable' : '') : 'ew-single-battle';
         var scroll = list.scrollTop, focus = priorityFocus();
         list.textContent = '';
         order.forEach(function (battle, at) {

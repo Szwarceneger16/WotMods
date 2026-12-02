@@ -99,9 +99,9 @@ body { width: 540rem; }
   padding: 2rem 3rem;
 }
 #ew-bonus-order.ew-single-battle { margin-top: 6rem; }
-.ew-bonus-item { position: relative; margin: 0; padding: 0 0 5rem; }
+.ew-bonus-item { position: relative; margin: 0; padding: 0 0 5rem; transition: none; }
 .ew-bonus-item:last-child { padding-bottom: 0; }
-.ew-bonus-sortable > .ew-bonus-item { transition: transform 165ms cubic-bezier(.2, .75, .3, 1); }
+.ew-bonus-drag-live > .ew-bonus-item { transition: transform 165ms cubic-bezier(.2, .75, .3, 1); }
 .ew-bonus-row {
   display: flex;
   align-items: center;
@@ -145,7 +145,7 @@ body { width: 540rem; }
   box-shadow: 5rem 0 #b5b7ba, 0 5rem #b5b7ba, 5rem 5rem #b5b7ba, 0 10rem #b5b7ba, 5rem 10rem #b5b7ba;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ew-bonus-sortable > .ew-bonus-item { transition: none; }
+  .ew-bonus-drag-live > .ew-bonus-item { transition: none; }
 }
 .ew-bonus-name {
   flex: 1 1 auto;
