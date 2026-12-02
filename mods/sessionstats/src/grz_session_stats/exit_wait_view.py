@@ -205,6 +205,8 @@ class ExitWaitWindow(object):
                 battles.append(battle)
             quota = bonus['quota']
             bonus_count = caption('bonus_unavailable') if quota is None else caption('bonus_left', quota)
+            if quota is not None:
+                messages['bonus_to_assign'] = caption('bonus_to_assign', '{0}', '{1}')
             bonus = {'quota': quota, 'count': bonus_count, 'battles': battles}
         reason = caption('reason.' + spec['reason']) if spec['reason'] else ''
         size = views._dimensions(getattr(self._parent, 'size', None)) or (1024, 768)

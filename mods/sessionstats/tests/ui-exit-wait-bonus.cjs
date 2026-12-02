@@ -18,6 +18,7 @@ function prompt(language, generation, quota, width, suppliedBattles = battles) {
     'bonus_use', 'bonus_order', 'bonus_up', 'bonus_down'
   ].map(name => [name, get(name)]));
   messages.wn8 = catalog[language]['metric.wn8'];
+  if (quota !== null) { messages.bonus_to_assign = get('bonus_to_assign'); }
   return {
     state:'prompt', reason:'', generation, language, pending_count:suppliedBattles.length,
     title:get('title_prompt'), body:get('body_prompt'), messages,
@@ -69,6 +70,7 @@ function waitForSettle(page) {
 
     const draw = payload => page.evaluate(value => window.GRZExitWait.update(value), payload);
     const list = page.locator('#ew-bonus-order');
+    const bonusCount = () => page.locator('#ew-bonus-count').textContent();
     const checks = list.getByRole('checkbox');
     const choice = battle => page.locator('#ew-bonus-' + battle.id + '-use');
     const arrow = (battle, direction) => page.locator('#ew-bonus-' + battle.id + '-' + direction);
@@ -90,7 +92,7 @@ function waitForSettle(page) {
     assert.equal((await arrow(battles[2], 'up').boundingBox()).x, (await arrow(battles[1], 'up').boundingBox()).x);
     assert.equal(await checks.count(), 2);
     assert.equal(await checked(), 0);
-    assert.equal(await page.locator('#ew-bonus-count').textContent(), 'Pozostałe premie na dziś: 2');
+    assert.equal(await bonusCount(), 'Premie do przydzielenia: 2 z 2');
     const arrows = list.locator('.ew-bonus-move:not(:disabled) .ew-bonus-arrow');
     const mark = choice(battles[0]).locator('.ew-bonus-check-mark');
     assert.equal(await mark.count(), 1);
@@ -111,13 +113,16 @@ function waitForSettle(page) {
     await wait.click();
     assert.deepEqual(await lastAction(), {action:'wait', generation:'1'});
     await choice(battles[0]).click();
+    assert.equal(await bonusCount(), 'Premie do przydzielenia: 1 z 2');
     assert.equal(await mark.isVisible(), true);
     assert.equal(await mark.textContent(), '');
     assert.equal(await mark.evaluate(icon => getComputedStyle(icon).borderBottomWidth), '2px');
     await choice(battles[1]).click();
+    assert.equal(await bonusCount(), 'Premie do przydzielenia: 0 z 2');
     await wait.click();
     assert.deepEqual(await lastAction(), confirmation(1, battles, 2, battles.slice(0, 2)));
     await choice(battles[0]).click();
+    assert.equal(await bonusCount(), 'Premie do przydzielenia: 1 z 2');
     assert.equal(await mark.isVisible(), false);
     await wait.click();
     assert.deepEqual(await lastAction(), confirmation(1, battles, 2, [battles[1]]));
@@ -127,21 +132,27 @@ function waitForSettle(page) {
     assert.deepEqual(await labels(), rearranged.map(battle => battle.label));
     assert.equal(await choice(battles[1]).isVisible(), false);
     assert.equal(await checked(), 0);
+    assert.equal(await bonusCount(), 'Premie do przydzielenia: 2 z 2');
     await choice(battles[2]).click();
     await draw({...polish, pending_count:2});
+    assert.equal(await bonusCount(), 'Premie do przydzielenia: 1 z 2');
     assert.equal(await choice(battles[2]).getAttribute('aria-checked'), 'true');
     assert.deepEqual(await labels(), rearranged.map(battle => battle.label));
     await wait.click();
     assert.deepEqual(await lastAction(), confirmation(1, rearranged, 2, [battles[2]]));
+    await draw(prompt('pl', 1, 1, 360));
+    assert.equal(await checked(), 0);
+    assert.equal(await bonusCount(), 'Premie do przydzielenia: 1 z 1');
 
     await draw(prompt('pl', 2, 0, 360));
     assert.equal(await checks.count(), 0);
+    assert.equal(await bonusCount(), 'Premie do przydzielenia: 0 z 0');
     assert.equal(await list.getByRole('button').count(), 4);
     assert.deepEqual(await labels(), battles.map(battle => battle.label));
     await wait.click();
     assert.deepEqual(await lastAction(), {action:'wait', generation:'2'});
     await draw(prompt('pl', 2, null, 360));
-    assert.equal(await page.locator('#ew-bonus-count').textContent(), catalog.pl['exit_wait.bonus_unavailable']);
+    assert.equal(await bonusCount(), catalog.pl['exit_wait.bonus_unavailable']);
     assert.equal(await list.getByRole('button').count(), 4);
     await draw(prompt('pl', 3, 2, 360, [battles[0]]));
     assert.equal(await checks.count(), 1);
@@ -320,6 +331,7 @@ function waitForSettle(page) {
       assert.equal(await page.evaluate(() => document.activeElement.id), 'ew-bonus-' + battles[0].id + '-use');
       await page.keyboard.press('Space');
       assert.equal(await choice(battles[0]).getAttribute('aria-checked'), 'true');
+      assert.equal(await bonusCount(), value.messages.bonus_to_assign.replace('{0}', '1').replace('{1}', '2'));
       await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(() => document.activeElement.id), 'ew-bonus-' + battles[0].id + '-down');
       assert.equal(await list.getAttribute('aria-labelledby'), 'ew-bonus-use-label');

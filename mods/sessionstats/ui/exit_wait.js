@@ -76,7 +76,7 @@
             finishPriorityDrag(false, false);
             var extra = null;
             if (action === 'wait' && state.bonusQuota > 0) {
-                var selected = state.bonusOrder.filter(function (id) { return state.bonusSelected[id]; });
+                var selected = selectedBonusBattles();
                 if (selected.length) {
                     extra = {bonusOrder:state.bonusOrder.join(','), bonusQuota:state.bonusQuota,
                         bonusSelected:selected.join(',')};
@@ -167,6 +167,7 @@
         animatePriority(moves, front, function () {
             priorityList.insertBefore(front, from < to ? rows[to].nextSibling : rows[to]);
             reordered.forEach(function (slot, at) { syncPriorityControls(slot.row, first + at); });
+            paintBonusCount(state.payload.bonus);
         }, drag);
     }
     function priorityRow(target, excludeButtons) {
@@ -341,6 +342,18 @@
         var hint = typeof battle.wn8_hint === 'string' ? battle.wn8_hint : '';
         if (node.title !== hint) { node.title = hint; }
     }
+    function selectedBonusBattles() {
+        return state.bonusOrder.filter(function (id) { return state.bonusSelected[id]; });
+    }
+    function paintBonusCount(bonus) {
+        var count = bonus && bonus.count;
+        var template = state.payload.messages.bonus_to_assign;
+        if (bonus && bonus.quota !== null && typeof template === 'string') {
+            var available = state.bonusQuota - selectedBonusBattles().length;
+            count = template.replace('{0}', String(available)).replace('{1}', String(state.bonusQuota));
+        }
+        text(nodes['bonus-count'], count);
+    }
     function prunePrioritySelections() {
         state.bonusOrder.slice(state.bonusQuota).forEach(function (id) { delete state.bonusSelected[id]; });
     }
@@ -430,6 +443,7 @@
                     if (check.disabled) { return; }
                     state.bonusSelected[battle.id] = !state.bonusSelected[battle.id];
                     check.setAttribute('aria-checked', String(!!state.bonusSelected[battle.id]));
+                    paintBonusCount(state.payload.bonus);
                 };
                 checkSlot.appendChild(check);
                 row.appendChild(checkSlot);
@@ -501,9 +515,9 @@
         if (!connected || !state.bonusQuota) { state.bonusSelected = {}; }
         nodes.bonus.style.display = show ? '' : 'none';
         text(nodes['bonus-use-label'], value.messages.bonus_use);
-        text(nodes['bonus-count'], show ? bonus.count : '');
         text(nodes['bonus-order-label'], value.messages.bonus_order);
         renderPriority(battles, value.messages, value.generation, connected);
+        paintBonusCount(show ? bonus : null);
     }
     function update(input) {
         if (state.destroyed) { return false; }

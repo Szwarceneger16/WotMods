@@ -432,6 +432,7 @@ class ExitWaitRuntimeTests(unittest.TestCase):
         self.assertIsInstance(payload['pending_count'], int)
         self.assertEqual(payload['bonus']['quota'], 2)
         self.assertIn('2', payload['bonus']['count'])
+        self.assertEqual(payload['messages']['bonus_to_assign'], 'Premie do przydzielenia: {0} z {1}')
         rows = dict((battle['id'], battle) for battle in payload['bonus']['battles'])
         self.assertEqual(rows[self.arena]['wn8'], 980)
         self.assertEqual(payload['messages']['wn8'], 'WN8')
