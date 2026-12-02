@@ -16,8 +16,8 @@
 #ss-graph-order .ss-sorting { flex:0 0 auto; flex-wrap:wrap; width:100%; margin:0; }
 #ss-graph-order .ss-sorting > div { flex:0 0 auto; min-width:0; max-width:100%; margin:0 8rem 6rem 0; padding:0; }
 #ss-graph-order .ss-workspace-picker .ss-workspace-field { width:100%; min-width:0; margin:0; }
-.ss-graph-filter-probes { position:absolute; top:0; left:0; width:100%; height:0; visibility:hidden; overflow:hidden; pointer-events:none; }
-.ss-graph-filter-probes span { position:absolute; top:0; left:0; white-space:nowrap; }
+.ss-graph-filter-probes { position:absolute; top:0; left:-10000rem; width:100%; display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
+.ss-graph-filter-probes span { display:block; flex:0 0 auto; white-space:nowrap; }
 .ss-workspace-fields, .ss-config-fields { display:flex; flex-wrap:wrap; align-items:flex-start; margin:0 -4rem; }
 .ss-workspace-field { display:flex; flex-direction:column; flex:1 1 155rem; min-width:110rem; max-width:100%; margin:0 4rem 8rem; }
 .ss-workspace-field > label, .ss-workspace-field > .ss-field-caption { display:block; margin-bottom:4rem; color:#c2bda0; font-size:12rem; line-height:15rem; overflow-wrap:break-word; }

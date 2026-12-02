@@ -69,6 +69,7 @@
         var settings = {values:null, drafts:{}, patch:{}, section:'date_time', filter:'', feedback:null, error:false};
         var points = {page:0, action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
         var canvas = byId('chart-canvas'), filters = byId('sorting'), graphFields = [], fitQueued = false;
+        var filterProbes = null;
 
         function copyAngle() { return {yaw:charts.defaultAngle.yaw, pitch:charts.defaultAngle.pitch}; }
         function requestId() { sequence += 1; return session + sequence; }
@@ -186,6 +187,9 @@
             graphFields.forEach(function (field) { filters.removeChild(field); });
             graphFields = [];
         }
+        function removeFilterProbes() {
+            if (filterProbes) { filterProbes.parentNode.removeChild(filterProbes); filterProbes = null; }
+        }
         function measureFilterText(holder, source, value) {
             var probe = add(holder, node('span', '', value)), style = window.getComputedStyle(source);
             probe.style.fontFamily = style.fontFamily;
@@ -193,9 +197,13 @@
             probe.style.fontWeight = style.fontWeight;
             return probe;
         }
+        function filterFrame(callback) {
+            var schedule = window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); };
+            schedule.call(window, callback);
+        }
         function fitGraphFilters() {
-            var holder = add(byId('graph-order'), node('div', 'ss-graph-filter-probes'));
-            var targets = [], scale = api.scale() || 1;
+            var holder = filterProbes = add(byId('graph-order'), node('div', 'ss-graph-filter-probes'));
+            var targets = [];
             Array.prototype.forEach.call(filters.children, function (field) {
                 if (field.style.display === 'none') { return; }
                 var heading = field.querySelector('.ss-sort-caption'), label = field.querySelector('.ss-select-trigger .ss-control-label');
@@ -204,20 +212,28 @@
                 targets.push({field:field, editor:!!editor, heading:measureFilterText(holder, heading, heading.textContent),
                     value:measureFilterText(holder, label || editor, label ? label.textContent : editor.value)});
             });
-            // Read the intrinsic text boxes before assigning any field sizes.
-            var widths = targets.map(function (target) {
-                var heading = target.heading.getBoundingClientRect().width / scale;
-                var value = target.value.getBoundingClientRect().width / scale;
-                return Math.ceil(Math.max(heading + 2, value + (target.editor ? 18 : 32), target.editor ? 118 : 48));
+            // Gameface lays out newly inserted text on the next frame.
+            filterFrame(function () {
+                if (filterProbes !== holder || active !== 'graphs') { return; }
+                var scale = api.scale() || 1;
+                var widths = targets.map(function (target) {
+                    var heading = target.heading.getBoundingClientRect().width / scale;
+                    var value = target.value.getBoundingClientRect().width / scale;
+                    return heading > 0 ? Math.ceil(Math.max(heading + 2, value + (target.editor ? 18 : 32),
+                        target.editor ? 118 : 48)) : 0;
+                });
+                removeFilterProbes();
+                targets.forEach(function (target, index) {
+                    if (widths[index]) { target.field.style.width = widths[index] + 'rem'; }
+                });
             });
-            holder.parentNode.removeChild(holder);
-            targets.forEach(function (target, index) { target.field.style.width = widths[index] + 'rem'; });
         }
         function scheduleFilterFit() {
-            if (active !== 'graphs' || fitQueued) { return; }
+            if (active !== 'graphs') { return; }
+            removeFilterProbes();
+            if (fitQueued) { return; }
             fitQueued = true;
-            var schedule = window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); };
-            schedule.call(window, function () {
+            filterFrame(function () {
                 fitQueued = false;
                 if (active === 'graphs') { fitGraphFilters(); }
             });
@@ -752,6 +768,7 @@
             if (before === 'graphs') {
                 stopTurn(); retire('graph_catalog'); retire('graph_query');
                 if (account) { api.invoke('graph_cancel', {account_key:account}); }
+                removeFilterProbes();
                 clearGraphFields();
                 Array.prototype.forEach.call(filters.children, function (field) { field.style.width = ''; });
             }
@@ -885,6 +902,7 @@
             cleanup:function () {
                 active = 'statistics'; stopTurn(); Object.keys(requests).forEach(retire);
                 window.removeEventListener('resize', scheduleFilterFit);
+                removeFilterProbes();
                 points.pending = null; cancelTimer(points.timer);
             }};
     }
