@@ -64,10 +64,12 @@
         var session = 'panel-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-';
         var graph = {mode:'line', metric:'battle_wn8', statistic:'avg', direction:'desc', dimension:'vehicles',
             selection:{}, range:'week', interval:'day',
-            catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, view:defaultSurfaceView(), drag:null};
+            catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, pinned:null,
+            view:defaultSurfaceView(), drag:null};
         var settings = {values:null, drafts:{}, patch:{}, section:'window', filter:'', feedback:null, error:false};
         var points = {action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
-        var canvas = byId('chart-canvas'), filters = byId('sorting'), graphFields = [], fitQueued = false;
+        var canvas = byId('chart-canvas'), chartDetail = byId('chart-detail'), chartLegend = byId('chart-legend');
+        var filters = byId('sorting'), graphFields = [], fitQueued = false;
         var filterProbes = null;
         var pointViewport = byId('maintenance-points'), pointRail = byId('point-scrollbar');
         var pointThumb = byId('point-scrollbar-thumb'), pointDrag = null;
@@ -329,6 +331,12 @@
                 control.classList[current ? 'add' : 'remove']('is-active');
             });
             var pie = graph.mode === 'outcomes', surface = graph.mode === 'surface';
+            // Gameface lays out the detail strip in DOM order.
+            if (surface && chartDetail.nextElementSibling !== chartLegend) {
+                chartLegend.parentNode.insertBefore(chartDetail, chartLegend);
+            } else if (!surface && chartLegend.nextElementSibling !== chartDetail) {
+                chartLegend.parentNode.appendChild(chartDetail);
+            }
             api.renderGraphOrder(graph.dimension, pie ? 'win_rate' : graph.metric, graph.statistic,
                 graph.direction, graph.mode, !!graph.catalog);
             show(byId('chart-reset'), surface, 'flex');
@@ -374,10 +382,10 @@
             return {edges:edges, error:edges ? null : 'graphs.too_many'};
         }
         function graphStatus(key, args, retry) {
-            graph.model = null; graph.hits = []; graph.hit = null; charts.clear(canvas);
+            graph.model = null; graph.hits = []; graph.hit = graph.pinned = null; charts.clear(canvas);
             var message = byId('chart-state'); clear(message); clear(byId('chart-legend'));
             show(message, !!key || !!retry, 'flex');
-            byId('chart-detail').textContent = '';
+            chartDetail.textContent = ''; chartDetail.classList.remove('is-pinned');
             if (key) { add(message, node('span', '', t(key, args))); }
             if (retry) { button(message, t('page.retry'), retry); }
             canvas.setAttribute('aria-hidden', 'true'); canvas.setAttribute('tabindex', '-1');
@@ -503,13 +511,27 @@
         function detail(hit) {
             if (!graph.model) { return; }
             var model = graph.model, result = '';
+            var pinned = graph.pinned;
+            chartDetail.classList[pinned ? 'add' : 'remove']('is-pinned');
+            hit = pinned || hit;
             if (hit) {
                 var sample = hit.sample;
                 var name = hit.series.name;
                 if (hit.emphasis === 'both') { name = t('metric.min') + ' = ' + t('metric.max') + ' · ' + name; }
                 else if (hit.emphasis) { name = t('metric.' + hit.emphasis) + ' · ' + name; }
-                result = [name, api.date(model.edges[sample[0]], false), model.format(sample[1]),
-                    t('coverage.value', [api.number(sample[2]), api.number(sample[3])])].join(' · ');
+                var start = api.date(model.edges[sample[0]], false), value = model.format(sample[1]);
+                var coverage = t('coverage.value', [api.number(sample[2]), api.number(sample[3])]);
+                if (pinned) {
+                    clear(chartDetail);
+                    var label = add(chartDetail, node('div', 'ss-chart-callout'));
+                    var summary = add(label, node('div', 'ss-chart-callout-summary'));
+                    add(summary, node('span', '', name + ' · ' + model.title + ' '));
+                    add(summary, node('strong', 'ss-chart-callout-value', value));
+                    var period = start + ' – ' + api.date(model.edges[sample[0] + 1], false);
+                    add(label, node('div', 'ss-chart-callout-range', period + ' · ' + coverage));
+                    return;
+                }
+                result = [name, start, value, coverage].join(' · ');
             } else if (model.mode === 'surface') {
                 result = model.hasSurface === false ? t('graphs.surface_insufficient') :
                     t('graphs.surface_interpolated') + ' · ' + t('graphs.rotate');
@@ -518,7 +540,7 @@
                 var values = model.series[0].outcomes;
                 result = t('coverage.value', [api.number(values[0] + values[1] + values[2]), api.number(values.reduce(function (a, b) { return a + b; }, 0))]);
             } else { result = t('graphs.inspect'); }
-            byId('chart-detail').textContent = result;
+            chartDetail.textContent = result;
         }
         function redrawAfterLayout() {
             // Gameface may lay out the 3D legend or wrapped filters one frame later.
@@ -531,17 +553,33 @@
             graph.frame = schedule.call(window, function () {
                 graph.frame = null;
                 if (active !== 'graphs' || !graph.model) { return; }
-                var hits = charts.paint(canvas, graph.model, graph.view, graph.hit, api.scale());
+                var hits = charts.paint(canvas, graph.model, graph.view, graph.hit, api.scale(), graph.pinned);
                 if (hits === null) { graphStatus('graphs.renderer_error'); }
                 else {
                     graph.hits = hits;
-                    if (graph.model.hasSurface === false && !graph.hit) { detail(null); }
+                    if (graph.model.hasSurface === false && !graph.hit && !graph.pinned) { detail(null); }
                 }
             });
         }
         function highlight(hit) {
             if (graph.hit && hit && graph.hit.sample === hit.sample || graph.hit === hit) { return; }
             graph.hit = hit; detail(hit); redrawAfterLayout();
+        }
+        function pinPoint(hit) {
+            if (hit && graph.pinned && hit.sample === graph.pinned.sample) { hit = null; }
+            if (hit === graph.pinned) { return; }
+            graph.pinned = hit; graph.hit = null; detail(null); redrawAfterLayout();
+        }
+        function pointAt(event) {
+            var bounds = canvas.getBoundingClientRect(), scale = api.scale() || 1;
+            var nearest = null, distance = 144, x = (event.clientX - bounds.left) / scale, y = (event.clientY - bounds.top) / scale;
+            graph.hits.forEach(function (point) {
+                var dx = point.x - x, dy = point.y - y, squared = dx * dx + dy * dy;
+                if (squared < distance || (squared === distance && nearest && point.depth > nearest.depth)) {
+                    distance = squared; nearest = point;
+                }
+            });
+            return nearest;
         }
         function openGraphs(force) {
             if (active !== 'graphs') { return; }
@@ -886,8 +924,7 @@
         }
         function startTurn(event) {
             if (!graph.model || graph.model.mode !== 'surface' || event.button !== 0) { return; }
-            graph.drag = {x:event.clientX, y:event.clientY};
-            canvas.classList.add('is-turning');
+            graph.drag = {x:event.clientX, y:event.clientY, moved:false};
             document.addEventListener('mousemove', turn);
             document.addEventListener('mouseup', stopTurn);
             window.addEventListener('blur', stopTurn);
@@ -918,14 +955,22 @@
             if (!graph.drag) { return; }
             if (typeof event.buttons === 'number' && !(event.buttons & 1)) { stopTurn(); return; }
             var scale = api.scale() || 1;
-            rotate((event.clientX - graph.drag.x) * 0.012 / scale, (event.clientY - graph.drag.y) * 0.012 / scale);
+            var dx = (event.clientX - graph.drag.x) / scale, dy = (event.clientY - graph.drag.y) / scale;
+            if (!graph.drag.moved && dx * dx + dy * dy < 16) { return; }
+            graph.drag.moved = true; canvas.classList.add('is-turning');
+            rotate(dx * 0.012, dy * 0.012);
             graph.drag.x = event.clientX; graph.drag.y = event.clientY;
         }
-        function stopTurn() {
+        function stopTurn(event) {
+            var drag = graph.drag;
             graph.drag = null; canvas.classList.remove('is-turning');
             document.removeEventListener('mousemove', turn);
             document.removeEventListener('mouseup', stopTurn);
             window.removeEventListener('blur', stopTurn);
+            if (drag && !drag.moved && event && event.type === 'mouseup' && event.button === 0 &&
+                    event.target === canvas && graph.model && graph.model.mode === 'surface') {
+                pinPoint(pointAt(event));
+            }
         }
         TABS.forEach(function (tab, index) {
             var control = byId('tab-' + tab);
@@ -959,14 +1004,7 @@
         canvas.addEventListener('wheel', zoomSurface);
         canvas.onmousedown = startTurn;
         canvas.onmousemove = function (event) {
-            if (graph.drag || !graph.model) { return; }
-            var bounds = canvas.getBoundingClientRect(), scale = api.scale() || 1;
-            var nearest = null, distance = 144, x = (event.clientX - bounds.left) / scale, y = (event.clientY - bounds.top) / scale;
-            graph.hits.forEach(function (point) {
-                var dx = point.x - x, dy = point.y - y, squared = dx * dx + dy * dy;
-                if (squared < distance) { distance = squared; nearest = point; }
-            });
-            highlight(nearest);
+            if (!graph.drag && graph.model && !graph.pinned) { highlight(pointAt(event)); }
         };
         canvas.onmouseleave = function () { if (!graph.drag) { highlight(null); } };
         canvas.onkeydown = function (event) {
@@ -987,6 +1025,7 @@
             pointBusy:function () { return !!points.pending; },
             reload:function () { if (active === 'graphs') { openGraphs(true); } if (active === 'maintenance') { openSettings(); } },
             escape:function () {
+                if (active === 'graphs' && graph.pinned) { pinPoint(null); return true; }
                 if (active === 'maintenance' && points.action && !points.pending) { stopPointEdit(); return true; }
                 return false;
             },

@@ -314,6 +314,7 @@ module.exports = async ({browser, check}) => {
     await page.mouse.move(box.x + 250, box.y + 130); await page.mouse.down();
     await page.mouse.move(box.x + 310, box.y + 165, {steps:7}); await page.mouse.up();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() !== before, original);
+    check('Dragging the surface does not pin a point on mouse release', !await page.locator('.ss-chart-callout').count());
     await id('chart-reset').click();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() === before, original);
     check('Dragging changes the surface projection and Reset restores it', true);
@@ -382,6 +383,59 @@ module.exports = async ({browser, check}) => {
       await id('graphs').evaluate(panel => panel.scrollTop) === scrollBefore);
     await largePanel.evaluate(style => style.remove());
     await page.setViewportSize(viewportBeforeResize); await ready();
+    await page.evaluate(() => {
+      const {paint} = window.GRZSessionStatsCharts;
+      const ctx = document.getElementById('ss-chart-canvas').getContext('2d');
+      const {moveTo, lineTo, stroke} = ctx;
+      let path, leader;
+      ctx.moveTo = function (x, y) { path = [[x, y]]; return moveTo.call(this, x, y); };
+      ctx.lineTo = function (x, y) { path.push([x, y]); return lineTo.call(this, x, y); };
+      ctx.stroke = function () {
+        if (this.strokeStyle === '#f4d28d') leader = path;
+        return stroke.call(this);
+      };
+      window.GRZSessionStatsCharts.paint = function (canvas, model) {
+        leader = null;
+        const hits = paint.apply(this, arguments);
+        const max = model.mode === 'surface' && hits.find(hit => ['max','both'].includes(hit.emphasis));
+        if (max) {
+          window.__surfaceNote = {x:max.x, y:max.y, name:max.series.name, title:model.title,
+            value:model.format(max.sample[1]), covered:max.sample[2], total:max.sample[3], leader};
+        }
+        return hits;
+      };
+    });
+    await id('chart-reset').click();
+    await page.waitForFunction(() => window.__surfaceNote);
+    const note = () => page.evaluate(() => window.__surfaceNote);
+    const selected = await note(), selectedCanvas = await id('chart-canvas').boundingBox();
+    await page.mouse.click(selectedCanvas.x + selected.x, selectedCanvas.y + selected.y);
+    const callout = page.locator('.ss-chart-callout');
+    await callout.waitFor();
+    await page.waitForFunction(() => window.__surfaceNote.leader?.length === 2);
+    const labelBounds = await callout.boundingBox(), labelText = await callout.textContent();
+    const pinnedCanvas = await id('chart-canvas').boundingBox();
+    const coverage = catalogs.pl['coverage.value'].replace('{0}', selected.covered).replace('{1}', selected.total);
+    check('Clicking a measured point pins the series, metric, full value, time range and coverage outside the plot',
+      labelText.includes(selected.name) && labelText.includes(selected.title) && labelText.includes(coverage) &&
+      /\d{2}:\d{2}.*–.*\d{2}:\d{2}/.test(labelText) &&
+      await callout.locator('.ss-chart-callout-value').textContent() === selected.value &&
+      labelBounds.y >= pinnedCanvas.y + pinnedCanvas.height - 1 && pinnedCanvas.height === selectedCanvas.height);
+    await id('chart-canvas').press('ArrowRight');
+    await page.waitForFunction(previous => window.__surfaceNote.x !== previous, selected.x);
+    const rotated = await note();
+    await page.mouse.move(pinnedCanvas.x + 20, pinnedCanvas.y + 20);
+    await page.mouse.wheel(0, -120);
+    await page.waitForFunction(previous => window.__surfaceNote.x !== previous, rotated.x);
+    const moved = await note();
+    check('The leader tracks the same point through rotation and zoom, meeting the label at the plot edge',
+      moved.leader[0][0] === moved.x && moved.leader[0][1] === moved.y &&
+      Math.abs(moved.leader[1][0] + pinnedCanvas.x - labelBounds.x - labelBounds.width / 2) <= 1 &&
+      moved.leader[1][1] === pinnedCanvas.height && await callout.textContent() === labelText);
+    await id('chart-canvas').press('Escape');
+    await callout.waitFor({state:'detached'});
+    await page.waitForFunction(() => window.__surfaceNote.leader === null);
+    check('Escape dismisses the point label and its leader', true);
     await id('chart-reset').click();
     check('The WN8 color scale ends with the original purple swatch', await heightScaleTop() === '90,49,117');
     await id('tab-maintenance').click();

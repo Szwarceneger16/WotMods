@@ -369,7 +369,7 @@
             if (!dense) { dot(ctx, point, 1.75, point.color); }
         }
     }
-    function drawSurface(ctx, width, height, model, scale, view) {
+    function drawSurface(ctx, width, height, model, scale, view, selection) {
         var mesh = model.mesh || (model.mesh = surfaceMesh(model, scale)), edges = model.edges;
         var floor = SURFACE.floor, top = SURFACE.top, extent = SURFACE.width, length = SURFACE.length;
         var plotWidth = Math.max(1, width - 92);
@@ -434,9 +434,19 @@
         // The palette stays readable when zoomed geometry extends past the plot.
         ctx.clearRect(plotWidth, 0, width - plotWidth, height);
         paintHeightScale(ctx, width, height, model);
-        return hits.filter(function (point) {
-            return point.x >= 0 && point.x < plotWidth && point.y >= 0 && point.y < height;
+        var selected = null;
+        var visible = hits.filter(function (point) {
+            if (point.x < 0 || point.x >= plotWidth || point.y < 0 || point.y >= height) { return false; }
+            if (selection && selection.sample === point.sample) { selected = point; }
+            return true;
         });
+        if (selected) {
+            var leader = [selected, {x:width / 2, y:height}];
+            path(ctx, leader, '#17190f', 3.2);
+            path(ctx, leader, '#f4d28d', 1.25);
+            dot(ctx, selected, 5.2, '#fff0c8'); dot(ctx, selected, 3.1, selected.color);
+        }
+        return visible;
     }
     function drawOutcomes(ctx, width, height, values, rate, caption) {
         var known = values[0] + values[1] + values[2];
@@ -460,7 +470,7 @@
             if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
         } catch (error) { /* The chart can still expose its legend and status. */ }
     }
-    function paint(canvas, model, view, active, nativeScale) {
+    function paint(canvas, model, view, active, nativeScale, selection) {
         var bounds = canvas.getBoundingClientRect();
         if (bounds.width < 120 || bounds.height < 80) { return []; }
         var logicalScale = nativeScale || 1, width = bounds.width / logicalScale, height = bounds.height / logicalScale;
@@ -478,7 +488,7 @@
                 return [];
             }
             var scale = domain(model);
-            var hits = model.mode === 'surface' ? drawSurface(ctx, width, height, model, scale, view) :
+            var hits = model.mode === 'surface' ? drawSurface(ctx, width, height, model, scale, view, selection) :
                 drawLine(ctx, width, height, model, scale);
             hits.forEach(function (hit) {
                 if (active && hit.series.id === active.series.id && hit.sample[0] === active.sample[0]) {

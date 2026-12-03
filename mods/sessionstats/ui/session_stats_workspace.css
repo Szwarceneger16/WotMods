@@ -61,6 +61,14 @@
 .ss-chart-extreme .ss-chart-swatch { border-radius:50%; }
 .ss-chart-detail { display:block; min-height:18rem; margin-top:5rem; color:#b2b499; overflow-wrap:break-word; font-size:12rem; line-height:17rem; }
 .ss-chart-detail:empty { display:none; }
+#ss-graphs.is-surface .ss-chart-detail { min-height:46rem; margin-top:0; }
+#ss-graphs.is-surface .ss-chart-detail:not(.is-pinned) { padding-top:5rem; }
+#ss-graphs.is-surface .ss-chart-detail.is-pinned { display:flex; justify-content:center; align-items:flex-start; }
+.ss-chart-callout { min-width:0; max-width:100%; padding:4rem 10rem; border:1rem solid #a48a56; border-radius:4rem; background:#262919; color:#e7dfc2; }
+.ss-chart-callout-summary { display:flex; flex-wrap:wrap; align-items:center; }
+.ss-chart-callout-summary span { display:block; min-width:0; margin-right:6rem; }
+.ss-chart-callout-value { display:block; flex:0 0 auto; color:#ffe1a0; }
+.ss-chart-callout-range { color:#c2bda0; }
 .ss-settings-card h2 { margin-bottom:9rem; }
 .ss-time-point-create { display:flex; flex-wrap:wrap; align-items:flex-start; margin:0 -4rem; }
 .ss-time-point-create > div { min-width:0; max-width:100%; margin:0 4rem 8rem; }
