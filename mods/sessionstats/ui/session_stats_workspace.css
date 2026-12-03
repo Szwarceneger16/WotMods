@@ -53,6 +53,7 @@
 .ss-chart-canvas:focus { outline:1rem solid #c1a159; outline-offset:-2rem; }
 .ss-chart-canvas.is-surface { position:absolute; top:0; left:0; cursor:grab; }
 .ss-chart-canvas.is-turning { cursor:grabbing; }
+.ss-chart-annotation { position:absolute; top:0; left:0; pointer-events:none; }
 .ss-chart-state { position:absolute; top:0; bottom:0; left:0; right:0; display:flex; align-items:center; justify-content:center; flex-direction:column; padding:14rem; text-align:center; color:#cec7a6; font-size:13rem; }
 .ss-chart-state:empty { display:none; }
 .ss-chart-state .ss-button { margin-top:10rem; }

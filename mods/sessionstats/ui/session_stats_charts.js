@@ -6,6 +6,8 @@
     var OUTCOMES = ['#85b478', '#cd826d', '#c2aa63'];
     var EXTREME_COLORS = {min:'#85c9ff', max:'#ffdf66', both:'#ffdf66'};
     var SURFACE = {floor:-0.72, top:1.04, width:1.60, length:1.32};
+    var MOVING_FACE_BUDGET = 360;
+    var MOVING_SUBDIVISIONS = 3;
     var TAU = Math.PI * 2;
 
     function path(ctx, points, stroke, width, fill) {
@@ -213,8 +215,8 @@
         return 'rgb(' + channels(color).map(function (channel) { return Math.round(channel * light); }).join(',') + ')';
     }
     function surfaceDepth(time) { return (time * 2 - 1) * SURFACE.length; }
-    function refineTimes(times, curves) {
-        var maximum = 600;
+    function refineTimes(times, curves, maximum) {
+        maximum = maximum || 600;
         for (var pass = 0; pass < 3 && times.length < maximum; pass += 1) {
             var candidates = [];
             for (var index = 1; index < times.length; index += 1) {
@@ -240,8 +242,22 @@
         }
         return times;
     }
-    function surfaceMesh(model, scale) {
-        var edges = model.edges, count = model.series.length, columns = [], sampleTimes = [];
+    function orderedTimes(times) {
+        times.sort(function (a, b) { return a - b; });
+        return times.filter(function (time, index) { return !index || time - times[index - 1] > 1e-8; });
+    }
+    function movingTimes(times, anchors, curves, limit) {
+        if (times.length <= limit) { return refineTimes(times, curves, limit); }
+        // Keep each series' limits and the extrema, then sample the rest at even intervals.
+        var reduced = orderedTimes(anchors);
+        var remaining = limit - reduced.length;
+        for (var index = 0; index < remaining; index += 1) {
+            reduced.push(times[Math.floor((index + 0.5) * times.length / remaining)]);
+        }
+        return refineTimes(orderedTimes(reduced), curves, limit);
+    }
+    function surfaceMesh(model, scale, moving) {
+        var edges = model.edges, count = model.series.length, columns = [], sampleTimes = [], anchors = [];
         var floor = SURFACE.floor, rise = SURFACE.top - floor, width = SURFACE.width;
         var mesh = {vertices:[], faces:[], samples:[], columns:columns};
         var extremes = model.extrema;
@@ -269,6 +285,7 @@
                 mesh.samples.push({point:vertex(column, value, time), sample:sample, series:series,
                     color:emphasis ? EXTREME_COLORS[emphasis] : palette.color(sample[1]), emphasis:emphasis});
                 sampleTimes.push(time);
+                if (moving && emphasis) { anchors.push(time); }
                 return [time, value];
             });
             if (!points.length) { return cubicCurve(points); }
@@ -277,16 +294,21 @@
             var lower = timeRatio(edges, edges[available[0][0]]);
             var upper = timeRatio(edges, edges[available[available.length - 1][0] + 1]);
             sampleTimes.push(lower, upper);
+            if (moving) { anchors.push(lower, upper); }
             return cubicCurve(points, lower, upper);
         });
         if (!sampleTimes.length) { return mesh; }
-        sampleTimes.sort(function (a, b) { return a - b; });
-        var start = sampleTimes[0], span = sampleTimes[sampleTimes.length - 1] - start;
-        for (var i = 0; i <= 60; i += 1) { sampleTimes.push(start + span * i / 60); }
-        sampleTimes.sort(function (a, b) { return a - b; });
-        var times = sampleTimes.filter(function (time, index) { return !index || time - sampleTimes[index - 1] > 1e-8; });
-        times = refineTimes(times, curves);
-        var subdivisions = Math.max(1, Math.min(16, Math.floor(3000 / Math.max(1, (times.length - 1) * (count - 1)))));
+        var times = orderedTimes(sampleTimes), subdivisions;
+        if (moving) {
+            var limit = Math.min(61, 1 + Math.floor(MOVING_FACE_BUDGET / (MOVING_SUBDIVISIONS * Math.max(1, count - 1))));
+            times = movingTimes(times, anchors, curves, limit);
+            subdivisions = MOVING_SUBDIVISIONS;
+        } else {
+            var start = times[0], span = times[times.length - 1] - start;
+            for (var i = 0; i <= 60; i += 1) { times.push(start + span * i / 60); }
+            times = refineTimes(orderedTimes(times), curves);
+            subdivisions = Math.max(1, Math.min(16, Math.floor(3000 / Math.max(1, (times.length - 1) * (count - 1)))));
+        }
         var previous = null, previousValues = null, previousTime = null;
         times.forEach(function (time) {
             var values = curves.map(function (evaluate) { return evaluate(time); });
@@ -369,8 +391,8 @@
             if (!dense) { dot(ctx, point, 1.75, point.color); }
         }
     }
-    function drawSurface(ctx, width, height, model, scale, view, selection) {
-        var mesh = model.mesh || (model.mesh = surfaceMesh(model, scale)), edges = model.edges;
+    function drawSurface(ctx, width, height, model, mesh, view, moving) {
+        var edges = model.edges;
         var floor = SURFACE.floor, top = SURFACE.top, extent = SURFACE.width, length = SURFACE.length;
         var plotWidth = Math.max(1, width - 92);
         var project = projectSurface(plotWidth, height, view);
@@ -390,21 +412,30 @@
         mesh.columns.forEach(function (column) {
             path(ctx, [project(column, floor, -length), project(column, floor, length)], '#343e30', 1);
         });
-        var projected = mesh.vertices.map(function (point) { return project(point.x, point.y, point.z); });
+        var projected = mesh.vertices.map(function (point) {
+            var screen = project(point.x, point.y, point.z);
+            screen.outside = (screen.x < 0 ? 1 : screen.x >= plotWidth ? 2 : 0) |
+                (screen.y < 0 ? 4 : screen.y >= height ? 8 : 0);
+            return screen;
+        });
         var hits = mesh.samples.map(function (entry) {
             var point = projected[entry.point.index];
             point.series = entry.series; point.sample = entry.sample; point.color = entry.color; point.emphasis = entry.emphasis;
             return point;
         });
-        var painted = mesh.faces.map(function (face) {
+        var painted = [];
+        mesh.faces.forEach(function (face) {
             var points = face.corners.map(function (index) { return projected[index]; });
-            return {points:points, ink:face.ink, depth:(points[0].depth + points[1].depth + points[2].depth + points[3].depth) / 4};
+            if (points[0].outside & points[1].outside & points[2].outside & points[3].outside) { return; }
+            painted.push({points:points, ink:face.ink, depth:(points[0].depth + points[1].depth + points[2].depth + points[3].depth) / 4});
         });
         var dense = hits.length > 200, markerCells = Object.create(null);
-        hits.forEach(function (point) {
+        var visible = hits.filter(function (point) { return !point.outside; });
+        var cellSize = moving ? 16 : 7;
+        visible.forEach(function (point) {
             if (point.emphasis) { return; }
             if (!dense) { painted.push({marker:point, depth:point.depth + 0.03}); return; }
-            var cell = Math.round(point.x / 7) + ':' + Math.round(point.y / 7);
+            var cell = Math.round(point.x / cellSize) + ':' + Math.round(point.y / cellSize);
             if (!markerCells[cell] || point.depth > markerCells[cell].depth) { markerCells[cell] = point; }
         });
         Object.keys(markerCells).forEach(function (key) {
@@ -412,10 +443,12 @@
         });
         painted.sort(function (a, b) { return a.depth - b.depth; });
         painted.forEach(function (layer) {
-            if (layer.marker) { paintMeasurement(ctx, layer.marker, dense); }
-            else { path(ctx, layer.points, layer.ink, 0.75, layer.ink); }
+            if (layer.marker) {
+                if (moving) { dot(ctx, layer.marker, dense ? 2 : 2.8, '#f4eccd'); }
+                else { paintMeasurement(ctx, layer.marker, dense); }
+            } else { path(ctx, layer.points, moving ? null : layer.ink, 0.75, layer.ink); }
         });
-        hits.forEach(function (point) { if (point.emphasis) { paintMeasurement(ctx, point, false); } });
+        visible.forEach(function (point) { if (point.emphasis) { paintMeasurement(ctx, point, false); } });
         model.hasSurface = mesh.faces.length > 0;
         var lastMark = null;
         mesh.columns.forEach(function (column, index) {
@@ -434,18 +467,6 @@
         // The palette stays readable when zoomed geometry extends past the plot.
         ctx.clearRect(plotWidth, 0, width - plotWidth, height);
         paintHeightScale(ctx, width, height, model);
-        var selected = null;
-        var visible = hits.filter(function (point) {
-            if (point.x < 0 || point.x >= plotWidth || point.y < 0 || point.y >= height) { return false; }
-            if (selection && selection.sample === point.sample) { selected = point; }
-            return true;
-        });
-        if (selected) {
-            var leader = [selected, {x:width / 2, y:height}];
-            path(ctx, leader, '#17190f', 3.2);
-            path(ctx, leader, '#f4d28d', 1.25);
-            dot(ctx, selected, 5.2, '#fff0c8'); dot(ctx, selected, 3.1, selected.color);
-        }
         return visible;
     }
     function drawOutcomes(ctx, width, height, values, rate, caption) {
@@ -470,32 +491,79 @@
             if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
         } catch (error) { /* The chart can still expose its legend and status. */ }
     }
-    function paint(canvas, model, view, active, nativeScale, selection) {
+    function beginPaint(canvas, width, height, ratio) {
+        var pixels = Math.round(width * ratio), lines = Math.round(height * ratio);
+        if (canvas.width !== pixels) { canvas.width = pixels; }
+        if (canvas.height !== lines) { canvas.height = lines; }
+        var ctx = canvas.getContext('2d');
+        if (!ctx) { return null; }
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        return ctx;
+    }
+    function paintSurface(canvas, width, height, ratio, model, view, moving) {
+        var cacheKey = moving ? 'movingMesh' : 'mesh';
+        var mesh = model[cacheKey] || (model[cacheKey] = surfaceMesh(model, domain(model), moving));
+        var frame = model.surfaceFrame;
+        if (frame && frame.canvas === canvas && frame.mesh === mesh && frame.width === width &&
+                frame.height === height && frame.ratio === ratio && frame.yaw === view.yaw &&
+                frame.pitch === view.pitch && frame.zoom === view.zoom) {
+            return frame.hits;
+        }
+        var ctx = beginPaint(canvas, width, height, ratio);
+        if (!ctx) { return null; }
+        var hits = drawSurface(ctx, width, height, model, mesh, view, moving);
+        model.surfaceFrame = {canvas:canvas, mesh:mesh, width:width, height:height, ratio:ratio,
+            yaw:view.yaw, pitch:view.pitch, zoom:view.zoom, hits:hits};
+        return hits;
+    }
+    function paintSurfaceAnnotation(canvas, width, height, ratio, hits, active, selection) {
+        var target = selection || active, point = null;
+        if (target) {
+            for (var i = 0; i < hits.length; i += 1) {
+                if (hits[i].sample === target.sample) { point = hits[i]; break; }
+            }
+        }
+        if (!point) {
+            if (canvas.style.display !== 'none') { canvas.style.display = 'none'; }
+            return;
+        }
+        if (canvas.style.display !== 'block') { canvas.style.display = 'block'; }
+        var ctx = beginPaint(canvas, width, height, ratio);
+        if (!ctx) { return; }
+        if (selection) {
+            var leader = [point, {x:width / 2, y:height}];
+            path(ctx, leader, '#17190f', 3.2);
+            path(ctx, leader, '#f4d28d', 1.25);
+        }
+        dot(ctx, point, 5.2, '#fff0c8'); dot(ctx, point, 3.1, point.color);
+    }
+    function paint(canvas, model, view, active, nativeScale, surface) {
         var bounds = canvas.getBoundingClientRect();
         if (bounds.width < 120 || bounds.height < 80) { return []; }
         var logicalScale = nativeScale || 1, width = bounds.width / logicalScale, height = bounds.height / logicalScale;
         var ratio = Math.min(2, (window.devicePixelRatio || 1)) * logicalScale;
         try {
-            var pixels = Math.round(width * ratio), lines = Math.round(height * ratio);
-            if (canvas.width !== pixels) { canvas.width = pixels; }
-            if (canvas.height !== lines) { canvas.height = lines; }
-            var ctx = canvas.getContext('2d');
+            if (model.mode === 'surface') {
+                var hits = paintSurface(canvas, width, height, ratio, model, view, surface && surface.moving);
+                if (hits && surface && surface.annotation) {
+                    paintSurfaceAnnotation(surface.annotation, width, height, ratio, hits, active, surface.selection);
+                }
+                return hits;
+            }
+            var ctx = beginPaint(canvas, width, height, ratio);
             if (!ctx) { return null; }
-            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-            ctx.clearRect(0, 0, width, height);
             if (model.mode === 'outcomes') {
                 drawOutcomes(ctx, width, height, model.series[0].outcomes, model.format, model.title);
                 return [];
             }
-            var scale = domain(model);
-            var hits = model.mode === 'surface' ? drawSurface(ctx, width, height, model, scale, view, selection) :
-                drawLine(ctx, width, height, model, scale);
-            hits.forEach(function (hit) {
+            var lineHits = drawLine(ctx, width, height, model, domain(model));
+            lineHits.forEach(function (hit) {
                 if (active && hit.series.id === active.series.id && hit.sample[0] === active.sample[0]) {
                     dot(ctx, hit, 5.2, '#fff0c8'); dot(ctx, hit, 3.1, hit.color || hit.series.color);
                 }
             });
-            return hits;
+            return lineHits;
         } catch (error) { return null; }
     }
 

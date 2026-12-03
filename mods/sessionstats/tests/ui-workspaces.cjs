@@ -64,6 +64,25 @@ module.exports = async ({browser, check}) => {
         customWN8.color(2900) === '#aaccee' && customWN8.color(600) === color(600) &&
         customWN8.color(300) === color(300);
     }));
+    check('The moving mesh stays bounded for 480 buckets and five series while retaining the measurements and their extrema', await page.evaluate(() => {
+      const charts = window.GRZSessionStatsCharts;
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'position:absolute;left:-1200px;width:960px;height:500px';
+      document.body.appendChild(canvas);
+      try {
+        const edges = Array.from({length:481}, (_, index) => index);
+        const series = Array.from({length:5}, (_, group) => ({id:String(group),
+          points:edges.slice(1).map((_, index) => [index, 1100 + 500 * Math.sin(index / 4 + group), 1, 1])}));
+        const model = {mode:'surface', metric:'wn8', series, edges, axisDate:String, axisValue:String};
+        model.extrema = charts.extrema(series);
+        model.surfacePalette = charts.surfacePalette('wn8', model.extrema.min[1], model.extrema.max[1]);
+        const hits = charts.paint(canvas, model, {yaw:-0.58, pitch:0.42, zoom:1}, null, 1, {moving:true});
+        const {faces, vertices, samples} = model.movingMesh;
+        const drawnTimes = new Set(faces.flatMap(face => face.corners.map(index => vertices[index].z)));
+        return faces.length <= 360 && samples.length === 2400 && hits.length === samples.length &&
+          samples.filter(sample => sample.emphasis).every(sample => drawnTimes.has(sample.point.z));
+      } finally { canvas.remove(); }
+    }));
     check('The main tabs use the existing Session Stats tab paint and height', await page.evaluate(() => {
       const current = getComputedStyle(document.getElementById('ss-tab-statistics'));
       const original = getComputedStyle(document.getElementById('ss-scope-launch'));
@@ -314,9 +333,16 @@ module.exports = async ({browser, check}) => {
     await page.evaluate(() => {
       const renderer = window.GRZSessionStatsCharts;
       const {paint} = renderer;
-      renderer.paint = function (canvas, model, view) {
-        if (model.mode === 'surface') window.__surfaceView = {...view};
-        return paint.apply(this, arguments);
+      renderer.paint = function (canvas, model, view, active, nativeScale, options) {
+        const before = model.surfaceFrame;
+        const hits = paint.apply(this, arguments);
+        if (model.mode === 'surface') {
+          const mesh = options.moving ? model.movingMesh : model.mesh;
+          window.__surfaceView = {...view, moving:options.moving, faces:mesh?.faces.length,
+            basePaints:(window.__surfaceView?.basePaints || 0) + Number(before !== model.surfaceFrame)};
+          if (options.moving) window.__movingSurface = window.__surfaceView;
+        }
+        return hits;
       };
     });
     await id('chart-reset').click();
@@ -328,10 +354,13 @@ module.exports = async ({browser, check}) => {
     await page.mouse.move(box.x + 250, box.y + 130); await page.mouse.down();
     await page.mouse.move(box.x + 310, box.y + 165, {steps:7}); await page.mouse.up();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() !== before, original);
-    await ready();
+    await page.waitForFunction(yaw => !window.__surfaceView.moving && window.__surfaceView.yaw > yaw + 0.3, initialPose.yaw);
     const dragged = await surfaceView();
     check('The 60 by 35 pixel drag turns the surface by about 0.36 by 0.21 radians',
       Math.abs(dragged.yaw - initialPose.yaw - 0.36) < 0.025 && Math.abs(dragged.pitch - initialPose.pitch - 0.21) < 0.025);
+    const moving = await page.evaluate(() => window.__movingSurface);
+    check('Dragging renders a bounded mesh and restores the same detailed geometry on idle',
+      moving.faces <= 360 && moving.faces < initialPose.faces / 4 && dragged.faces === initialPose.faces);
     check('Dragging the surface does not pin a point on mouse release', !await page.locator('.ss-chart-callout').count());
     await id('chart-reset').click();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() === before, original);
@@ -363,13 +392,15 @@ module.exports = async ({browser, check}) => {
     await page.mouse.move(box.x + 20, box.y + 20);
     await page.mouse.wheel(0, -120);
     await waitForChange(original);
+    await page.waitForFunction(() => !window.__surfaceView.moving);
     const enlarged = await surfaceSize(), zoomedRaster = await raster(), zoomedIn = (await surfaceView()).zoom;
     await page.mouse.wheel(0, 240);
     await waitForChange(zoomedRaster);
+    await page.waitForFunction(() => !window.__surfaceView.moving);
     const reduced = await surfaceSize();
-    check('The mouse wheel zooms in smaller steps within the same viewport',
-      Math.abs(zoomedIn - Math.pow(1.08, 1.2)) < 0.001 && Math.abs((await surfaceView()).zoom - Math.pow(1.08, -0.8)) < 0.001 &&
-      enlarged.surface > regular.surface * 1.06 && reduced.surface < regular.surface * 0.97 &&
+    check('The wheel uses the increased zoom step and returns the detailed view within the same viewport',
+      Math.abs(zoomedIn - Math.pow(1.14, 1.2)) < 0.001 && Math.abs((await surfaceView()).zoom - Math.pow(1.14, -0.8)) < 0.001 &&
+      enlarged.surface > regular.surface * 1.12 && reduced.surface < regular.surface * 0.95 &&
       enlarged.height === regular.height && reduced.height === regular.height);
     await id('chart-reset').click();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() === before, original);
@@ -404,7 +435,7 @@ module.exports = async ({browser, check}) => {
     await page.setViewportSize(viewportBeforeResize); await ready();
     await page.evaluate(() => {
       const {paint} = window.GRZSessionStatsCharts;
-      const ctx = document.getElementById('ss-chart-canvas').getContext('2d');
+      const ctx = document.getElementById('ss-chart-annotation').getContext('2d');
       const {moveTo, lineTo, stroke} = ctx;
       let path, leader;
       ctx.moveTo = function (x, y) { path = [[x, y]]; return moveTo.call(this, x, y); };
@@ -425,9 +456,15 @@ module.exports = async ({browser, check}) => {
       };
     });
     await id('chart-reset').click();
-    await page.waitForFunction(() => window.__surfaceNote);
+    await page.waitForFunction(initial => window.__surfaceNote && !window.__surfaceView.moving &&
+      window.__surfaceView.yaw === initial.yaw && window.__surfaceView.pitch === initial.pitch &&
+      window.__surfaceView.zoom === initial.zoom, initialPose);
+    await ready();
     const note = () => page.evaluate(() => window.__surfaceNote);
     const selected = await note(), selectedCanvas = await id('chart-canvas').boundingBox();
+    const basePaintsBeforePin = (await surfaceView()).basePaints;
+    await page.mouse.move(selectedCanvas.x + selected.x, selectedCanvas.y + selected.y);
+    await id('chart-annotation').waitFor();
     await page.mouse.click(selectedCanvas.x + selected.x, selectedCanvas.y + selected.y);
     const callout = page.locator('.ss-chart-callout');
     await callout.waitFor();
@@ -440,6 +477,9 @@ module.exports = async ({browser, check}) => {
       /\d{2}:\d{2}.*–.*\d{2}:\d{2}/.test(labelText) &&
       await callout.locator('.ss-chart-callout-value').textContent() === selected.value &&
       labelBounds.y >= pinnedCanvas.y + pinnedCanvas.height - 1 && pinnedCanvas.height === selectedCanvas.height);
+    const basePaintsAfterPin = (await surfaceView()).basePaints;
+    check('Highlighting and pinning the same point updates the annotation without redrawing the surface (' +
+      basePaintsBeforePin + ' / ' + basePaintsAfterPin + ' base draws)', basePaintsAfterPin === basePaintsBeforePin);
     await id('chart-canvas').press('ArrowRight');
     await page.waitForFunction(previous => window.__surfaceNote.x !== previous, selected.x);
     const rotated = await note();

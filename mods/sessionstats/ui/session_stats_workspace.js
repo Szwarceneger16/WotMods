@@ -12,7 +12,8 @@
         'colors', 'radii', 'opacity', 'graph_palette', 'date_time', 'startup'];
     var OUTCOMES = ['wins', 'losses', 'draws'];
     var SURFACE_DRAG_SPEED = 0.006;
-    var SURFACE_WHEEL_ZOOM = 1.08;
+    var SURFACE_WHEEL_ZOOM = 1.14;
+    var SURFACE_IDLE_DELAY = 120;
 
     function byId(id) { return document.getElementById('ss-' + id); }
     function node(tag, name, label) {
@@ -67,10 +68,11 @@
         var graph = {mode:'line', metric:'battle_wn8', statistic:'avg', direction:'desc', dimension:'vehicles',
             selection:{}, range:'week', interval:'day',
             catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, pinned:null,
-            view:defaultSurfaceView(), drag:null};
+            view:defaultSurfaceView(), drag:null, motionTimer:null};
         var settings = {values:null, drafts:{}, patch:{}, section:'window', filter:'', feedback:null, error:false};
         var points = {action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
-        var canvas = byId('chart-canvas'), chartDetail = byId('chart-detail'), chartLegend = byId('chart-legend');
+        var canvas = byId('chart-canvas'), annotation = byId('chart-annotation');
+        var chartDetail = byId('chart-detail'), chartLegend = byId('chart-legend');
         var filters = byId('sorting'), graphFields = [], fitQueued = false;
         var filterProbes = null;
         var pointViewport = byId('maintenance-points'), pointRail = byId('point-scrollbar');
@@ -384,7 +386,9 @@
             return {edges:edges, error:edges ? null : 'graphs.too_many'};
         }
         function graphStatus(key, args, retry) {
+            stopSurfaceMotion();
             graph.model = null; graph.hits = []; graph.hit = graph.pinned = null; charts.clear(canvas);
+            show(annotation, false);
             var message = byId('chart-state'); clear(message); clear(byId('chart-legend'));
             show(message, !!key || !!retry, 'flex');
             chartDetail.textContent = ''; chartDetail.classList.remove('is-pinned');
@@ -462,7 +466,7 @@
         function paletteOverrides(value) { return value && value.appearance && value.appearance.graph_palette || {}; }
         function applySurfacePalette(model) {
             model.surfacePalette = charts.surfacePalette(model.metric, model.extrema.min[1], model.extrema.max[1], paletteOverrides(snapshot));
-            model.mesh = null;
+            model.mesh = model.movingMesh = model.surfaceFrame = null;
         }
         function legend(text, color, extreme) {
             var entry = add(byId('chart-legend'), node('div', extreme ? 'ss-chart-key ss-chart-extreme' : 'ss-chart-key'));
@@ -555,7 +559,8 @@
             graph.frame = schedule.call(window, function () {
                 graph.frame = null;
                 if (active !== 'graphs' || !graph.model) { return; }
-                var hits = charts.paint(canvas, graph.model, graph.view, graph.hit, api.scale(), graph.pinned);
+                var hits = charts.paint(canvas, graph.model, graph.view, graph.hit, api.scale(),
+                    {annotation:annotation, selection:graph.pinned, moving:graph.motionTimer !== null});
                 if (hits === null) { graphStatus('graphs.renderer_error'); }
                 else {
                     graph.hits = hits;
@@ -566,6 +571,16 @@
         function highlight(hit) {
             if (graph.hit && hit && graph.hit.sample === hit.sample || graph.hit === hit) { return; }
             graph.hit = hit; detail(hit); redrawAfterLayout();
+        }
+        function stopSurfaceMotion() {
+            cancelTimer(graph.motionTimer); graph.motionTimer = null;
+        }
+        function redrawMovingSurface() {
+            stopSurfaceMotion();
+            graph.motionTimer = window.setTimeout(function () {
+                graph.motionTimer = null; redraw();
+            }, SURFACE_IDLE_DELAY);
+            redraw();
         }
         function pinPoint(hit) {
             if (hit && graph.pinned && hit.sample === graph.pinned.sample) { hit = null; }
@@ -874,6 +889,7 @@
             api.beforeSwitch(before);
             if (before === 'maintenance') { stopPointDrag(); }
             if (before === 'graphs') {
+                stopSurfaceMotion();
                 stopTurn(); retire('graph_catalog'); retire('graph_query');
                 if (account) { api.invoke('graph_cancel', {account_key:account}); }
                 removeFilterProbes();
@@ -934,7 +950,7 @@
         function rotate(x, y) {
             graph.view.yaw = (graph.view.yaw + x) % (2 * Math.PI);
             graph.view.pitch = Math.max(-1.48, Math.min(1.48, graph.view.pitch + y));
-            highlight(null); redraw();
+            highlight(null); redrawMovingSurface();
         }
         function zoomSurface(event) {
             var vertical = event.deltaY;
@@ -951,7 +967,7 @@
             var zoom = Math.max(0.55, Math.min(3, graph.view.zoom * Math.pow(SURFACE_WHEEL_ZOOM, steps)));
             if (zoom === graph.view.zoom) { return; }
             graph.view.zoom = zoom;
-            highlight(null); redraw();
+            highlight(null); redrawMovingSurface();
         }
         function turn(event) {
             if (!graph.drag) { return; }
@@ -1002,7 +1018,9 @@
         pointViewport.onkeydown = pointRail.onkeydown = pointScrollKey;
         pointRail.onmousedown = beginPointDrag;
         byId('config-save').onclick = saveSettings;
-        byId('chart-reset').onclick = function () { graph.view = defaultSurfaceView(); highlight(null); redraw(); };
+        byId('chart-reset').onclick = function () {
+            stopSurfaceMotion(); graph.view = defaultSurfaceView(); highlight(null); redraw();
+        };
         canvas.addEventListener('wheel', zoomSurface);
         canvas.onmousedown = startTurn;
         canvas.onmousemove = function (event) {
@@ -1032,7 +1050,7 @@
                 return false;
             },
             cleanup:function () {
-                active = 'statistics'; stopTurn(); Object.keys(requests).forEach(retire);
+                active = 'statistics'; stopTurn(); stopSurfaceMotion(); Object.keys(requests).forEach(retire);
                 window.removeEventListener('resize', scheduleFilterFit);
                 window.removeEventListener('resize', syncPointScrollbar);
                 canvas.removeEventListener('wheel', zoomSurface);
