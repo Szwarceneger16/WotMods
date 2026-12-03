@@ -10,6 +10,23 @@ module.exports = async ({browser, check}) => {
   const source = fs.readFileSync(path.resolve(__dirname, '../ui/session_stats_charts.js'), 'utf8').replace(/\r\n/g, '\n');
   const firstCurveLine = source.indexOf('    function cubicCurve(');
   const nextFunction = source.indexOf('    function channels(', firstCurveLine);
+  const {projectSurface, bounds} = vm.runInNewContext(source.match(/^    var SURFACE = .*;$/m)[0] + '\n' +
+    source.slice(source.indexOf('    function projectSurface('), firstCurveLine) + '\n({projectSurface, bounds:SURFACE})');
+  const middle = (bounds.floor + bounds.top) / 2;
+  const projection = view => {
+    const project = projectSurface(720, 440, view);
+    const pivot = project(0, middle, 0);
+    // Measure a unit along the camera's right axis to get the projection scale without foreshortening.
+    const right = project(Math.cos(view.yaw), middle, Math.sin(view.yaw));
+    return {pivot, scale:right.x - pivot.x};
+  };
+  const reference = projection({yaw:0, pitch:0, zoom:1});
+  check('The 3D orbit keeps a fixed pivot and scale at the chosen zoom', [1, 1.65].every(zoom =>
+    [[0.59, 0.42], [-1.4, -0.82], [2.4, 1.48], [5.1, -1.48]].every(([yaw, pitch]) => {
+      const {pivot, scale} = projection({yaw, pitch, zoom});
+      return pivot.x === reference.pivot.x && pivot.y === reference.pivot.y &&
+        Math.abs(scale - reference.scale * zoom) < 1e-8;
+    })));
   const curve = vm.runInNewContext(source.slice(firstCurveLine, nextFunction) + '\ncubicCurve([[0.2,0.3],[0.5,0.9],[0.8,0.3]],0.1,0.9)');
   check('The cubic curve rounds a peak and passes through each measured value exactly',
     curve(0.2) === 0.3 && curve(0.5) === 0.9 && curve(0.8) === 0.3 &&
@@ -321,6 +338,22 @@ module.exports = async ({browser, check}) => {
         bottom:panel.bottom - card.bottom, padding, scrolls:workspace.scrollHeight > workspace.clientHeight};
     });
     const regular = await surfaceSize(), viewportBeforeResize = page.viewportSize();
+    const raster = () => id('chart-canvas').evaluate(canvas => canvas.toDataURL());
+    const waitForChange = before => page.waitForFunction(value =>
+      document.getElementById('ss-chart-canvas').toDataURL() !== value, before);
+    await page.mouse.move(box.x + 20, box.y + 20);
+    await page.mouse.wheel(0, -120);
+    await waitForChange(original);
+    const enlarged = await surfaceSize(), zoomedRaster = await raster();
+    await page.mouse.wheel(0, 240);
+    await waitForChange(zoomedRaster);
+    const reduced = await surfaceSize();
+    check('The mouse wheel zooms the surface in and out within the same viewport',
+      enlarged.surface > regular.surface * 1.1 && reduced.surface < regular.surface * 0.95 &&
+      enlarged.height === regular.height && reduced.height === regular.height);
+    await id('chart-reset').click();
+    await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() === before, original);
+    check('Reset view restores zoom and the Polish hint explains the wheel', (await id('chart-detail').textContent()).includes('rolką'));
     const largePanel = await page.addStyleTag({content:
       '#grz-session-stats { width:1280px !important; height:1000px !important; max-width:none !important; max-height:none !important; }'});
     await page.setViewportSize({width:1400, height:1080});
@@ -338,8 +371,18 @@ module.exports = async ({browser, check}) => {
     const compact = await surfaceSize();
     check('Short windows keep a usable 3D viewport in a scrollable panel',
       compact.height >= 273 && compact.scrolls);
+    const compactBox = await id('chart-canvas').boundingBox();
+    const compactPanel = await id('graphs').boundingBox();
+    await page.mouse.move(compactBox.x + 20, Math.max(compactBox.y, compactPanel.y) + 18);
+    const scrollBefore = await id('graphs').evaluate(panel => panel.scrollTop);
+    const compactRaster = await raster();
+    await page.mouse.wheel(0, 120);
+    await waitForChange(compactRaster);
+    check('Wheel zoom over the 3D canvas leaves the scrollable workspace in place',
+      await id('graphs').evaluate(panel => panel.scrollTop) === scrollBefore);
     await largePanel.evaluate(style => style.remove());
     await page.setViewportSize(viewportBeforeResize); await ready();
+    await id('chart-reset').click();
     check('The WN8 color scale ends with the original purple swatch', await heightScaleTop() === '90,49,117');
     await id('tab-maintenance').click();
     await category('graph_palette').click();

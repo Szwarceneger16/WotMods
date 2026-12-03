@@ -5,7 +5,6 @@
     var LINE_COLOR = '#e9b65a';
     var OUTCOMES = ['#85b478', '#cd826d', '#c2aa63'];
     var EXTREME_COLORS = {min:'#85c9ff', max:'#ffdf66', both:'#ffdf66'};
-    var TURN = {yaw:-0.58, pitch:0.42};
     var SURFACE = {floor:-0.72, top:1.04, width:1.60, length:1.32};
     var TAU = Math.PI * 2;
 
@@ -112,29 +111,18 @@
         });
         return hits;
     }
-    function projectSurface(width, height, yaw, pitch, extent, floor, top, length) {
-        var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-        function project(x, y, z) {
-            var horizontal = x * cy + z * sy;
-            var depth = z * cy - x * sy;
-            return {x:horizontal, y:depth * sp - y * cp, depth:y * sp + depth * cp};
-        }
-        var limits = {left:Infinity, right:-Infinity, top:Infinity, bottom:-Infinity};
-        [-extent, extent].forEach(function (x) {
-            [floor, top].forEach(function (y) {
-                [-length, length].forEach(function (z) {
-                    var point = project(x, y, z);
-                    limits.left = Math.min(limits.left, point.x); limits.right = Math.max(limits.right, point.x);
-                    limits.top = Math.min(limits.top, point.y); limits.bottom = Math.max(limits.bottom, point.y);
-                });
-            });
-        });
-        var scale = Math.min((width - 72) / (limits.right - limits.left), (height - 58) / (limits.bottom - limits.top));
-        var left = (width - (limits.left + limits.right) * scale) / 2;
-        var baseline = (height - (limits.top + limits.bottom) * scale) / 2 - 7;
+    function projectSurface(width, height, view) {
+        var cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+        var middle = (SURFACE.floor + SURFACE.top) / 2, halfRise = (SURFACE.top - SURFACE.floor) / 2;
+        var baseRadius = Math.sqrt(SURFACE.width * SURFACE.width + SURFACE.length * SURFACE.length);
+        var radius = Math.sqrt(baseRadius * baseRadius + halfRise * halfRise);
+        // Fit the centered volume at every angle with the same orthographic scale.
+        var scale = view.zoom * Math.min(Math.max(1, width - 72) / (2 * baseRadius), Math.max(1, height - 58) / (2 * radius));
+        var centerX = width / 2, centerY = height / 2 - 7;
         return function (x, y, z) {
-            var point = project(x, y, z);
-            return {x:left + point.x * scale, y:baseline + point.y * scale, depth:point.depth};
+            var vertical = y - middle, depth = z * cy - x * sy;
+            return {x:centerX + (x * cy + z * sy) * scale,
+                y:centerY + (depth * sp - vertical * cp) * scale, depth:vertical * sp + depth * cp};
         };
     }
     function cubicCurve(samples, lower, upper) {
@@ -381,10 +369,11 @@
             if (!dense) { dot(ctx, point, 1.75, point.color); }
         }
     }
-    function drawSurface(ctx, width, height, model, scale, angle) {
+    function drawSurface(ctx, width, height, model, scale, view) {
         var mesh = model.mesh || (model.mesh = surfaceMesh(model, scale)), edges = model.edges;
         var floor = SURFACE.floor, top = SURFACE.top, extent = SURFACE.width, length = SURFACE.length;
-        var project = projectSurface(width - 76, height, angle.yaw, angle.pitch, extent, floor, top, length);
+        var plotWidth = Math.max(1, width - 92);
+        var project = projectSurface(plotWidth, height, view);
         var axes = [project(-extent, floor, -length), project(extent, floor, -length),
             project(extent, floor, length), project(-extent, floor, length)];
         path(ctx, axes, '#4c5844', 1, '#1b2218');
@@ -442,8 +431,12 @@
             if (index && index !== marks.length - 1 && index !== Math.floor(marks.length / 2)) { return; }
             text(ctx, model.axisDate(edges[slots[index]]), mark.x - 5, mark.y + 17, 'right');
         });
+        // The palette stays readable when zoomed geometry extends past the plot.
+        ctx.clearRect(plotWidth, 0, width - plotWidth, height);
         paintHeightScale(ctx, width, height, model);
-        return hits;
+        return hits.filter(function (point) {
+            return point.x >= 0 && point.x < plotWidth && point.y >= 0 && point.y < height;
+        });
     }
     function drawOutcomes(ctx, width, height, values, rate, caption) {
         var known = values[0] + values[1] + values[2];
@@ -467,7 +460,7 @@
             if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
         } catch (error) { /* The chart can still expose its legend and status. */ }
     }
-    function paint(canvas, model, angle, active, nativeScale) {
+    function paint(canvas, model, view, active, nativeScale) {
         var bounds = canvas.getBoundingClientRect();
         if (bounds.width < 120 || bounds.height < 80) { return []; }
         var logicalScale = nativeScale || 1, width = bounds.width / logicalScale, height = bounds.height / logicalScale;
@@ -485,7 +478,7 @@
                 return [];
             }
             var scale = domain(model);
-            var hits = model.mode === 'surface' ? drawSurface(ctx, width, height, model, scale, angle) :
+            var hits = model.mode === 'surface' ? drawSurface(ctx, width, height, model, scale, view) :
                 drawLine(ctx, width, height, model, scale);
             hits.forEach(function (hit) {
                 if (active && hit.series.id === active.series.id && hit.sample[0] === active.sample[0]) {
@@ -498,5 +491,5 @@
 
     window.GRZSessionStatsCharts = {paint:paint, clear:clear, lineColor:LINE_COLOR, outcomes:OUTCOMES,
         extrema:extrema, extremeColors:EXTREME_COLORS, paletteColor:paletteColor, paletteStops:paletteStops,
-        surfacePalette:surfacePalette, defaultAngle:TURN};
+        surfacePalette:surfacePalette};
 }());

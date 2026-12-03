@@ -64,7 +64,7 @@
         var session = 'panel-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-';
         var graph = {mode:'line', metric:'battle_wn8', statistic:'avg', direction:'desc', dimension:'vehicles',
             selection:{}, range:'week', interval:'day',
-            catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, angle:copyAngle(), drag:null};
+            catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, view:defaultSurfaceView(), drag:null};
         var settings = {values:null, drafts:{}, patch:{}, section:'window', filter:'', feedback:null, error:false};
         var points = {action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
         var canvas = byId('chart-canvas'), filters = byId('sorting'), graphFields = [], fitQueued = false;
@@ -72,7 +72,7 @@
         var pointViewport = byId('maintenance-points'), pointRail = byId('point-scrollbar');
         var pointThumb = byId('point-scrollbar-thumb'), pointDrag = null;
 
-        function copyAngle() { return {yaw:charts.defaultAngle.yaw, pitch:charts.defaultAngle.pitch}; }
+        function defaultSurfaceView() { return {yaw:-0.58, pitch:0.42, zoom:1}; }
         function requestId() { sequence += 1; return session + sequence; }
         function retire(kind) {
             var pending = requests[kind];
@@ -531,7 +531,7 @@
             graph.frame = schedule.call(window, function () {
                 graph.frame = null;
                 if (active !== 'graphs' || !graph.model) { return; }
-                var hits = charts.paint(canvas, graph.model, graph.angle, graph.hit, api.scale());
+                var hits = charts.paint(canvas, graph.model, graph.view, graph.hit, api.scale());
                 if (hits === null) { graphStatus('graphs.renderer_error'); }
                 else {
                     graph.hits = hits;
@@ -893,8 +893,25 @@
             window.addEventListener('blur', stopTurn);
         }
         function rotate(x, y) {
-            graph.angle.yaw = (graph.angle.yaw + x) % (2 * Math.PI);
-            graph.angle.pitch = Math.max(-1.48, Math.min(1.48, graph.angle.pitch + y));
+            graph.view.yaw = (graph.view.yaw + x) % (2 * Math.PI);
+            graph.view.pitch = Math.max(-1.48, Math.min(1.48, graph.view.pitch + y));
+            highlight(null); redraw();
+        }
+        function zoomSurface(event) {
+            var vertical = event.deltaY;
+            if (active !== 'graphs' || !graph.model || graph.model.mode !== 'surface' ||
+                    event.cancelable === false || event.shiftKey ||
+                    !isFinite(vertical) || Math.abs(vertical) <= Math.abs(event.deltaX || 0)) { return; }
+            event.preventDefault(); event.stopPropagation();
+            var steps = vertical > 0 ? 1 : -1;
+            // WoT Gameface reports wheel-up with the opposite sign to the browser.
+            if (!api.usesNativeWheel()) {
+                steps = -steps;
+                if (!event.deltaMode) { steps *= Math.min(2, Math.abs(vertical) / 100); }
+            }
+            var zoom = Math.max(0.55, Math.min(3, graph.view.zoom * Math.pow(1.16, steps)));
+            if (zoom === graph.view.zoom) { return; }
+            graph.view.zoom = zoom;
             highlight(null); redraw();
         }
         function turn(event) {
@@ -938,7 +955,8 @@
         pointViewport.onkeydown = pointRail.onkeydown = pointScrollKey;
         pointRail.onmousedown = beginPointDrag;
         byId('config-save').onclick = saveSettings;
-        byId('chart-reset').onclick = function () { graph.angle = copyAngle(); highlight(null); redraw(); };
+        byId('chart-reset').onclick = function () { graph.view = defaultSurfaceView(); highlight(null); redraw(); };
+        canvas.addEventListener('wheel', zoomSurface);
         canvas.onmousedown = startTurn;
         canvas.onmousemove = function (event) {
             if (graph.drag || !graph.model) { return; }
@@ -976,6 +994,7 @@
                 active = 'statistics'; stopTurn(); Object.keys(requests).forEach(retire);
                 window.removeEventListener('resize', scheduleFilterFit);
                 window.removeEventListener('resize', syncPointScrollbar);
+                canvas.removeEventListener('wheel', zoomSurface);
                 pointViewport.removeEventListener('scroll', syncPointScrollbar);
                 pointViewport.onkeydown = pointRail.onkeydown = pointRail.onmousedown = null;
                 stopPointDrag();
