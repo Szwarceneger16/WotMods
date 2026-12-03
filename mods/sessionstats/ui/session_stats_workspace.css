@@ -13,7 +13,9 @@
 .ss-chart-card, .ss-configuration { margin-top:10rem; }
 .ss-graph-toolbar, .ss-chart-card { flex:0 0 auto; }
 .ss-graph-toolbar { position:relative; z-index:2; }
-#ss-graphs.is-surface .ss-chart-card { display:flex; flex-direction:column; flex:1 0 auto; }
+.ss-graph-pies { display:flex; flex:0 0 auto; flex-wrap:wrap; margin:0 -5rem; }
+.ss-graph-pies > .ss-chart-card { flex:1 1 365rem; margin-left:5rem; margin-right:5rem; }
+#ss-graphs.is-surface > .ss-chart-card { display:flex; flex-direction:column; flex:1 0 auto; }
 #ss-graphs.is-surface .ss-chart-header,
 #ss-graphs.is-surface .ss-chart-legend,
 #ss-graphs.is-surface .ss-chart-detail { flex:0 0 auto; }
@@ -48,10 +50,24 @@
 .ss-chart-title p { display:block; margin:2rem 0 0; color:#b2b499; font-size:12rem; line-height:17rem; }
 .ss-chart-title p:empty { display:none; }
 .ss-chart-stage { position:relative; display:block; height:270rem; border:1rem solid #383d2b; border-radius:4rem; }
-.ss-outcomes-stage { height:216rem; }
-.ss-outcomes-center { position:absolute; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
-.ss-outcomes-rate { display:block; color:#f4e3ba; font-size:28rem; line-height:32rem; }
-.ss-outcomes-label { display:block; color:#babb9f; font-size:12rem; line-height:17rem; }
+.ss-pie-stage { height:216rem; }
+.ss-pie-center { position:absolute; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
+.ss-pie-value { display:block; color:#f4e3ba; font-size:28rem; line-height:32rem; }
+.ss-pie-label { display:block; color:#babb9f; font-size:12rem; line-height:17rem; }
+.ss-credits-net { font-size:22rem; line-height:27rem; }
+.ss-credit-totals { display:flex; flex-wrap:wrap; margin:8rem 0 3rem; color:#bbb99f; font-size:13rem; }
+.ss-credit-totals > div { display:flex; align-items:baseline; margin:0 17rem 3rem 0; }
+.ss-credit-totals span, .ss-credit-totals strong { display:block; }
+.ss-credit-totals strong { margin-left:5rem; color:#f0e2b9; }
+.ss-credit-table, .ss-credit-legend { display:block; }
+.ss-credit-table { width:100%; max-width:620rem; }
+.ss-credit-row { display:flex; flex-wrap:nowrap; align-items:center; width:100%; border-bottom:1rem solid #383d2b; color:#d4d1ba; font-size:12rem; line-height:17rem; }
+.ss-credit-row > span { display:block; flex:0 0 auto; width:20%; min-width:0; padding:3rem 0 3rem 5rem; text-align:right; overflow-wrap:break-word; }
+.ss-credit-row > span:first-child { display:flex; align-items:center; width:40%; padding-left:0; text-align:left; }
+.ss-credit-row > span > span:last-child { display:block; min-width:0; overflow-wrap:break-word; }
+.ss-credit-heading { color:#b2b499; }
+.ss-credit-balance { color:#a5cb94; font-weight:bold; }
+.ss-credit-deficit { color:#e7a990; }
 .ss-chart-stage.is-surface { flex:1 0 274rem; height:auto; min-height:274rem; }
 .ss-chart-canvas { display:block; width:100%; height:100%; outline:none; }
 .ss-chart-canvas:focus { outline:1rem solid #c1a159; outline-offset:-2rem; }

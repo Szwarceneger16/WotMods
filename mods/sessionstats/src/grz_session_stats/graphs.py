@@ -119,8 +119,43 @@ class Bucket(object):
         return [_number(value), covered, observed]
 
 
+class CreditSummary(object):
+    def __init__(self):
+        self.income = self.costs = self.unallocated = self.covered = 0
+        self.breakdown = dict.fromkeys(COST_FIELDS)
+
+    def add(self, record):
+        if record.get('mode') != 'random':
+            return
+        money = record.get('currencies', {}).get('credits', {})
+        income, costs = _number(money.get('income')), _number(money.get('costs'), True)
+        if income is None or costs is None:
+            return
+        self.covered += 1
+        self.income += income
+        self.costs += costs
+        breakdown = money.get('breakdown', {})
+        parts = [(field, _number(breakdown.get(field), True)) for field in COST_FIELDS]
+        itemized = sum(amount for field, amount in parts if amount is not None)
+        # Older reports may lack a split. Merged components can also disagree with settled costs.
+        if itemized > costs:
+            self.unallocated += costs
+            return
+        self.unallocated += costs - itemized
+        for field, amount in parts:
+            if amount is not None:
+                self.breakdown[field] = (self.breakdown[field] or 0) + amount
+
+    def result(self):
+        net = _number(self.income - self.costs)
+        if not self.covered or net is None:
+            return None
+        return {'income': self.income, 'costs': self.costs, 'net': net, 'covered': self.covered,
+                'breakdown': self.breakdown, 'unallocated': self.unallocated}
+
+
 class GraphQuery(object):
-    def __init__(self, index, dimension, identifiers, edges, metric, statistic):
+    def __init__(self, index, dimension, identifiers, edges, metric, statistic, include_credits=False):
         if (dimension not in tuple(DIMENSIONS) + ('all',) or metric not in METRIC_KEYS or
                 statistic not in ('min', 'avg', 'max', 'sum') or
                 (metric in FIXED_METRICS and statistic in ('min', 'max')) or
@@ -144,6 +179,7 @@ class GraphQuery(object):
         self.stop = bisect.bisect_left(index.order, (edges[-1], ''))
         self.series = dict((identifier, {}) for identifier in identifiers)
         self.comparison = dict((identifier, Bucket()) for identifier in identifiers) if len(identifiers) > 1 else {}
+        self.credits = dict((identifier, CreditSummary()) for identifier in identifiers) if include_credits else {}
         self.result = None
 
     def advance(self, budget=0.002, max_steps=768):
@@ -154,7 +190,7 @@ class GraphQuery(object):
         deadline = timer() + budget
         for unused in range(max_steps):
             if self.position >= self.stop:
-                self.result = {'series': dict((key, self._results(points, self.comparison.get(key)))
+                self.result = {'series': dict((key, self._results(key, points))
                                               for key, points in self.series.items())}
                 return False
             timestamp, arena = self.index.order[self.position]
@@ -171,11 +207,13 @@ class GraphQuery(object):
                 series[slot].add(item, self.metric)
                 if key in self.comparison:
                     self.comparison[key].add(item, self.metric)
+                if key in self.credits:
+                    self.credits[key].add(record)
             if timer() >= deadline:
                 break
         return True
 
-    def _results(self, points, comparison):
+    def _results(self, key, points):
         outcomes = [0, 0, 0, 0]
         samples = []
         for slot in sorted(points):
@@ -183,6 +221,8 @@ class GraphQuery(object):
             outcomes = [left + right for left, right in zip(outcomes, bucket.outcomes)]
             samples.append([slot] + bucket.point(self.metric, self.statistic))
         result = {'points': samples, 'outcomes': outcomes}
-        if comparison is not None:
-            result['sort_value'] = comparison.point(self.metric, self.statistic)[0]
+        if key in self.comparison:
+            result['sort_value'] = self.comparison[key].point(self.metric, self.statistic)[0]
+        if key in self.credits:
+            result['credits'] = self.credits[key].result()
         return result

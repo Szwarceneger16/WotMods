@@ -114,6 +114,41 @@ class WorkspaceTests(unittest.TestCase):
                     self.assertEqual(result['points'][0][1], expected)
                     self.assertEqual(result['sort_value'], expected)
 
+    def test_credit_pie_uses_paired_totals_and_preserves_unitemized_costs(self):
+        reports = [
+            ('regular', 105, 8, {'income': 120, 'income_base': 85, 'costs': 50,
+                                 'breakdown': {'repair': 10, 'ammo': 20, 'consumables': 15, 'directives': 5}}),
+            ('legacy', 120, 8, {'income': 0, 'costs': 70, 'breakdown': {'repair': 5, 'ammo': 8}}),
+            ('inconsistent', 121, 8, {'income': 5, 'costs': 20, 'breakdown': {'repair': 21, 'ammo': 1}}),
+            ('income-only', 123, 8, {'income': 500}),
+            ('costs-only', 124, 8, {'costs': 30}),
+            ('another-tier', 129, 9, {'income': 130, 'costs': 0}),
+            ('end-edge', 140, 8, {'income': 140, 'costs': 0})]
+        for key, at, tier, credits in reports:
+            self.record(key, at, vehicle_tier=tier, currencies={'credits': credits})
+        self.assertTrue(self.service.begin_battle('pending', 131, vehicle_tier=8, mode='random'))
+        index = self.service.graph_index()
+        expected = {'income': 125, 'costs': 140, 'net': -15, 'covered': 3, 'unallocated': 77,
+                    'breakdown': {'repair': 15, 'ammo': 28, 'consumables': 15, 'directives': 5}}
+        for edges, metric, statistic in (([100, 120, 140], 'wn8', 'sum'), ([100, 140], 'damage', 'max')):
+            query = GraphQuery(index, 'tiers', ['8'], edges, metric, statistic, include_credits=True)
+            while query.advance(max_steps=1):
+                pass
+            data = query.result['series']['8']
+            self.assertEqual(data['credits'], expected)
+            self.assertEqual(sum(data['outcomes']), 6)
+        legacy = GraphQuery(index, 'tiers', ['8'], [120, 121], 'wn8', 'avg', include_credits=True)
+        while legacy.advance():
+            pass
+        self.assertEqual(legacy.result['series']['8']['credits']['breakdown'],
+                         {'repair': 5, 'ammo': 8, 'consumables': None, 'directives': None})
+        for include, expected in ((True, {'credits': None}), (False, {})):
+            query = GraphQuery(index, 'tiers', ['8'], [122, 140], 'wn8', 'avg', include_credits=include)
+            while query.advance():
+                pass
+            data = query.result['series']['8']
+            self.assertEqual({key: data[key] for key in data if key == 'credits'}, expected)
+
     def test_point_changes_survive_reload_with_legacy_period_and_active_bounds_intact(self):
         self.record('before', 120)
         legacy = self.service.reset_manual()
@@ -198,9 +233,11 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(observed[-1]['settings']['scroll']['speed_multiplier'], 1)
         runtime.on_action({'action': 'graph_catalog', 'account_key': 'EU:7', 'request_id': 'graph-1'})
         self.assertEqual(observed[-1]['catalog']['groups']['vehicles'][0]['id'], '1')
-        query = json.dumps({'dimension': 'all', 'ids': ['all'], 'edges': [100, 200], 'metric': 'battles', 'statistic': 'sum'})
+        query = json.dumps({'dimension': 'all', 'ids': ['all'], 'edges': [100, 200], 'metric': 'battles', 'statistic': 'sum',
+                            'include_credits': True})
         runtime.on_action({'action': 'graph_query', 'account_key': 'EU:7', 'request_id': 'graph-2', 'query': query})
         self.assertEqual(observed[-1]['series']['all']['points'], [[0, 1, 1, 1]])
+        self.assertEqual(observed[-1]['series']['all']['credits']['net'], 80)
 
     def test_every_metric_and_editable_field_has_labels_in_all_bundled_languages(self):
         sections = settings_values(default_config(), os.path.join(self.directory, 'config.json'))
@@ -208,6 +245,7 @@ class WorkspaceTests(unittest.TestCase):
         keys += ['maintenance.section.graph_palette', 'maintenance.palette_hint', 'maintenance.palette_invalid']
         keys += [key for unused, labels, unused_flag in METRICS for key in labels]
         catalogs = bundled_catalog()
+        keys += [key for key in catalogs['en'] if key.startswith('graphs.credits_')]
         for code in SUPPORTED:
             translator = Localizer(code)
             self.assertEqual(translator.language, code)

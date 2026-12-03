@@ -11,6 +11,9 @@
     var SECTIONS = ['window', 'sessions', 'maps', 'scroll', 'cards', 'wide_cards',
         'colors', 'radii', 'opacity', 'graph_palette', 'date_time', 'startup'];
     var OUTCOMES = ['wins', 'losses', 'draws'];
+    var CREDIT_COSTS = ['repair', 'ammo', 'consumables', 'directives'];
+    var CREDIT_COLORS = {repair:'#d98770', ammo:'#e2b953', consumables:'#74afcd', directives:'#ae8cc7',
+        unallocated:'#989988', retained:'#89b978'};
     var SURFACE_DRAG_SPEED = 0.006;
     var SURFACE_WHEEL_ZOOM = 1.14;
     var SURFACE_IDLE_DELAY = 120;
@@ -67,19 +70,22 @@
         var session = 'panel-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-';
         var graph = {mode:'line', metric:'battle_wn8', statistic:'avg', direction:'desc', dimension:'vehicles',
             selection:{}, range:'week', interval:'day',
-            catalog:null, from:null, to:null, model:null, outcomesModel:null, frame:null, hits:[], hit:null, pinned:null,
+            catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, pinned:null,
             view:defaultSurfaceView(), drag:null, motionTimer:null};
         var settings = {values:null, drafts:{}, patch:{}, section:'window', filter:'', feedback:null, error:false};
         var points = {action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
         var canvas = byId('chart-canvas'), annotation = byId('chart-annotation');
         var chartDetail = byId('chart-detail'), chartLegend = byId('chart-legend');
-        var outcomesCard = byId('outcomes-card'), outcomesStage = byId('outcomes-stage'), outcomesCanvas = byId('outcomes-canvas');
-        var outcomesLegend = byId('outcomes-legend'), outcomesDetail = byId('outcomes-detail');
+        var outcomesPie = pieChart('outcomes'), creditsPie = pieChart('credits'), pies = [outcomesPie, creditsPie];
         var filters = byId('sorting'), graphFields = [], fitQueued = false;
         var filterProbes = null;
         var pointViewport = byId('maintenance-points'), pointRail = byId('point-scrollbar');
         var pointThumb = byId('point-scrollbar-thumb'), pointDrag = null;
 
+        function pieChart(id) {
+            return {canvas:byId(id + '-canvas'), stage:byId(id + '-stage'), legend:byId(id + '-legend'),
+                detail:byId(id + '-detail'), model:null};
+        }
         function defaultSurfaceView() { return {yaw:-0.58, pitch:0.42, zoom:1}; }
         function requestId() { sequence += 1; return session + sequence; }
         function retire(kind) {
@@ -386,9 +392,11 @@
             return {edges:edges, period:[from, now], error:edges ? null : 'graphs.too_many'};
         }
         function graphStatus(key, args, retry) {
-            if (graph.outcomesModel) { charts.clear(outcomesCanvas); }
-            graph.outcomesModel = null;
-            show(outcomesCard, false);
+            pies.forEach(function (pie) {
+                if (pie.model) { charts.clear(pie.canvas); }
+                pie.model = null;
+            });
+            show(byId('graph-pies'), false);
             chartStatus(key, args, retry);
         }
         function chartStatus(key, args, retry) {
@@ -421,8 +429,8 @@
         function queryGraph() {
             retire('graph_query');
             if (!graph.catalog || active !== 'graphs') { return; }
-            var ids = graphIds(), range = chartRange(), withOutcomes = graph.mode === 'line';
-            var onlyOutcomes = withOutcomes && range.error === 'graphs.too_many';
+            var ids = graphIds(), range = chartRange(), withPies = graph.mode === 'line';
+            var onlyPies = withPies && range.error === 'graphs.too_many';
             var selectedMetric = graph.metric;
             var applicable = api.orderStatisticApplicable(graph.dimension, selectedMetric);
             var statistic = applicable ? graph.statistic : 'avg';
@@ -430,17 +438,24 @@
             if (applicable) { title += ' · ' + api.orderCaption('statistic', statistic); }
             var groupLabel = ids.length === 1 ? groupName(ids[0]) : dimensionName(graph.dimension);
             graphHeader(title, groupLabel + ' · ' + t('graphs.interval.' + graph.interval));
-            if (range.error && !onlyOutcomes) { graphStatus(range.error, [graph.catalog.max_buckets]); return; }
+            if (range.error && !onlyPies) { graphStatus(range.error, [graph.catalog.max_buckets]); return; }
             if (!ids.length) { graphStatus(groups().length ? 'graphs.choose' : 'graphs.empty'); return; }
-            graphStatus(onlyOutcomes ? range.error : 'graphs.loading', [graph.catalog.max_buckets]);
+            graphStatus(onlyPies ? range.error : 'graphs.loading', [graph.catalog.max_buckets]);
             var requestedMetric = selectedMetric === 'battles' ? 'observed_battles' : selectedMetric;
             var requestedDimension = ids[0] === 'all' ? 'all' : graph.dimension, direction = graph.direction;
-            send('graph_query', {dimension:requestedDimension, ids:ids, edges:onlyOutcomes ? range.period : range.edges,
-                metric:onlyOutcomes ? 'win_rate' : requestedMetric, statistic:onlyOutcomes ? 'avg' : statistic}, function (reply) {
+            send('graph_query', {dimension:requestedDimension, ids:ids, edges:onlyPies ? range.period : range.edges,
+                metric:onlyPies ? 'win_rate' : requestedMetric, statistic:onlyPies ? 'avg' : statistic,
+                include_credits:withPies}, function (reply) {
                 if (reply.stale) { openGraphs(true); return; }
                 if (!reply.series) { graphStatus('graphs.error', [], queryGraph); return; }
-                if (withOutcomes) { finishOutcomes(reply.series[ids[0]].outcomes, groupLabel); }
-                if (onlyOutcomes) { return; }
+                if (withPies) {
+                    var totals = reply.series[ids[0]];
+                    finishOutcomes(totals.outcomes, groupLabel);
+                    finishCredits(totals.credits, totals.outcomes.reduce(function (a, b) { return a + b; }, 0), groupLabel);
+                    show(byId('graph-pies'), true, 'flex');
+                    nextFrame(redraw);
+                }
+                if (onlyPies) { return; }
                 var model = {mode:graph.mode, metric:requestedMetric, title:title, edges:range.edges,
                     series:orderedSeries(ids, reply.series, direction).map(function (id) {
                         return {id:id, name:groupName(id), color:charts.lineColor, points:reply.series[id].points};
@@ -479,24 +494,70 @@
             var entry = add(parent, node('div', extreme ? 'ss-chart-key ss-chart-extreme' : 'ss-chart-key'));
             swatch(entry, color); add(entry, node('span', '', text));
         }
+        function setPie(pie, slices) {
+            pie.model = slices.some(function (slice) { return slice.value > 0; }) ?
+                {mode:'pie', slices:slices, layoutRetries:6} : null;
+            show(pie.stage, !!pie.model);
+        }
         function finishOutcomes(total, groupLabel) {
             var known = total[0] + total[1] + total[2];
             byId('outcomes-caption').textContent = groupLabel;
-            clear(outcomesLegend);
-            graph.outcomesModel = known ? {mode:'outcomes', outcomes:total, layoutRetries:6} : null;
+            clear(outcomesPie.legend);
             byId('outcomes-rate').textContent = known ? api.rate(total[0] / known * 100) : '';
-            if (known) {
-                OUTCOMES.forEach(function (kind, index) {
-                    legend(outcomesLegend, t('metric.' + kind) + ' ' + api.number(total[index]) + ' · ' +
+            setPie(outcomesPie, OUTCOMES.map(function (kind, index) {
+                if (known) {
+                    legend(outcomesPie.legend, t('metric.' + kind) + ' ' + api.number(total[index]) + ' · ' +
                         api.rate(total[index] / known * 100), charts.outcomes[index]);
-                });
-            }
-            if (total[3]) { legend(outcomesLegend, t('outcome.unknown') + ' ' + api.number(total[3]), '#818271'); }
-            outcomesDetail.textContent = known || total[3] ?
+                }
+                return {value:total[index], color:charts.outcomes[index]};
+            }));
+            if (total[3]) { legend(outcomesPie.legend, t('outcome.unknown') + ' ' + api.number(total[3]), '#818271'); }
+            outcomesPie.detail.textContent = known || total[3] ?
                 t('coverage.value', [api.number(known), api.number(known + total[3])]) : t('graphs.empty');
-            show(outcomesStage, known > 0);
-            show(outcomesCard, true);
-            nextFrame(redraw);
+        }
+        function creditRow(item, income, costs, className) {
+            var row = add(creditsPie.legend, node('div', 'ss-credit-row' + (className ? ' ' + className : '')));
+            row.setAttribute('role', 'row');
+            var label = add(row, node('span'));
+            label.setAttribute('role', 'rowheader');
+            if (item.color) { swatch(label, item.color); }
+            add(label, node('span', '', item.label));
+            var known = item.value !== null;
+            [api.number(item.value), known && income > 0 ? api.rate(item.value / income * 100) : t('format.missing'),
+                known && costs > 0 ? api.rate(item.value / costs * 100) : t('format.missing')].forEach(function (value) {
+                add(row, node('span', '', value)).setAttribute('role', 'cell');
+            });
+        }
+        function finishCredits(total, observed, groupLabel) {
+            byId('credits-caption').textContent = groupLabel;
+            clear(creditsPie.legend);
+            show(byId('credits-totals'), !!total, 'flex');
+            show(byId('credits-table'), !!total);
+            if (!total) {
+                setPie(creditsPie, []);
+                creditsPie.detail.textContent = t(observed ? 'graphs.credits_no_data' : 'graphs.empty');
+                return;
+            }
+            var slices = CREDIT_COSTS.map(function (kind) {
+                return {label:t('graphs.' + kind), value:total.breakdown[kind], color:CREDIT_COLORS[kind]};
+            });
+            if (total.unallocated > 0) {
+                slices.push({label:t('graphs.credits_unallocated'), value:total.unallocated, color:CREDIT_COLORS.unallocated});
+            }
+            slices.forEach(function (slice) { creditRow(slice, total.income, total.costs); });
+            var deficit = total.net < 0;
+            var balance = {label:t(deficit ? 'graphs.credits_deficit' : 'graphs.credits_retained'), value:total.net,
+                color:deficit ? null : CREDIT_COLORS.retained};
+            creditRow(balance, total.income, null, deficit ? 'ss-credit-deficit' : 'ss-credit-balance');
+            if (!deficit) { slices.push(balance); }
+            setPie(creditsPie, slices);
+            byId('credits-gross').textContent = api.number(total.income);
+            byId('credits-costs').textContent = api.number(total.costs);
+            byId('credits-net').textContent = api.number(total.net);
+            byId('credits-net').classList[deficit ? 'add' : 'remove']('ss-credit-deficit');
+            byId('credits-net-label').textContent = balance.label;
+            var coverage = t('coverage.value', [api.number(total.covered), api.number(observed)]);
+            creditsPie.detail.textContent = deficit && total.costs > 0 ? t('graphs.credits_cost_ring') + ' ' + coverage : coverage;
         }
         function finishChart(model) {
             if (!model.series.some(function (series) {
@@ -565,7 +626,7 @@
             else { redraw(); }
         }
         function redraw() {
-            if (active !== 'graphs' || (!graph.model && !graph.outcomesModel) || graph.frame !== null) { return; }
+            if (active !== 'graphs' || (!graph.model && !outcomesPie.model && !creditsPie.model) || graph.frame !== null) { return; }
             var schedule = window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); };
             graph.frame = schedule.call(window, function () {
                 graph.frame = null;
@@ -580,17 +641,17 @@
                         if (graph.model.hasSurface === false && !graph.hit && !graph.pinned) { detail(null); }
                     }
                 }
-                paintOutcomes(scale);
+                pies.forEach(function (pie) { paintPie(pie, scale); });
             });
         }
-        function paintOutcomes(scale) {
-            var model = graph.outcomesModel;
+        function paintPie(pie, scale) {
+            var model = pie.model;
             if (!model) { return; }
-            if (charts.paint(outcomesCanvas, model, null, null, scale) === null) {
-                graph.outcomesModel = null;
-                show(outcomesStage, false);
-                outcomesDetail.textContent = t('graphs.renderer_error');
-            } else if (!model.outcomeFrame && model.layoutRetries > 0) {
+            if (charts.paint(pie.canvas, model, null, null, scale) === null) {
+                pie.model = null;
+                show(pie.stage, false);
+                pie.detail.textContent += ' ' + t('graphs.renderer_error');
+            } else if (!model.pieFrame && model.layoutRetries > 0) {
                 // Gameface can report zero bounds for a newly shown canvas until the layout settles.
                 model.layoutRetries -= 1;
                 nextFrame(redraw);
@@ -1041,7 +1102,7 @@
             byId(tab).addEventListener('scroll', api.closeMenus);
         });
         byId('graphs').addEventListener('scroll', function () {
-            if (graph.outcomesModel && !graph.outcomesModel.outcomeFrame) { redraw(); }
+            if (pies.some(function (pie) { return pie.model && !pie.model.pieFrame; })) { redraw(); }
         });
         window.addEventListener('resize', scheduleFilterFit);
         window.addEventListener('resize', syncPointScrollbar);

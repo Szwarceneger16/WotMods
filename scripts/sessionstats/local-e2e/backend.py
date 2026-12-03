@@ -91,11 +91,17 @@ def example_battles(sunday, launch, previous, manual, manual_previous, profile=N
                '_manual_id': manual if recent else manual_previous, '_launch_id': launch if recent else previous,
                '_updated_at': started + 411, 'revision': 1, '_result_seen': not pending, 'complete': not pending}
         if not pending:
+            repair = costs * (22 + i % 13) // 100
+            ammo = costs * (43 + i % 11) // 100
+            directives = costs * (3 + i % 5) // 100 if i % 4 == 0 else 0
+            breakdown = {'repair': repair, 'ammo': ammo, 'directives': directives,
+                         'consumables': costs - repair - ammo - directives}
             row.update(ended_at=started + 400, outcome=outcome, damage=140 + i * 287 % 7920, frags=i % 5,
                        spots=i % 7, defense=i % 4, xp_base=xp,
                        xp_received=(20000 if settings else 13590) if i == 2 else xp * (1 + i % 7),
                        free_xp=6 + i * 37 % 810,
                        currencies={'credits': {'income': income, 'costs': costs, 'net': income - costs,
+                                               'breakdown': breakdown,
                                                'income_base': base, 'net_base': base - costs if base is not None else None},
                                    'bonds': {'income': i % 35, 'costs': 0, 'net': i % 35}},
                        details=example_details(i))

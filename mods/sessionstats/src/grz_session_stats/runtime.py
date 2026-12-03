@@ -2764,7 +2764,8 @@ class Runtime(object):
             self._graph_job = None
             try:
                 graph = GraphQuery(index, query.get('dimension'), query.get('ids'), query.get('edges'),
-                                   query.get('metric'), query.get('statistic'))
+                                   query.get('metric'), query.get('statistic'),
+                                   include_credits=query.get('include_credits') is True)
             except (TypeError, ValueError):
                 self._publish_panel(action, request, {'error': True})
                 return

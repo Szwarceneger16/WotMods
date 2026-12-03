@@ -469,16 +469,16 @@
         paintHeightScale(ctx, width, height, model);
         return visible;
     }
-    function drawOutcomes(ctx, width, height, values) {
-        var known = values[0] + values[1] + values[2];
-        if (!known) { return; }
+    function drawPie(ctx, width, height, slices) {
+        var total = slices.reduce(function (sum, slice) { return sum + slice.value; }, 0);
+        if (!total) { return; }
         var centerX = width / 2, centerY = height / 2;
         var radius = Math.max(18, Math.min(width, height) * 0.33), angle = -Math.PI / 2;
-        values.slice(0, 3).forEach(function (value, index) {
-            if (!value) { return; }
-            var end = angle + value / known * TAU;
+        slices.forEach(function (slice) {
+            if (!slice.value) { return; }
+            var end = angle + slice.value / total * TAU;
             ctx.beginPath(); ctx.arc(centerX, centerY, radius, angle, end, false);
-            ctx.strokeStyle = OUTCOMES[index]; ctx.lineWidth = Math.max(14, radius * 0.27); ctx.stroke();
+            ctx.strokeStyle = slice.color; ctx.lineWidth = Math.max(14, radius * 0.27); ctx.stroke();
             angle = end;
         });
     }
@@ -549,14 +549,14 @@
                 }
                 return hits;
             }
-            var pie = model.mode === 'outcomes', outcomeFrame = model.outcomeFrame;
-            if (pie && outcomeFrame && outcomeFrame.width === width && outcomeFrame.height === height &&
-                    outcomeFrame.ratio === ratio) { return []; }
+            var pie = model.mode === 'pie', pieFrame = model.pieFrame;
+            if (pie && pieFrame && pieFrame.width === width && pieFrame.height === height &&
+                    pieFrame.ratio === ratio) { return []; }
             var ctx = beginPaint(canvas, width, height, ratio);
             if (!ctx) { return null; }
             if (pie) {
-                drawOutcomes(ctx, width, height, model.outcomes);
-                model.outcomeFrame = {width:width, height:height, ratio:ratio};
+                drawPie(ctx, width, height, model.slices);
+                model.pieFrame = {width:width, height:height, ratio:ratio};
                 return [];
             }
             var lineHits = drawLine(ctx, width, height, model, domain(model));

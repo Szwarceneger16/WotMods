@@ -107,11 +107,13 @@ module.exports = async ({browser, check}) => {
       await page.locator('#ss-chart-canvas[aria-hidden="false"]').waitFor();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     };
-    const piePainted = () => page.waitForFunction(() => {
-      const canvas = document.getElementById('ss-outcomes-canvas');
-      const x = Math.floor(canvas.width / 2) + 2;
-      const y = Math.round(canvas.height / 2 - Math.min(canvas.width, canvas.height) * 0.33);
-      return canvas.width > 300 && canvas.getContext('2d').getImageData(x, y, 1, 1).data[3] > 0;
+    const piesPainted = () => page.waitForFunction(() => {
+      return ['outcomes', 'credits'].every(id => {
+        const canvas = document.getElementById('ss-' + id + '-canvas');
+        const x = Math.floor(canvas.width / 2) + 2;
+        const y = Math.round(canvas.height / 2 - Math.min(canvas.width, canvas.height) * 0.33);
+        return canvas.width > 300 && canvas.getContext('2d').getImageData(x, y, 1, 1).data[3] > 0;
+      });
     });
     const heightScaleTop = () => id('chart-canvas').evaluate(canvas => {
       const top = (canvas.height - Math.min(168, canvas.height - 52)) / 2;
@@ -277,15 +279,59 @@ module.exports = async ({browser, check}) => {
     check('Charts expose the three group tabs and the current group independently of Statistics',
       await id('group-vehicles').getAttribute('aria-pressed') === 'true' &&
       await id('group-maps').isVisible() && await id('group-tiers').isVisible() && !await id('group-battles').isVisible());
-    await piePainted();
+    await piesPainted();
     const outcomeLegend = () => id('outcomes-legend').textContent();
+    const creditLegend = () => id('credits-legend').textContent();
     const initialOutcomes = await outcomeLegend();
-    check('The pie is painted below the line chart and there are only two chart type switches',
+    const initialCredits = await creditLegend();
+    check('Both pies are painted below the line chart and there are only two chart type switches',
       await id('graph-modes').getByRole('button').count() === 2 &&
-      await id('outcomes-card').evaluate(card => {
-        const line = card.previousElementSibling;
-        return !!line.querySelector('#ss-chart-canvas') && card.getBoundingClientRect().top >= line.getBoundingClientRect().bottom;
+      await id('graph-pies').evaluate(row => {
+        const line = row.previousElementSibling;
+        return !!line.querySelector('#ss-chart-canvas') && row.getBoundingClientRect().top >= line.getBoundingClientRect().bottom;
       }) && /Zwycięstwa.*Porażki.*Remisy/.test(initialOutcomes));
+    const stacked = await id('graph-pies').evaluate(row => {
+      const [outcomes, credits] = [...row.children].map(card => card.getBoundingClientRect());
+      return credits.top >= outcomes.bottom && Math.abs(credits.width - outcomes.width) <= 1;
+    });
+    const originalViewport = page.viewportSize();
+    await page.setViewportSize({width:1120, height:990});
+    const widePies = await page.addStyleTag({content:'#grz-session-stats { width:950px !important; }'});
+    check('The credit card moves to the right of battle outcomes at 950px and wraps below on a narrower panel',
+      stacked && await id('graph-pies').evaluate(row => {
+        const [outcomes, credits] = [...row.children].map(card => card.getBoundingClientRect());
+        return Math.abs(credits.top - outcomes.top) <= 1 && credits.left > outcomes.right &&
+          Math.abs(credits.width - outcomes.width) <= 1 &&
+          [...row.querySelectorAll('.ss-credit-row')].every(creditRow => {
+            const cells = [...creditRow.children].map(cell => cell.getBoundingClientRect());
+            return cells.every((cell, index) => cell.width > 0 && cell.right <= credits.right &&
+              (!index || cell.left >= cells[index - 1].right - 1));
+          });
+      }));
+    await widePies.evaluate(style => style.remove());
+    await page.setViewportSize(originalViewport);
+    check('The credits card displays received gross income, settled expenses and the balance with their proper denominators',
+      await page.evaluate(() => {
+        const query = window.__graphQueries.at(-1), totals = [0, 0, 0, 0, 0, 0];
+        const kinds = ['repair', 'ammo', 'consumables', 'directives'];
+        window.GRZ_DEMO_WORKSPACE.records.forEach(record => {
+          const credit = record.currencies?.credits;
+          if (!Number.isFinite(credit?.income) || !Number.isFinite(credit.costs) || record.started_at < query.edges[0] ||
+              record.started_at >= query.edges.at(-1)) return;
+          totals[0] += credit.income;
+          totals[1] += credit.costs;
+          kinds.forEach((key, index) => { totals[index + 2] += credit.breakdown[key]; });
+        });
+        const [income, costs, ...breakdown] = totals, balance = income - costs;
+        const number = id => Number(document.getElementById('ss-credits-' + id).textContent.replace(/\s/g, ''));
+        const pct = value => value.toFixed(1).replace('.', ',') + '%';
+        const rows = [...document.querySelectorAll('#ss-credits-legend [role=row]')].map(row =>
+          [...row.querySelectorAll('[role=cell]')].map(cell => cell.textContent));
+        const sliceTotals = [...breakdown, balance];
+        return query.include_credits && income === number('gross') && costs === number('costs') && balance === number('net') &&
+          rows.length === 5 && sliceTotals.every((value, index) => Number(rows[index][0].replace(/\s/g, '')) === value &&
+            rows[index][1] === pct(value / income * 100) && (index === 4 || rows[index][2] === pct(value / costs * 100)));
+      }));
     check('The win rate is centered inside the pie and matches the wins in the legend', await id('outcomes-card').evaluate(card => {
       const rate = card.querySelector('#ss-outcomes-rate');
       const label = rate.getBoundingClientRect();
@@ -300,9 +346,9 @@ module.exports = async ({browser, check}) => {
     const beforeMax = await page.evaluate(() => window.__graphQueries.length);
     await id('options-statistic').locator('[data-value=max]').click(); await ready();
     check('Selecting Max changes the chart statistic', (await id('chart-title').textContent()).endsWith('Max'));
-    check('The charts share one data request and the line statistic does not change the battle outcome totals',
+    check('The charts share one data request and the line statistic does not change either pie',
       await page.evaluate(count => window.__graphQueries.length === count + 1, beforeMax) &&
-      await outcomeLegend() === initialOutcomes);
+      await outcomeLegend() === initialOutcomes && await creditLegend() === initialCredits);
     await chooseOrder('metric', 'xp_received'); await ready();
     await sortTrigger('statistic').click();
     check('Received XP also offers All', (await visibleOrders('statistic')).join(',') === 'min,avg,max,sum');
@@ -317,8 +363,9 @@ module.exports = async ({browser, check}) => {
     await chooseOrder('metric', 'battle_wn8'); await ready();
     await id('group-maps').click();
     await choose('graph-group', '04_himmelsdorf'); await ready();
-    check('Both charts use the selected map', (await id('chart-caption').textContent()).includes('Himmelsdorf') &&
-      (await id('outcomes-caption').textContent()).includes('Himmelsdorf') && await outcomeLegend() !== initialOutcomes);
+    check('All charts use the selected map', (await id('chart-caption').textContent()).includes('Himmelsdorf') &&
+      (await id('outcomes-caption').textContent()).includes('Himmelsdorf') && await outcomeLegend() !== initialOutcomes &&
+      (await id('credits-caption').textContent()).includes('Himmelsdorf') && await creditLegend() !== initialCredits);
     await choose('graph-range', 'hour'); await ready();
     check('The short range switches to minute buckets', await id('field-graph-interval').textContent() === 'Co minutę');
     check('The pie counts only battles on that map in the selected date range', await page.evaluate(() => {
@@ -333,11 +380,13 @@ module.exports = async ({browser, check}) => {
     }));
     await choose('graph-range', 'week'); await ready();
     const weeklyOutcomes = await outcomeLegend();
+    const weeklyCredits = await creditLegend();
     await choose('graph-interval', 'minute');
     await id('chart-state').getByText(/większy interwał/).waitFor();
     await id('outcomes-card').waitFor();
-    check('The pie remains available when the line requires a wider interval',
-      await outcomeLegend() === weeklyOutcomes && await page.evaluate(() => window.__graphQueries.at(-1).edges.length === 2));
+    check('Both pies remain available when the line requires a wider interval',
+      await outcomeLegend() === weeklyOutcomes && await creditLegend() === weeklyCredits &&
+      await page.evaluate(() => window.__graphQueries.at(-1).edges.length === 2));
     await choose('graph-interval', 'day'); await ready();
     await id('graph-mode-surface').click();
     await id('group-vehicles').click();
@@ -355,7 +404,8 @@ module.exports = async ({browser, check}) => {
       await id('options-graph-group').locator('[aria-selected=false][disabled]').count() === 0);
     await id('field-graph-group').click();
     await ready();
-    check('The pie is hidden with the 3D surface', !await id('outcomes-card').isVisible());
+    check('The pies are hidden with the 3D surface and the query skips the cost breakdown',
+      !await id('graph-pies').isVisible() && await page.evaluate(() => window.__graphQueries.at(-1).include_credits === false));
     const columnFlow = await page.addStyleTag({content:'.ss-workspace-nav, .ss-workspace-picker { display:flex; flex-direction:column; }'});
     check('The workspace tabs and series picker keep their content height in a column layout', await page.evaluate(() => {
       const nav = document.querySelector('.ss-workspace-nav').getBoundingClientRect();
@@ -674,7 +724,7 @@ module.exports = async ({browser, check}) => {
       wrapped.inline < 6 && wrapped.rows > 1 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
     check('The switches stay in one separated row at 520 pixels even when the filters wrap', await graphSwitchesFit());
     await sizing.evaluate(style => style.remove());
-    await id('outcomes-canvas').evaluate(canvas => {
+    await id('graph-pies').locator('canvas').evaluateAll(canvases => canvases.forEach(canvas => {
       const bounds = canvas.getBoundingClientRect.bind(canvas);
       let unsettled = 2;
       canvas.getBoundingClientRect = () => {
@@ -685,11 +735,36 @@ module.exports = async ({browser, check}) => {
         }
         return rect;
       };
-    });
+    }));
     await id('graph-mode-line').click(); await ready();
-    await piePainted();
-    check('Returning to 2D restores the pie and keeps the selected line statistic controls available',
-      await id('outcomes-stage').isVisible() && await sortTrigger('statistic').isVisible());
+    await piesPainted();
+    check('Returning to 2D restores both pies after native layout delay',
+      await id('outcomes-stage').isVisible() && await id('credits-stage').isVisible() && await sortTrigger('statistic').isVisible());
+    await page.evaluate(() => {
+      const {onAction} = window.GRZSessionStats;
+      const {paint} = window.GRZSessionStatsCharts;
+      window.GRZSessionStatsCharts.paint = function (canvas, model) {
+        if (canvas.id === 'ss-credits-canvas') window.creditSlices = model.slices.map(slice => slice.value);
+        return paint.apply(this, arguments);
+      };
+      window.GRZSessionStats.onAction = function (args) {
+        if (args.action !== 'graph_query') return onAction(args);
+        const {ids} = JSON.parse(args.query);
+        window.GRZSessionStats.update({panel_update:{account_key:args.account_key, request_id:args.request_id,
+          kind:args.action, series:{[ids[0]]:{points:[[0, 100, 1, 2]], outcomes:[1, 0, 0, 1], credits:{income:100,
+            costs:150, net:-50, covered:1, unallocated:50, breakdown:{repair:50, ammo:50, consumables:null, directives:0}}}}}});
+      };
+    });
+    await choose('graph-interval', 'hour'); await ready();
+    await piesPainted();
+    check('With a loss the ring uses expenses, keeps the signed balance and distinguishes unitemized and missing costs',
+      await id('credits-net').textContent() === '-50' && await id('credits-net-label').textContent() === 'Strata' &&
+      (await id('credits-detail').textContent()).includes('Dane dostępne dla 1 z 2 zapisanych bitew.') &&
+      (await id('credits-detail').textContent()).includes('Koło pokazuje udział w wydatkach.') &&
+      (await creditLegend()).includes('Koszty bez rozbicia') &&
+      (await id('credits-legend').getByRole('row').nth(2).getByRole('cell').allTextContents())
+        .every(value => value === catalogs.pl['format.missing']) &&
+      await page.evaluate(() => window.creditSlices.join(',') === '50,50,,0,50'));
     await id('tab-statistics').click();
     check('Statistics and its existing cards remain accessible', await id('summary').isVisible() && await id('groups').isVisible() && !await id('graphs').isVisible());
     check('The same controls return to Statistics with the original group',

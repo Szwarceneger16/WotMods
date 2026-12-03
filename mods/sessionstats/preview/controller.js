@@ -99,6 +99,29 @@
         }
         return {value:value, count:count, outcomes:counts};
     }
+    function graphCredits(rows) {
+        var result = {income:0, costs:0, covered:0, unallocated:0, breakdown:{repair:null, ammo:null, consumables:null, directives:null}};
+        var kinds = Object.keys(result.breakdown);
+        rows.forEach(function (row) {
+            var credits = (row.currencies || {}).credits || {};
+            if (!Number.isFinite(credits.income) || !Number.isFinite(credits.costs) || credits.costs < 0) { return; }
+            result.covered += 1;
+            result.income += credits.income;
+            result.costs += credits.costs;
+            var parts = kinds.map(function (kind) {
+                var part = (credits.breakdown || {})[kind];
+                return Number.isFinite(part) && part >= 0 ? part : null;
+            });
+            var itemized = parts.reduce(function (a, b) { return a + (b || 0); }, 0);
+            if (itemized > credits.costs) { result.unallocated += credits.costs; return; }
+            result.unallocated += credits.costs - itemized;
+            kinds.forEach(function (kind, index) {
+                if (parts[index] !== null) { result.breakdown[kind] = (result.breakdown[kind] || 0) + parts[index]; }
+            });
+        });
+        result.net = result.income - result.costs;
+        return result.covered ? result : null;
+    }
     function graphSeries(query) {
         var field = {vehicles:'vehicle_id', maps:'map_id', tiers:'vehicle_tier'}[query.dimension];
         var series = Object.create(null);
@@ -117,6 +140,7 @@
                 sample.outcomes.forEach(function (value, index) { outcomes[index] += value; });
             });
             series[id] = {points:points, outcomes:outcomes};
+            if (query.include_credits) { series[id].credits = graphCredits(included); }
             if (query.ids.length > 1) { series[id].sort_value = graphValue(included, query).value; }
         });
         return series;

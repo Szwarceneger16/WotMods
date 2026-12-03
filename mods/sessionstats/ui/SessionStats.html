@@ -97,19 +97,47 @@
         <div id="ss-chart-legend" class="ss-chart-legend"></div>
         <div id="ss-chart-detail" class="ss-chart-detail" aria-live="polite"></div>
       </div>
-      <div id="ss-outcomes-card" class="ss-chart-card" role="region" aria-labelledby="ss-outcomes-title" style="display:none">
-        <div class="ss-chart-header">
-          <div class="ss-chart-title"><h2 id="ss-outcomes-title" data-i18n="graphs.outcomes">Battle outcomes</h2><p id="ss-outcomes-caption"></p></div>
-        </div>
-        <div id="ss-outcomes-stage" class="ss-chart-stage ss-outcomes-stage">
-          <canvas id="ss-outcomes-canvas" class="ss-chart-canvas" role="img" aria-labelledby="ss-outcomes-title" aria-describedby="ss-outcomes-legend ss-outcomes-detail"></canvas>
-          <div class="ss-outcomes-center" aria-hidden="true">
-            <span id="ss-outcomes-rate" class="ss-outcomes-rate"></span>
-            <span class="ss-outcomes-label" data-i18n="graphs.win_rate">Win rate</span>
+      <div id="ss-graph-pies" class="ss-graph-pies" style="display:none">
+        <div id="ss-outcomes-card" class="ss-chart-card" role="region" aria-labelledby="ss-outcomes-title">
+          <div class="ss-chart-header">
+            <div class="ss-chart-title"><h2 id="ss-outcomes-title" data-i18n="graphs.outcomes">Battle outcomes</h2><p id="ss-outcomes-caption"></p></div>
           </div>
+          <div id="ss-outcomes-stage" class="ss-chart-stage ss-pie-stage">
+            <canvas id="ss-outcomes-canvas" class="ss-chart-canvas" role="img" aria-labelledby="ss-outcomes-title" aria-describedby="ss-outcomes-legend ss-outcomes-detail"></canvas>
+            <div class="ss-pie-center" aria-hidden="true">
+              <span id="ss-outcomes-rate" class="ss-pie-value"></span>
+              <span class="ss-pie-label" data-i18n="graphs.win_rate">Win rate</span>
+            </div>
+          </div>
+          <div id="ss-outcomes-legend" class="ss-chart-legend"></div>
+          <div id="ss-outcomes-detail" class="ss-chart-detail"></div>
         </div>
-        <div id="ss-outcomes-legend" class="ss-chart-legend"></div>
-        <div id="ss-outcomes-detail" class="ss-chart-detail"></div>
+        <div id="ss-credits-card" class="ss-chart-card" role="region" aria-labelledby="ss-credits-title">
+          <div class="ss-chart-header">
+            <div class="ss-chart-title"><h2 id="ss-credits-title" data-i18n="graphs.credits_breakdown">Credit breakdown</h2><p id="ss-credits-caption"></p></div>
+          </div>
+          <div id="ss-credits-stage" class="ss-chart-stage ss-pie-stage">
+            <canvas id="ss-credits-canvas" class="ss-chart-canvas" role="img" aria-labelledby="ss-credits-title" aria-describedby="ss-credits-totals ss-credits-table ss-credits-detail"></canvas>
+            <div class="ss-pie-center" aria-hidden="true">
+              <span id="ss-credits-net" class="ss-pie-value ss-credits-net"></span>
+              <span id="ss-credits-net-label" class="ss-pie-label"></span>
+            </div>
+          </div>
+          <div id="ss-credits-totals" class="ss-credit-totals">
+            <div><span data-i18n="graphs.credits_gross">Gross income</span> <strong id="ss-credits-gross"></strong></div>
+            <div><span data-i18n="finance.costs">Costs</span> <strong id="ss-credits-costs"></strong></div>
+          </div>
+          <div id="ss-credits-table" class="ss-credit-table" role="table" aria-labelledby="ss-credits-title">
+            <div class="ss-credit-row ss-credit-heading" role="row">
+              <span role="columnheader" data-i18n="graphs.credits_category">Category</span>
+              <span role="columnheader" data-i18n="finance.credits">Credits</span>
+              <span role="columnheader" data-i18n="graphs.credits_income_share">% of income</span>
+              <span role="columnheader" data-i18n="graphs.credits_cost_share">% of costs</span>
+            </div>
+            <div id="ss-credits-legend" class="ss-credit-legend" role="rowgroup"></div>
+          </div>
+          <div id="ss-credits-detail" class="ss-chart-detail" aria-live="polite"></div>
+        </div>
       </div>
     </div>
     <div id="ss-maintenance" class="ss-workspace-scroll" role="tabpanel" aria-labelledby="ss-tab-maintenance" style="display:none">
