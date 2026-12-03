@@ -17,9 +17,11 @@
 #ss-graphs.is-surface .ss-chart-header,
 #ss-graphs.is-surface .ss-chart-legend,
 #ss-graphs.is-surface .ss-chart-detail { flex:0 0 auto; }
-.ss-workspace-switch { margin:0 0 8rem; }
-.ss-workspace-switch .ss-group-tab { flex:1 1 0rem; width:auto; min-width:0; }
-#ss-graph-groups .ss-group-tab { flex:1 1 0rem; width:auto; min-width:0; }
+.ss-graph-switches { display:flex; align-items:stretch; }
+.ss-graph-switches .ss-group-tabs, #ss-graph-groups { flex:0 1 auto; min-width:0; }
+#ss-graph-groups { display:flex; margin-left:12rem; padding-left:12rem; border-left:1rem solid #655431; }
+.ss-graph-switches .ss-group-tab { flex:0 1 auto; width:auto; min-width:0; padding-left:9rem; padding-right:9rem; }
+.ss-graph-switches .ss-control-label { white-space:normal; overflow-wrap:break-word; }
 #ss-graph-order { position:relative; margin-top:5rem; }
 #ss-graph-order .ss-sorting { flex:0 0 auto; flex-wrap:wrap; width:100%; margin:0; }
 #ss-graph-order .ss-sorting > div { flex:0 0 auto; min-width:0; max-width:100%; margin:0 8rem 6rem 0; padding:0; }

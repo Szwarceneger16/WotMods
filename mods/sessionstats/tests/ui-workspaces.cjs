@@ -235,11 +235,12 @@ module.exports = async ({browser, check}) => {
       window.sharedSortControls = document.getElementById('ss-sorting');
     });
     await id('tab-graphs').click(); await ready();
-    check('Graphs mounts the Statistics tab row and filter controls under the chart types', await page.evaluate(() => {
+    check('Graphs mounts the Statistics tabs beside chart types and keeps its filters underneath', await page.evaluate(() => {
       const groups = document.getElementById('ss-graph-groups');
+      const row = document.getElementById('ss-graph-switches');
       return groups.firstElementChild === window.sharedGroupTabs &&
-        groups.previousElementSibling.id === 'ss-graph-modes' &&
-        document.getElementById('ss-graph-order').firstElementChild === window.sharedSortControls;
+        groups.parentElement === row && groups.previousElementSibling.id === 'ss-graph-modes' &&
+        row.nextElementSibling.id === 'ss-graph-order' && row.nextElementSibling.firstElementChild === window.sharedSortControls;
     }));
     check('Charts expose the three group tabs and the current group independently of Statistics',
       await id('group-vehicles').getAttribute('aria-pressed') === 'true' &&
@@ -482,8 +483,22 @@ module.exports = async ({browser, check}) => {
             .every(label => label.scrollWidth <= label.clientWidth + 2))
       };
     });
+    const graphSwitchesFit = () => id('graph-switches').evaluate(row => {
+      const [modes, groups] = row.children;
+      const choices = [...row.querySelectorAll('button')].filter(button => button.getBoundingClientRect().width);
+      const {right} = row.getBoundingClientRect();
+      const groupTabs = groups.firstElementChild.getBoundingClientRect();
+      return choices.length === 6 && new Set(choices.map(button => Math.round(button.getBoundingClientRect().top))).size === 1 &&
+        parseFloat(getComputedStyle(groups).borderLeftWidth) > 0 && groupTabs.left - modes.getBoundingClientRect().right >= 16 &&
+        choices.every(button => {
+          const label = button.firstElementChild;
+          return button.getBoundingClientRect().right <= right + 1 &&
+            label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1;
+        });
+    });
     const availableWidths = [];
     const categoryLabels = [];
+    const switchLayouts = [];
     for (const language of ['en', 'fr', 'de', 'es', 'ru', 'uk', 'pl']) {
       await id('tab-maintenance').click();
       await category('window').click();
@@ -505,8 +520,13 @@ module.exports = async ({browser, check}) => {
         fits && text === catalogs[language]['maintenance.section.' + key]));
       await id('tab-graphs').click(); await ready();
       availableWidths.push(await filters());
+      const wide = await graphSwitchesFit();
+      await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(625));
+      switchLayouts.push(wide && await graphSwitchesFit());
+      await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(950));
     }
     check('All configuration buttons fit their localized captions', categoryLabels.every(Boolean));
+    check('Both separated switch groups fit one row in all seven languages at 625 and 950 pixels', switchLayouts.every(Boolean));
     check('All seven languages fit the localized controls into one row at a wide width',
       availableWidths.every(layout => layout.rows === 1 && layout.widths.length === 6 && layout.fits && layout.labelsFit));
     check('The same filters resize to different localized labels and values',
@@ -534,6 +554,7 @@ module.exports = async ({browser, check}) => {
     const wrapped = await filters();
     check('The same six filters wrap to a second row without losing their text at a narrow width',
       wrapped.rows === 2 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
+    check('The switches stay in one separated row at 520 pixels even when the filters wrap', await graphSwitchesFit());
     await sizing.evaluate(style => style.remove());
     await id('graph-mode-outcomes').click(); await ready();
     check('The outcomes chart shows wins, losses and draws', /Zwycięstwa.*Porażki.*Remisy/.test(await id('chart-legend').textContent()));
