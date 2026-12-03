@@ -5858,13 +5858,18 @@
     function mountSharedFilters(tab) {
         var groups = document.getElementById('ss-group-tabs'), sorting = document.getElementById('ss-sorting');
         var graphGroups = document.getElementById('ss-graph-groups');
+        var graphOrder = document.getElementById('ss-graph-order'), graphSwitches = document.getElementById('ss-graph-switches');
         if (tab === 'graphs') {
             graphGroups.appendChild(groups);
-            document.getElementById('ss-graph-order').appendChild(sorting);
+            graphOrder.appendChild(sorting);
+            sorting.insertBefore(graphSwitches, sorting.firstChild);
+            sorting.setAttribute('aria-labelledby', 'ss-tab-graphs');
         } else if (groups.parentNode === graphGroups) {
             var statsFilters = document.getElementById('ss-filter-panel');
             statsFilters.insertBefore(groups, statsFilters.firstChild);
+            graphOrder.parentNode.insertBefore(graphSwitches, graphOrder);
             document.getElementById('ss-list-controls').appendChild(sorting);
+            sorting.removeAttribute('aria-labelledby');
             sorting.querySelector('.ss-sort-direction').style.display = '';
         }
         document.getElementById('ss-group-battles').style.display = tab === 'graphs' ? 'none' : '';

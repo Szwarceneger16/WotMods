@@ -235,12 +235,13 @@ module.exports = async ({browser, check}) => {
       window.sharedSortControls = document.getElementById('ss-sorting');
     });
     await id('tab-graphs').click(); await ready();
-    check('Graphs mounts the Statistics tabs beside chart types and keeps its filters underneath', await page.evaluate(() => {
+    check('Graphs mounts the Statistics tabs and filters in the same wrapping toolbar as the chart types', await page.evaluate(() => {
       const groups = document.getElementById('ss-graph-groups');
-      const row = document.getElementById('ss-graph-switches');
+      const switches = document.getElementById('ss-graph-switches');
+      const toolbar = document.getElementById('ss-graph-order').firstElementChild;
       return groups.firstElementChild === window.sharedGroupTabs &&
-        groups.parentElement === row && groups.previousElementSibling.id === 'ss-graph-modes' &&
-        row.nextElementSibling.id === 'ss-graph-order' && row.nextElementSibling.firstElementChild === window.sharedSortControls;
+        groups.parentElement === switches && groups.previousElementSibling.id === 'ss-graph-modes' &&
+        toolbar === window.sharedSortControls && toolbar.firstElementChild === switches;
     }));
     check('Charts expose the three group tabs and the current group independently of Statistics',
       await id('group-vehicles').getAttribute('aria-pressed') === 'true' &&
@@ -310,11 +311,27 @@ module.exports = async ({browser, check}) => {
       const labels = [...document.querySelectorAll('.ss-chart-extreme')].map(entry => entry.textContent);
       return minimum > 10 && maximum > 10 && labels.length === 2 && labels[0].startsWith('Min ') && labels[1].startsWith('Max ');
     }));
+    await page.evaluate(() => {
+      const renderer = window.GRZSessionStatsCharts;
+      const {paint} = renderer;
+      renderer.paint = function (canvas, model, view) {
+        if (model.mode === 'surface') window.__surfaceView = {...view};
+        return paint.apply(this, arguments);
+      };
+    });
+    await id('chart-reset').click();
+    await page.waitForFunction(() => window.__surfaceView);
+    const surfaceView = () => page.evaluate(() => window.__surfaceView);
+    const initialPose = await surfaceView();
     const original = await id('chart-canvas').evaluate(canvas => canvas.toDataURL());
     const box = await id('chart-canvas').boundingBox();
     await page.mouse.move(box.x + 250, box.y + 130); await page.mouse.down();
     await page.mouse.move(box.x + 310, box.y + 165, {steps:7}); await page.mouse.up();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() !== before, original);
+    await ready();
+    const dragged = await surfaceView();
+    check('The 60 by 35 pixel drag turns the surface by about 0.36 by 0.21 radians',
+      Math.abs(dragged.yaw - initialPose.yaw - 0.36) < 0.025 && Math.abs(dragged.pitch - initialPose.pitch - 0.21) < 0.025);
     check('Dragging the surface does not pin a point on mouse release', !await page.locator('.ss-chart-callout').count());
     await id('chart-reset').click();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() === before, original);
@@ -346,12 +363,13 @@ module.exports = async ({browser, check}) => {
     await page.mouse.move(box.x + 20, box.y + 20);
     await page.mouse.wheel(0, -120);
     await waitForChange(original);
-    const enlarged = await surfaceSize(), zoomedRaster = await raster();
+    const enlarged = await surfaceSize(), zoomedRaster = await raster(), zoomedIn = (await surfaceView()).zoom;
     await page.mouse.wheel(0, 240);
     await waitForChange(zoomedRaster);
     const reduced = await surfaceSize();
-    check('The mouse wheel zooms the surface in and out within the same viewport',
-      enlarged.surface > regular.surface * 1.1 && reduced.surface < regular.surface * 0.95 &&
+    check('The mouse wheel zooms in smaller steps within the same viewport',
+      Math.abs(zoomedIn - Math.pow(1.08, 1.2)) < 0.001 && Math.abs((await surfaceView()).zoom - Math.pow(1.08, -0.8)) < 0.001 &&
+      enlarged.surface > regular.surface * 1.06 && reduced.surface < regular.surface * 0.97 &&
       enlarged.height === regular.height && reduced.height === regular.height);
     await id('chart-reset').click();
     await page.waitForFunction(before => document.getElementById('ss-chart-canvas').toDataURL() === before, original);
@@ -468,16 +486,19 @@ module.exports = async ({browser, check}) => {
       return high[3] === 255 && low[3] === 255 && high[2] > high[0] && high[0] > high[1] &&
         Math.max(low[0], low[1], low[2]) < 60;
     }));
-    await page.setViewportSize({width:1030, height:880});
+    await page.setViewportSize({width:1530, height:880});
     const panelWidth = width => '#grz-session-stats { width:' + width + 'px !important; min-width:0 !important; }';
     const sizing = await page.addStyleTag({content:panelWidth(950)});
     const filters = () => id('sorting').evaluate(row => {
       const bounds = row.getBoundingClientRect();
-      const items = Array.from(row.children).filter(field => field.getBoundingClientRect().height > 0);
+      const switches = row.firstElementChild.getBoundingClientRect();
+      const items = Array.from(row.children).slice(1).filter(field => field.getBoundingClientRect().height > 0);
+      const fields = items.map(field => field.getBoundingClientRect());
       return {
-        rows: new Set(items.map(field => Math.round(field.getBoundingClientRect().top))).size,
-        fits: items.every(field => field.getBoundingClientRect().right <= bounds.right + 1),
-        widths: items.map(field => Math.round(field.getBoundingClientRect().width)),
+        rows: new Set(fields.map(field => Math.round(field.bottom))).size,
+        inline: fields.filter(field => Math.abs(field.bottom - switches.bottom) <= 1).length,
+        fits: fields.every(field => field.right <= bounds.right + 1),
+        widths: fields.map(field => Math.round(field.width)),
         labelsFit: items.every(field =>
           Array.from(field.querySelectorAll('.ss-sort-caption, .ss-select-trigger .ss-control-label'))
             .every(label => label.scrollWidth <= label.clientWidth + 2))
@@ -519,18 +540,22 @@ module.exports = async ({browser, check}) => {
       categoryLabels.push(buttons.length && buttons.every(({key, text, fits}) =>
         fits && text === catalogs[language]['maintenance.section.' + key]));
       await id('tab-graphs').click(); await ready();
-      availableWidths.push(await filters());
       const wide = await graphSwitchesFit();
+      await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(1450));
+      availableWidths.push(await filters());
       await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(625));
       switchLayouts.push(wide && await graphSwitchesFit());
       await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(950));
     }
     check('All configuration buttons fit their localized captions', categoryLabels.every(Boolean));
     check('Both separated switch groups fit one row in all seven languages at 625 and 950 pixels', switchLayouts.every(Boolean));
-    check('All seven languages fit the localized controls into one row at a wide width',
-      availableWidths.every(layout => layout.rows === 1 && layout.widths.length === 6 && layout.fits && layout.labelsFit));
+    check('All seven languages fit the localized filters beside the switches at 1450 pixels',
+      availableWidths.every(layout => layout.inline === 6 && layout.widths.length === 6 && layout.fits && layout.labelsFit));
     check('The same filters resize to different localized labels and values',
       new Set(availableWidths.map(layout => layout.widths.join(','))).size >= 5);
+    const middle = await filters();
+    check('The toolbar keeps the filters that fit beside the switches and wraps the rest at 950 pixels',
+      middle.inline > 0 && middle.inline < 6 && middle.rows === 2 && middle.fits && middle.labelsFit);
     await id('tab-maintenance').click();
     const pointsColumns = () => pointViewport.evaluate(viewport => {
       const positions = Array.from(viewport.querySelectorAll('.ss-time-point-row'), row => row.getBoundingClientRect().top);
@@ -552,8 +577,8 @@ module.exports = async ({browser, check}) => {
       }));
     await id('tab-graphs').click(); await ready();
     const wrapped = await filters();
-    check('The same six filters wrap to a second row without losing their text at a narrow width',
-      wrapped.rows === 2 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
+    check('The same six filters wrap below the switches without losing their text at the narrowest width',
+      wrapped.inline < 6 && wrapped.rows > 1 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
     check('The switches stay in one separated row at 520 pixels even when the filters wrap', await graphSwitchesFit());
     await sizing.evaluate(style => style.remove());
     await id('graph-mode-outcomes').click(); await ready();

@@ -11,6 +11,8 @@
     var SECTIONS = ['window', 'sessions', 'maps', 'scroll', 'cards', 'wide_cards',
         'colors', 'radii', 'opacity', 'graph_palette', 'date_time', 'startup'];
     var OUTCOMES = ['wins', 'losses', 'draws'];
+    var SURFACE_DRAG_SPEED = 0.006;
+    var SURFACE_WHEEL_ZOOM = 1.08;
 
     function byId(id) { return document.getElementById('ss-' + id); }
     function node(tag, name, label) {
@@ -946,7 +948,7 @@
                 steps = -steps;
                 if (!event.deltaMode) { steps *= Math.min(2, Math.abs(vertical) / 100); }
             }
-            var zoom = Math.max(0.55, Math.min(3, graph.view.zoom * Math.pow(1.16, steps)));
+            var zoom = Math.max(0.55, Math.min(3, graph.view.zoom * Math.pow(SURFACE_WHEEL_ZOOM, steps)));
             if (zoom === graph.view.zoom) { return; }
             graph.view.zoom = zoom;
             highlight(null); redraw();
@@ -958,7 +960,7 @@
             var dx = (event.clientX - graph.drag.x) / scale, dy = (event.clientY - graph.drag.y) / scale;
             if (!graph.drag.moved && dx * dx + dy * dy < 16) { return; }
             graph.drag.moved = true; canvas.classList.add('is-turning');
-            rotate(dx * 0.012, dy * 0.012);
+            rotate(dx * SURFACE_DRAG_SPEED, dy * SURFACE_DRAG_SPEED);
             graph.drag.x = event.clientX; graph.drag.y = event.clientY;
         }
         function stopTurn(event) {
