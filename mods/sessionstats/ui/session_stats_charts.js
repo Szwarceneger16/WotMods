@@ -551,10 +551,14 @@
                 }
                 return hits;
             }
+            var pie = model.mode === 'outcomes', outcomeFrame = model.outcomeFrame;
+            if (pie && outcomeFrame && outcomeFrame.width === width && outcomeFrame.height === height &&
+                    outcomeFrame.ratio === ratio) { return []; }
             var ctx = beginPaint(canvas, width, height, ratio);
             if (!ctx) { return null; }
-            if (model.mode === 'outcomes') {
-                drawOutcomes(ctx, width, height, model.series[0].outcomes, model.format, model.title);
+            if (pie) {
+                drawOutcomes(ctx, width, height, model.outcomes, model.format, model.title);
+                model.outcomeFrame = {width:width, height:height, ratio:ratio};
                 return [];
             }
             var lineHits = drawLine(ctx, width, height, model, domain(model));

@@ -3,7 +3,7 @@
     'use strict';
 
     var TABS = ['statistics', 'graphs', 'maintenance'];
-    var MODES = ['line', 'surface', 'outcomes'];
+    var MODES = ['line', 'surface'];
     var DIMENSIONS = ['vehicles', 'maps', 'tiers'];
     var INTERVALS = ['minute', 'hour', 'day', 'week', 'month'];
     var RANGES = [['hour', 'minute'], ['today', 'hour'], ['week', 'day'], ['month', 'day'],
@@ -67,12 +67,14 @@
         var session = 'panel-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-';
         var graph = {mode:'line', metric:'battle_wn8', statistic:'avg', direction:'desc', dimension:'vehicles',
             selection:{}, range:'week', interval:'day',
-            catalog:null, from:null, to:null, model:null, frame:null, hits:[], hit:null, pinned:null,
+            catalog:null, from:null, to:null, model:null, outcomesModel:null, frame:null, hits:[], hit:null, pinned:null,
             view:defaultSurfaceView(), drag:null, motionTimer:null};
         var settings = {values:null, drafts:{}, patch:{}, section:'window', filter:'', feedback:null, error:false};
         var points = {action:null, id:null, text:'', pending:null, timer:null, feedback:null, error:false, signature:null};
         var canvas = byId('chart-canvas'), annotation = byId('chart-annotation');
         var chartDetail = byId('chart-detail'), chartLegend = byId('chart-legend');
+        var outcomesCard = byId('outcomes-card'), outcomesStage = byId('outcomes-stage'), outcomesCanvas = byId('outcomes-canvas');
+        var outcomesLegend = byId('outcomes-legend'), outcomesDetail = byId('outcomes-detail');
         var filters = byId('sorting'), graphFields = [], fitQueued = false;
         var filterProbes = null;
         var pointViewport = byId('maintenance-points'), pointRail = byId('point-scrollbar');
@@ -172,7 +174,7 @@
             renderGraphControls(); queryGraph();
         }
         function changeGraphOrder(field, value) {
-            if (!graph.catalog || graph.mode === 'outcomes') { return; }
+            if (!graph.catalog) { return; }
             if (field === 'metric') {
                 if (value === 'off' || !api.orderMetricAvailable(graph.dimension, value)) { return; }
                 setGraphMetric(value);
@@ -316,6 +318,7 @@
             button(actions, t('timeline.custom_apply'), apply);
             function apply() {
                 var from = api.parseDate(values[0]), to = api.parseDate(values[1]);
+                retire('graph_query');
                 if (from === null || to === null) {
                     graphStatus('timeline.custom_invalid'); controls[from === null ? 0 : 1].focus(); return;
                 }
@@ -334,14 +337,14 @@
                 control.setAttribute('aria-pressed', String(current));
                 control.classList[current ? 'add' : 'remove']('is-active');
             });
-            var pie = graph.mode === 'outcomes', surface = graph.mode === 'surface';
+            var surface = graph.mode === 'surface';
             // Gameface lays out the detail strip in DOM order.
             if (surface && chartDetail.nextElementSibling !== chartLegend) {
                 chartLegend.parentNode.insertBefore(chartDetail, chartLegend);
             } else if (!surface && chartLegend.nextElementSibling !== chartDetail) {
                 chartLegend.parentNode.appendChild(chartDetail);
             }
-            api.renderGraphOrder(graph.dimension, pie ? 'win_rate' : graph.metric, graph.statistic,
+            api.renderGraphOrder(graph.dimension, graph.metric, graph.statistic,
                 graph.direction, graph.mode, !!graph.catalog);
             show(byId('chart-reset'), surface, 'flex');
             [byId('graphs'), byId('chart-stage'), canvas].forEach(function (item) {
@@ -355,10 +358,8 @@
                     var interval = RANGES.filter(function (item) { return item[0] === value; })[0][1];
                     if (interval) { graph.interval = interval; }
                 }));
-            if (!pie) {
-                select(filters, 'graph-interval', t('graphs.interval'), pairs(INTERVALS, 'graphs.interval.'), graph.interval,
-                    fieldChange('graph-interval', function (value) { graph.interval = value; }));
-            }
+            select(filters, 'graph-interval', t('graphs.interval'), pairs(INTERVALS, 'graphs.interval.'), graph.interval,
+                fieldChange('graph-interval', function (value) { graph.interval = value; }));
             graphGroupPicker(filters);
             if (graph.range === 'custom') { makeDateFields(filters); }
             graphFields = Array.prototype.slice.call(filters.children, sharedFields);
@@ -381,15 +382,20 @@
                 from = start.getTime() / 1000;
             }
             if (from >= now) { return {error:'timeline.custom_order'}; }
-            var edges = graph.mode === 'outcomes' ? [from, now] :
-                rangeEdges(from, now, graph.interval, api.dateLocale().first, graph.catalog.max_buckets);
-            return {edges:edges, error:edges ? null : 'graphs.too_many'};
+            var edges = rangeEdges(from, now, graph.interval, api.dateLocale().first, graph.catalog.max_buckets);
+            return {edges:edges, period:[from, now], error:edges ? null : 'graphs.too_many'};
         }
         function graphStatus(key, args, retry) {
+            if (graph.outcomesModel) { charts.clear(outcomesCanvas); }
+            graph.outcomesModel = null;
+            show(outcomesCard, false);
+            chartStatus(key, args, retry);
+        }
+        function chartStatus(key, args, retry) {
             stopSurfaceMotion();
             graph.model = null; graph.hits = []; graph.hit = graph.pinned = null; charts.clear(canvas);
             show(annotation, false);
-            var message = byId('chart-state'); clear(message); clear(byId('chart-legend'));
+            var message = byId('chart-state'); clear(message); clear(chartLegend);
             show(message, !!key || !!retry, 'flex');
             chartDetail.textContent = ''; chartDetail.classList.remove('is-pinned');
             if (key) { add(message, node('span', '', t(key, args))); }
@@ -415,28 +421,29 @@
         function queryGraph() {
             retire('graph_query');
             if (!graph.catalog || active !== 'graphs') { return; }
-            var ids = graphIds(), range = chartRange(), pie = graph.mode === 'outcomes';
-            var selectedMetric = pie ? 'win_rate' : graph.metric;
+            var ids = graphIds(), range = chartRange(), withOutcomes = graph.mode === 'line';
+            var onlyOutcomes = withOutcomes && range.error === 'graphs.too_many';
+            var selectedMetric = graph.metric;
             var applicable = api.orderStatisticApplicable(graph.dimension, selectedMetric);
             var statistic = applicable ? graph.statistic : 'avg';
-            var title = pie ? t('graphs.win_rate') : api.orderCaption('metric', selectedMetric);
+            var title = api.orderCaption('metric', selectedMetric);
             if (applicable) { title += ' · ' + api.orderCaption('statistic', statistic); }
-            var time = pie ? '' : t('graphs.interval.' + graph.interval);
             var groupLabel = ids.length === 1 ? groupName(ids[0]) : dimensionName(graph.dimension);
-            graphHeader(title, [groupLabel, time].filter(Boolean).join(' · '));
-            if (range.error) { graphStatus(range.error, [graph.catalog.max_buckets]); return; }
+            graphHeader(title, groupLabel + ' · ' + t('graphs.interval.' + graph.interval));
+            if (range.error && !onlyOutcomes) { graphStatus(range.error, [graph.catalog.max_buckets]); return; }
             if (!ids.length) { graphStatus(groups().length ? 'graphs.choose' : 'graphs.empty'); return; }
-            graphStatus('graphs.loading');
+            graphStatus(onlyOutcomes ? range.error : 'graphs.loading', [graph.catalog.max_buckets]);
             var requestedMetric = selectedMetric === 'battles' ? 'observed_battles' : selectedMetric;
             var requestedDimension = ids[0] === 'all' ? 'all' : graph.dimension, direction = graph.direction;
-            send('graph_query', {dimension:requestedDimension, ids:ids, edges:range.edges, metric:requestedMetric,
-                statistic:statistic}, function (reply) {
+            send('graph_query', {dimension:requestedDimension, ids:ids, edges:onlyOutcomes ? range.period : range.edges,
+                metric:onlyOutcomes ? 'win_rate' : requestedMetric, statistic:onlyOutcomes ? 'avg' : statistic}, function (reply) {
                 if (reply.stale) { openGraphs(true); return; }
                 if (!reply.series) { graphStatus('graphs.error', [], queryGraph); return; }
+                if (withOutcomes) { finishOutcomes(reply.series[ids[0]].outcomes, groupLabel); }
+                if (onlyOutcomes) { return; }
                 var model = {mode:graph.mode, metric:requestedMetric, title:title, edges:range.edges,
                     series:orderedSeries(ids, reply.series, direction).map(function (id) {
-                        return {id:id, name:groupName(id), color:charts.lineColor, points:reply.series[id].points,
-                            outcomes:reply.series[id].outcomes};
+                        return {id:id, name:groupName(id), color:charts.lineColor, points:reply.series[id].points};
                     })};
                 model.format = function (value) {
                     if (requestedMetric === 'win_rate') { return api.rate(value); }
@@ -468,49 +475,57 @@
             model.surfacePalette = charts.surfacePalette(model.metric, model.extrema.min[1], model.extrema.max[1], paletteOverrides(snapshot));
             model.mesh = model.movingMesh = model.surfaceFrame = null;
         }
-        function legend(text, color, extreme) {
-            var entry = add(byId('chart-legend'), node('div', extreme ? 'ss-chart-key ss-chart-extreme' : 'ss-chart-key'));
+        function legend(parent, text, color, extreme) {
+            var entry = add(parent, node('div', extreme ? 'ss-chart-key ss-chart-extreme' : 'ss-chart-key'));
             swatch(entry, color); add(entry, node('span', '', text));
         }
+        function finishOutcomes(total, groupLabel) {
+            var known = total[0] + total[1] + total[2];
+            byId('outcomes-caption').textContent = groupLabel;
+            clear(outcomesLegend);
+            graph.outcomesModel = known ? {mode:'outcomes', outcomes:total, format:api.rate,
+                title:t('graphs.win_rate'), layoutRetries:6} : null;
+            if (known) {
+                OUTCOMES.forEach(function (kind, index) {
+                    legend(outcomesLegend, t('metric.' + kind) + ' ' + api.number(total[index]) + ' · ' +
+                        api.rate(total[index] / known * 100), charts.outcomes[index]);
+                });
+            }
+            if (total[3]) { legend(outcomesLegend, t('outcome.unknown') + ' ' + api.number(total[3]), '#818271'); }
+            outcomesDetail.textContent = known || total[3] ?
+                t('coverage.value', [api.number(known), api.number(known + total[3])]) : t('graphs.empty');
+            show(outcomesStage, known > 0);
+            show(outcomesCard, true);
+            nextFrame(redraw);
+        }
         function finishChart(model) {
-            var pie = model.mode === 'outcomes', surface = model.mode === 'surface';
-            var total = model.series[0].outcomes, known = total[0] + total[1] + total[2];
-            if (pie ? !known : !model.series.some(function (series) {
+            if (!model.series.some(function (series) {
                 return series.points.some(function (sample) { return sample[1] !== null; });
             })) {
                 var hadBattles = model.series.some(function (series) { return series.points.length > 0; });
-                graphStatus(hadBattles ? 'graphs.no_metric' : 'graphs.empty');
-                if (pie && total[3]) { legend(t('outcome.unknown') + ' ' + api.number(total[3]), '#818271'); }
+                chartStatus(hadBattles ? 'graphs.no_metric' : 'graphs.empty');
                 return;
             }
-            clear(byId('chart-state')); show(byId('chart-state'), false); clear(byId('chart-legend'));
+            clear(byId('chart-state')); show(byId('chart-state'), false); clear(chartLegend);
             canvas.setAttribute('aria-hidden', 'false'); canvas.setAttribute('tabindex', '0');
             canvas.setAttribute('aria-label', model.title + ' · ' + t('graphs.' + model.mode));
             graph.model = model; graph.hit = null;
-            if (pie) {
-                OUTCOMES.forEach(function (kind, index) {
-                    legend(t('metric.' + kind) + ' ' + api.number(total[index]) + ' · ' + api.rate(total[index] / known * 100),
-                        charts.outcomes[index]);
+            if (model.mode === 'surface') {
+                model.extrema = charts.extrema(model.series);
+                applySurfacePalette(model);
+                model.series.forEach(function (series, index) {
+                    var entry = add(chartLegend, node('div', 'ss-chart-key'));
+                    add(entry, node('span', 'ss-chart-index', String(index + 1)));
+                    add(entry, node('span', '', series.name));
                 });
-                if (total[3]) { legend(t('outcome.unknown') + ' ' + api.number(total[3]), '#818271'); }
-            } else {
-                if (surface) {
-                    model.extrema = charts.extrema(model.series);
-                    applySurfacePalette(model);
-                    model.series.forEach(function (series, index) {
-                        var entry = add(byId('chart-legend'), node('div', 'ss-chart-key'));
-                        add(entry, node('span', 'ss-chart-index', String(index + 1)));
-                        add(entry, node('span', '', series.name));
-                    });
-                    var extremes = model.extrema;
-                    var keys = extremes.min === extremes.max ? ['both'] : ['min', 'max'];
-                    keys.forEach(function (key) {
-                        var label = key === 'both' ? t('metric.min') + ' = ' + t('metric.max') : t('metric.' + key);
-                        legend(label + ' ' + model.format(extremes[key === 'both' ? 'min' : key][1]), charts.extremeColors[key], true);
-                    });
-                    byId('chart-caption').textContent = t('graphs.axes', [dimensionName(graph.dimension), model.title]) +
-                        ' · ' + t('graphs.interval.' + graph.interval);
-                }
+                var extremes = model.extrema;
+                var keys = extremes.min === extremes.max ? ['both'] : ['min', 'max'];
+                keys.forEach(function (key) {
+                    var label = key === 'both' ? t('metric.min') + ' = ' + t('metric.max') : t('metric.' + key);
+                    legend(chartLegend, label + ' ' + model.format(extremes[key === 'both' ? 'min' : key][1]), charts.extremeColors[key], true);
+                });
+                byId('chart-caption').textContent = t('graphs.axes', [dimensionName(graph.dimension), model.title]) +
+                    ' · ' + t('graphs.interval.' + graph.interval);
             }
             detail(null); redrawAfterLayout();
         }
@@ -541,10 +556,6 @@
             } else if (model.mode === 'surface') {
                 result = model.hasSurface === false ? t('graphs.surface_insufficient') :
                     t('graphs.surface_interpolated') + ' · ' + t('graphs.rotate');
-            }
-            else if (model.mode === 'outcomes') {
-                var values = model.series[0].outcomes;
-                result = t('coverage.value', [api.number(values[0] + values[1] + values[2]), api.number(values.reduce(function (a, b) { return a + b; }, 0))]);
             } else { result = t('graphs.inspect'); }
             chartDetail.textContent = result;
         }
@@ -554,19 +565,36 @@
             else { redraw(); }
         }
         function redraw() {
-            if (active !== 'graphs' || !graph.model || graph.frame !== null) { return; }
+            if (active !== 'graphs' || (!graph.model && !graph.outcomesModel) || graph.frame !== null) { return; }
             var schedule = window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); };
             graph.frame = schedule.call(window, function () {
                 graph.frame = null;
-                if (active !== 'graphs' || !graph.model) { return; }
-                var hits = charts.paint(canvas, graph.model, graph.view, graph.hit, api.scale(),
-                    {annotation:annotation, selection:graph.pinned, moving:graph.motionTimer !== null});
-                if (hits === null) { graphStatus('graphs.renderer_error'); }
-                else {
-                    graph.hits = hits;
-                    if (graph.model.hasSurface === false && !graph.hit && !graph.pinned) { detail(null); }
+                if (active !== 'graphs') { return; }
+                var scale = api.scale();
+                if (graph.model) {
+                    var hits = charts.paint(canvas, graph.model, graph.view, graph.hit, scale,
+                        {annotation:annotation, selection:graph.pinned, moving:graph.motionTimer !== null});
+                    if (hits === null) { chartStatus('graphs.renderer_error'); }
+                    else {
+                        graph.hits = hits;
+                        if (graph.model.hasSurface === false && !graph.hit && !graph.pinned) { detail(null); }
+                    }
                 }
+                paintOutcomes(scale);
             });
+        }
+        function paintOutcomes(scale) {
+            var model = graph.outcomesModel;
+            if (!model) { return; }
+            if (charts.paint(outcomesCanvas, model, null, null, scale) === null) {
+                graph.outcomesModel = null;
+                show(outcomesStage, false);
+                outcomesDetail.textContent = t('graphs.renderer_error');
+            } else if (!model.outcomeFrame && model.layoutRetries > 0) {
+                // Gameface can report zero bounds for a newly shown canvas until the layout settles.
+                model.layoutRetries -= 1;
+                nextFrame(redraw);
+            }
         }
         function highlight(hit) {
             if (graph.hit && hit && graph.hit.sample === hit.sample || graph.hit === hit) { return; }
@@ -1011,6 +1039,9 @@
         });
         ['graphs', 'maintenance'].forEach(function (tab) {
             byId(tab).addEventListener('scroll', api.closeMenus);
+        });
+        byId('graphs').addEventListener('scroll', function () {
+            if (graph.outcomesModel && !graph.outcomesModel.outcomeFrame) { redraw(); }
         });
         window.addEventListener('resize', scheduleFilterFit);
         window.addEventListener('resize', syncPointScrollbar);

@@ -107,6 +107,12 @@ module.exports = async ({browser, check}) => {
       await page.locator('#ss-chart-canvas[aria-hidden="false"]').waitFor();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     };
+    const piePainted = () => page.waitForFunction(() => {
+      const canvas = document.getElementById('ss-outcomes-canvas');
+      const x = Math.floor(canvas.width / 2) + 2;
+      const y = Math.round(canvas.height / 2 - Math.min(canvas.width, canvas.height) * 0.33);
+      return canvas.width > 300 && canvas.getContext('2d').getImageData(x, y, 1, 1).data[3] > 0;
+    });
     const heightScaleTop = () => id('chart-canvas').evaluate(canvas => {
       const top = (canvas.height - Math.min(168, canvas.height - 52)) / 2;
       return Array.from(canvas.getContext('2d').getImageData(canvas.width - 75, Math.floor(top) + 4, 1, 1).data).slice(0, 3).join();
@@ -252,6 +258,12 @@ module.exports = async ({browser, check}) => {
     await page.evaluate(() => {
       window.sharedGroupTabs = document.getElementById('ss-group-tabs');
       window.sharedSortControls = document.getElementById('ss-sorting');
+      window.__graphQueries = [];
+      const {onAction} = window.GRZSessionStats;
+      window.GRZSessionStats.onAction = function (args) {
+        if (args.action === 'graph_query') window.__graphQueries.push(JSON.parse(args.query));
+        return onAction(args);
+      };
     });
     await id('tab-graphs').click(); await ready();
     check('Graphs mounts the Statistics tabs and filters in the same wrapping toolbar as the chart types', await page.evaluate(() => {
@@ -265,12 +277,25 @@ module.exports = async ({browser, check}) => {
     check('Charts expose the three group tabs and the current group independently of Statistics',
       await id('group-vehicles').getAttribute('aria-pressed') === 'true' &&
       await id('group-maps').isVisible() && await id('group-tiers').isVisible() && !await id('group-battles').isVisible());
+    await piePainted();
+    const outcomeLegend = () => id('outcomes-legend').textContent();
+    const initialOutcomes = await outcomeLegend();
+    check('The pie is painted below the line chart and there are only two chart type switches',
+      await id('graph-modes').getByRole('button').count() === 2 &&
+      await id('outcomes-card').evaluate(card => {
+        const line = card.previousElementSibling;
+        return !!line.querySelector('#ss-chart-canvas') && card.getBoundingClientRect().top >= line.getBoundingClientRect().bottom;
+      }) && /Zwycięstwa.*Porażki.*Remisy/.test(initialOutcomes));
     await id('chart-canvas').press('ArrowRight');
     check('A chart point is inspectable by keyboard', (await id('chart-detail').textContent()).includes('Wszystkie bitwy'));
     await sortTrigger('statistic').click();
     check('Battle WN8 allows the same Min, Avg and Max choices as the cards', (await visibleOrders('statistic')).join(',') === 'min,avg,max');
+    const beforeMax = await page.evaluate(() => window.__graphQueries.length);
     await id('options-statistic').locator('[data-value=max]').click(); await ready();
     check('Selecting Max changes the chart statistic', (await id('chart-title').textContent()).endsWith('Max'));
+    check('The charts share one data request and the line statistic does not change the battle outcome totals',
+      await page.evaluate(count => window.__graphQueries.length === count + 1, beforeMax) &&
+      await outcomeLegend() === initialOutcomes);
     await chooseOrder('metric', 'xp_received'); await ready();
     await sortTrigger('statistic').click();
     check('Received XP also offers All', (await visibleOrders('statistic')).join(',') === 'min,avg,max,sum');
@@ -285,10 +310,28 @@ module.exports = async ({browser, check}) => {
     await chooseOrder('metric', 'battle_wn8'); await ready();
     await id('group-maps').click();
     await choose('graph-group', '04_himmelsdorf'); await ready();
-    check('Chart filtering uses the selected map', (await id('chart-caption').textContent()).includes('Himmelsdorf'));
+    check('Both charts use the selected map', (await id('chart-caption').textContent()).includes('Himmelsdorf') &&
+      (await id('outcomes-caption').textContent()).includes('Himmelsdorf') && await outcomeLegend() !== initialOutcomes);
     await choose('graph-range', 'hour'); await ready();
     check('The short range switches to minute buckets', await id('field-graph-interval').textContent() === 'Co minutę');
-    await choose('graph-range', 'week');
+    check('The pie counts only battles on that map in the selected date range', await page.evaluate(() => {
+      const query = window.__graphQueries.at(-1), counts = {win:0,loss:0,draw:0};
+      window.GRZ_DEMO_WORKSPACE.records.forEach(record => {
+        if (query.ids.includes(record.map_id) && record.started_at >= query.edges[0] &&
+            record.started_at < query.edges.at(-1) && record.outcome in counts) counts[record.outcome] += 1;
+      });
+      const labels = [...document.querySelectorAll('#ss-outcomes-legend .ss-chart-key')];
+      return query.dimension === 'maps' && Object.values(counts).every((count, index) =>
+        Number(labels[index]?.textContent.match(/\d+/)?.[0]) === count);
+    }));
+    await choose('graph-range', 'week'); await ready();
+    const weeklyOutcomes = await outcomeLegend();
+    await choose('graph-interval', 'minute');
+    await id('chart-state').getByText(/większy interwał/).waitFor();
+    await id('outcomes-card').waitFor();
+    check('The pie remains available when the line requires a wider interval',
+      await outcomeLegend() === weeklyOutcomes && await page.evaluate(() => window.__graphQueries.at(-1).edges.length === 2));
+    await choose('graph-interval', 'day'); await ready();
     await id('graph-mode-surface').click();
     await id('group-vehicles').click();
     await id('field-graph-group').click();
@@ -305,6 +348,7 @@ module.exports = async ({browser, check}) => {
       await id('options-graph-group').locator('[aria-selected=false][disabled]').count() === 0);
     await id('field-graph-group').click();
     await ready();
+    check('The pie is hidden with the 3D surface', !await id('outcomes-card').isVisible());
     const columnFlow = await page.addStyleTag({content:'.ss-workspace-nav, .ss-workspace-picker { display:flex; flex-direction:column; }'});
     check('The workspace tabs and series picker keep their content height in a column layout', await page.evaluate(() => {
       const nav = document.querySelector('.ss-workspace-nav').getBoundingClientRect();
@@ -549,7 +593,7 @@ module.exports = async ({browser, check}) => {
       const choices = [...row.querySelectorAll('button')].filter(button => button.getBoundingClientRect().width);
       const {right} = row.getBoundingClientRect();
       const groupTabs = groups.firstElementChild.getBoundingClientRect();
-      return choices.length === 6 && new Set(choices.map(button => Math.round(button.getBoundingClientRect().top))).size === 1 &&
+      return choices.length === 5 && new Set(choices.map(button => Math.round(button.getBoundingClientRect().top))).size === 1 &&
         parseFloat(getComputedStyle(groups).borderLeftWidth) > 0 && groupTabs.left - modes.getBoundingClientRect().right >= 16 &&
         choices.every(button => {
           const label = button.firstElementChild;
@@ -593,9 +637,11 @@ module.exports = async ({browser, check}) => {
       availableWidths.every(layout => layout.inline === 6 && layout.widths.length === 6 && layout.fits && layout.labelsFit));
     check('The same filters resize to different localized labels and values',
       new Set(availableWidths.map(layout => layout.widths.join(','))).size >= 5);
+    await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(850));
     const middle = await filters();
-    check('The toolbar keeps the filters that fit beside the switches and wraps the rest at 950 pixels',
+    check('The toolbar keeps the filters that fit beside the switches and wraps the rest at 850 pixels',
       middle.inline > 0 && middle.inline < 6 && middle.rows === 2 && middle.fits && middle.labelsFit);
+    await sizing.evaluate((style, css) => { style.textContent = css; }, panelWidth(950));
     await id('tab-maintenance').click();
     const pointsColumns = () => pointViewport.evaluate(viewport => {
       const positions = Array.from(viewport.querySelectorAll('.ss-time-point-row'), row => row.getBoundingClientRect().top);
@@ -621,10 +667,22 @@ module.exports = async ({browser, check}) => {
       wrapped.inline < 6 && wrapped.rows > 1 && wrapped.widths.length === 6 && wrapped.fits && wrapped.labelsFit);
     check('The switches stay in one separated row at 520 pixels even when the filters wrap', await graphSwitchesFit());
     await sizing.evaluate(style => style.remove());
-    await id('graph-mode-outcomes').click(); await ready();
-    check('The outcomes chart shows wins, losses and draws', /Zwycięstwa.*Porażki.*Remisy/.test(await id('chart-legend').textContent()));
-    check('The outcomes chart shares the group row and uses win rate without a statistic',
-      await id('graph-groups').locator('#ss-group-tabs').isVisible() && !await sortTrigger('statistic').isVisible());
+    await id('outcomes-canvas').evaluate(canvas => {
+      const bounds = canvas.getBoundingClientRect.bind(canvas);
+      let unsettled = 2;
+      canvas.getBoundingClientRect = () => {
+        const rect = bounds();
+        if (rect.height && unsettled > 0) {
+          unsettled -= 1;
+          return {width:0, height:0};
+        }
+        return rect;
+      };
+    });
+    await id('graph-mode-line').click(); await ready();
+    await piePainted();
+    check('Returning to 2D restores the pie and keeps the selected line statistic controls available',
+      await id('outcomes-stage').isVisible() && await sortTrigger('statistic').isVisible());
     await id('tab-statistics').click();
     check('Statistics and its existing cards remain accessible', await id('summary').isVisible() && await id('groups').isVisible() && !await id('graphs').isVisible());
     check('The same controls return to Statistics with the original group',

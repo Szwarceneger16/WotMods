@@ -79,7 +79,6 @@
           <div id="ss-graph-modes" class="ss-group-tabs" role="group" aria-label="Chart type" data-i18n-aria="graphs.mode">
             <button id="ss-graph-mode-line" class="ss-control ss-group-tab is-active" type="button" aria-pressed="true"><span class="ss-control-label" data-i18n="graphs.line">2D line</span></button>
             <button id="ss-graph-mode-surface" class="ss-control ss-group-tab" type="button" aria-pressed="false"><span class="ss-control-label" data-i18n="graphs.surface">3D surface</span></button>
-            <button id="ss-graph-mode-outcomes" class="ss-control ss-group-tab" type="button" aria-pressed="false"><span class="ss-control-label" data-i18n="graphs.outcomes">Battle outcomes</span></button>
           </div>
           <div id="ss-graph-groups"></div>
         </div>
@@ -97,6 +96,16 @@
         </div>
         <div id="ss-chart-legend" class="ss-chart-legend"></div>
         <div id="ss-chart-detail" class="ss-chart-detail" aria-live="polite"></div>
+      </div>
+      <div id="ss-outcomes-card" class="ss-chart-card" role="region" aria-labelledby="ss-outcomes-title" style="display:none">
+        <div class="ss-chart-header">
+          <div class="ss-chart-title"><h2 id="ss-outcomes-title" data-i18n="graphs.outcomes">Battle outcomes</h2><p id="ss-outcomes-caption"></p></div>
+        </div>
+        <div id="ss-outcomes-stage" class="ss-chart-stage ss-outcomes-stage">
+          <canvas id="ss-outcomes-canvas" class="ss-chart-canvas" role="img" aria-labelledby="ss-outcomes-title" aria-describedby="ss-outcomes-legend ss-outcomes-detail"></canvas>
+        </div>
+        <div id="ss-outcomes-legend" class="ss-chart-legend"></div>
+        <div id="ss-outcomes-detail" class="ss-chart-detail"></div>
       </div>
     </div>
     <div id="ss-maintenance" class="ss-workspace-scroll" role="tabpanel" aria-labelledby="ss-tab-maintenance" style="display:none">

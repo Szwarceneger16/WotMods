@@ -5876,7 +5876,7 @@
     }
     function renderGraphOrder(group, metric, statistic, direction, mode, ready) {
         var sorting = document.getElementById('ss-sorting');
-        var pie = mode === 'outcomes', surface = mode === 'surface';
+        var surface = mode === 'surface';
         var applicable = orderStatisticApplicable(group, metric);
         var owner = {group:group, mode:mode};
         renderGroupTabs(group);
@@ -5884,7 +5884,7 @@
         sorting.querySelector('.ss-sort-direction').style.display = surface ? '' : 'none';
         document.getElementById('ss-sort-off').style.display = 'none';
         showOrderStatistic(applicable);
-        renderOrderSelect('metric', metric, !ready || pie, owner, group, function (candidate) {
+        renderOrderSelect('metric', metric, !ready, owner, group, function (candidate) {
             return candidate !== 'off' && orderMetricAvailable(group, candidate);
         });
         renderOrderSelect('statistic', statistic, !ready || !applicable, owner, group, function (candidate) {
