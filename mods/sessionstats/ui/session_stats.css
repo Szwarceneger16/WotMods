@@ -27,9 +27,6 @@ button:disabled { opacity:0.45; }
 .ss-window.is-native { max-width:none; max-height:none; }
 .ss-titlebar { position:relative; z-index:30; display:flex; flex-wrap:wrap; align-items:center; flex-shrink:0; min-height:47rem; padding:6rem 74rem 7rem 13rem; border-radius:7rem 7rem 0 0; background:linear-gradient(#343428, #1c1e12); box-shadow:inset 0 1rem #646149, inset 0 -1rem #050601; }
 .ss-title-identity { display:flex; align-items:center; flex:1 0 220rem; min-width:0; max-width:100%; min-height:32rem; }
-/* Let the complete action group use its intrinsic width. Wide windows keep
-   every control on the title row; smaller windows wrap the existing groups. */
-.ss-title-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; flex:0 1 auto; width:auto; max-width:100%; min-width:0; margin-left:auto; }
 .ss-titlebar h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:22rem; line-height:26rem; margin:0; font-weight:bold; color:#f0eddc; text-shadow:0 1rem 2rem #000; }
 .ss-game-mode { display:block; flex-shrink:0; white-space:nowrap; color:#aaa98f; font-size:12rem; margin-left:12rem; }
 .ss-close, .ss-window-toggle { position:absolute; top:6rem; right:9rem; border:0; background:transparent; color:#bcb693; width:27rem; height:30rem; margin:0; padding:0; font-size:25rem; border-radius:5rem; }
@@ -52,7 +49,7 @@ button:disabled { opacity:0.45; }
 .ss-background-slider:hover .ss-background-thumb, .ss-background-slider:focus .ss-background-thumb { border-color:rgba(236,220,174,0.3); background:linear-gradient(#5b5b45, #3a412e); }
 .ss-background-value { display:block; flex:0 0 38rem; width:38rem; color:#b3b69a; font-size:14rem; line-height:18rem; text-align:right; }
 .ss-controls { padding:0 12rem 4rem; flex-shrink:0; }
-.ss-scopes { display:flex; flex:0 1 260rem; min-width:0; width:260rem; max-width:100%; margin:0 8rem 4rem 0; border:1rem solid #050601; border-radius:5rem; }
+.ss-scopes, .ss-workspaces { display:flex; flex:0 1 260rem; min-width:0; width:260rem; max-width:100%; margin:0 8rem 4rem 0; border:1rem solid #050601; border-radius:5rem; }
 .ss-scope { position:relative; flex:1 1 auto; min-width:0; width:auto; height:28rem; border:0; background:linear-gradient(#383a2c, #16190e 58%, #1c2014); color:#ada98b; padding:4rem 6rem; border-radius:5rem; box-shadow:inset 0 1rem #646149; }
 .ss-scope + .ss-scope { border-left:1rem solid #050601; }
 .ss-scope:hover, .ss-scope:focus { color:#eee1b5; box-shadow:inset 0 1rem rgba(236,220,174,0.3), inset 0 0 5rem rgba(213,191,132,0.12); }
@@ -434,17 +431,6 @@ button:disabled { opacity:0.45; }
 .ss-time-point-name { display:block; flex:1 1 0rem; width:0; min-width:0; height:28rem; padding:4rem 7rem; margin:0; border:0; border-radius:0 5rem 5rem 0; background:transparent; color:#dfd4ae; font-family:Warhelios, Arial, sans-serif; font-size:12rem; line-height:18rem; }
 .ss-time-point-name:focus { outline:none; box-shadow:inset 0 0 6rem rgba(213,191,132,0.12); }
 .ss-time-point { flex:0 0 auto; min-width:122rem; width:auto; min-height:28rem; padding-left:7rem; padding-right:7rem; border:0; border-right:1rem solid #555944; border-radius:5rem 0 0 5rem; }
-/* Logical panel widths keep wrapped native title controls inside their bar.
-   The lower row can use the close buttons' otherwise empty right-hand inset. */
-.ss-titlebar.ss-title-controls-row { padding-left:13rem; padding-right:13rem; }
-.ss-title-controls-row .ss-title-identity { flex:0 0 100%; width:100%; padding-right:61rem; }
-.ss-title-controls-row .ss-title-actions { flex:0 0 100%; width:100%; height:30rem; min-height:30rem; margin-left:0; justify-content:flex-start; flex-wrap:nowrap; }
-.ss-title-controls-row .ss-time-point-controls { flex:1 1 0rem; width:0; max-width:266rem; }
-.ss-title-controls-row .ss-time-point { flex:0 0 122rem; width:122rem; min-width:0; max-width:122rem; }
-.ss-title-controls-row .ss-background-control { flex:0 0 148rem; width:148rem; }
-.ss-title-controls-row .ss-language-row { flex:0 0 158rem; width:158rem; }
-.ss-title-controls-row.ss-title-controls-stacked .ss-title-actions { height:60rem; min-height:60rem; flex-wrap:wrap; align-content:flex-start; }
-.ss-title-controls-row.ss-title-controls-stacked .ss-time-point-controls { flex:0 0 244rem; width:244rem; }
 .ss-has-help { cursor:help; }
 .ss-help-tooltip-anchor { position:absolute; z-index:95; display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
 .ss-help-tooltip { display:none; flex:0 0 auto; width:auto; max-width:100%; padding:9rem 11rem; border:1rem solid #7b6940; border-radius:5rem; background:#111309; color:#e5e2cb; font-family:Warhelios, Arial, sans-serif; font-size:12rem; line-height:17rem; white-space:pre-line; overflow-wrap:break-word; overflow:hidden; box-shadow:0 3rem 14rem #000, inset 0 1rem rgba(213,191,132,0.12); pointer-events:none; }
@@ -867,7 +853,6 @@ button:disabled { opacity:0.45; }
 .ss-card-stream .ss-card-column-right .ss-group:before { left:-32rem; right:auto; }
 .ss-card-stream .ss-card-column-right .ss-group:after { left:-36rem; right:auto; }
 @media (max-width:480px) {
-  .ss-title-actions { flex:1 1 100%; width:100%; }
   .ss-language-row { margin-left:auto; margin-top:0; }
   .ss-time-point-controls { margin-right:0; }
 }

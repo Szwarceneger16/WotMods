@@ -15,6 +15,12 @@
         return colors[colors.length - 1];
     }
 
+    function palette() {
+        return colors.map(function (color, index) {
+            return {at:index === 0 ? 0 : limits[index - 1], color:color};
+        });
+    }
+
     function paintWN8Ink(node, black) {
         var owner = node.querySelector('.ss-extreme-number') || node;
         var ink = owner.querySelector('.ss-wn8-low-ink');
@@ -83,6 +89,6 @@
         return container;
     }
 
-    window.GRZSessionStatsWN8 = {color:wn8Color, paintValue:paintWN8,
+    window.GRZSessionStatsWN8 = {color:wn8Color, palette:palette, paintValue:paintWN8,
         paintCaption:paintWN8Caption, renderInline:renderInline};
 }());

@@ -212,5 +212,6 @@
   },
   "sessions": {
     "instance_tab": false
-  }
+  },
+  "graph_palette": {}
 }

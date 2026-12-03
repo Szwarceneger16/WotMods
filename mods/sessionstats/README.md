@@ -8,8 +8,9 @@ In battle, a background writer immediately saves the captured battle start
 and incoming results. The regular history, indexes, and garage views catch up
 when the player returns to the garage. On restart, the mod replays records
 whose background write finished before the process stopped.
-The account tabs are **Since launch** and **Timeline**. Timeline opens on the full
-history. Use **Create time point** in the title bar, then pick **From** and **To**
+In **Statistics**, the account periods are **Since launch** and **Timeline**.
+Timeline opens on the full history. Create or edit points in **Maintenance**
+and select them using **From** and **To** in Timeline
 to filter by battle start time. Either selector also accepts **Custom date**:
 edit the date and time inside that same control, using the displayed WoT client
 format (for example `dd.mm.yyyy HH:mm`, or `mm/dd/yyyy hh:mm AM`). Press Enter to
@@ -28,6 +29,18 @@ be earlier than the end. **Beginning of history** and **Now** leave the
 corresponding end open.
 Earlier manual resets appear as time points and saved battles remain available.
 The account and region determine which history and time points are shown.
+
+**Graphs** uses the dated battle history of the current account. Select a metric,
+date range, and minute, hour, day, week, or month intervals in the 2D and 3D views.
+Filter by vehicle, map, or tier. In 3D, compare up to five groups and drag or use
+the arrow keys to rotate. The surface curves through its measured values and
+extends to the edges of the first and last measured intervals. Original measurements
+appear as points, with distinct markers for the lowest and highest values. Hover
+near a point to read its value. WN8 and average battle WN8 use the Session Stats
+WN8 thresholds. Other metrics blend the same palette from the lowest to highest
+measured value. Edit these colors in **Maintenance → 3D chart palette**.
+The outcomes chart shows the win rate and the breakdown of known victories,
+defeats, and draws for the selected range.
 
 Advanced sorting marks the existing card value in orange when that value is
 already present. Additional credit or XP-total figures use a compact gold value
@@ -297,7 +310,8 @@ load; partial and customized presets remain unchanged, and the file is preserved
 {"wide_cards": {"battles": 720, "vehicles": 720, "maps": 720, "tiers": 720}}
 ```
 
-The title bar includes Maximize/Restore and a background transparency slider.
+The title bar includes Maximize/Restore. Use the background transparency slider,
+language selector and configuration editor in **Maintenance**.
 Transparency ranges from 0 (opaque, the default) to 100 (fully transparent
 background); text and controls retain their own opacity. Window controls save
 `window.background_transparency`, `window.maximized`, `window.restored_width`

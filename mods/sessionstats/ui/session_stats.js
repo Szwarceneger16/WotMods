@@ -25,9 +25,10 @@
         windowSequence: 0, windowTimer: null, windowTimerToken: 0, backgroundDrag: null,
         viewKey: null, scrollTarget: null, scrollbarDrag: null, scrollbarWork: null, resizeFeedGuard: null,
         resizeSequence: 0, timePointAccount: null, timePointRequest: null, timePointSequence: 0, timePointEdited: false,
+        timePointSubmittedName: null, timePointDate: null,
         resizeQueued: false, resizeTimer: null, resizeLast: 0, resizeMeasureToken: 0 };
     // BEGIN GENERATED ENGLISH
-    var english = {"battle.return": "Back to source", "battle.selected": "Selected battle", "cancel": "Cancel", "close": "Close", "close.symbol": "\u00d7", "core.account": "This save belongs to another account or region. Overwrite refused.", "core.battle": "Invalid battle record. Overwrite refused.", "core.boundaries": "Invalid session boundaries. Overwrite refused.", "core.closed": "This launch identifier is already closed. Reload data in a new process.", "core.create": "Could not create a session.", "core.current": "Invalid current period. Overwrite refused.", "core.invalid_id": "Invalid battle identifier.", "core.ledger": "Invalid ledger structure. Overwrite refused.", "core.load": "Could not safely load or initialize statistics. Data remains read-only.", "core.loading": "Loading history. New battle results are being saved.", "core.loading_timer": "History loading could not be scheduled. Restart the client; pending results remain saved.", "core.membership": "Some results have no known period: a reliable battle start time is missing.", "core.missing_id": "Missing battle identifier.", "core.more_notices": "Additional data notices are retained in local history.", "core.periods": "Saved periods are missing. Overwrite refused.", "core.reset_time": "Invalid reset time.", "core.result": "Invalid result record.", "core.time": "Invalid time.", "core.wn8": "No valid WN8 table. Other statistics remain available.", "coverage.battles": "{0} battles", "coverage.legend": "x/y: battles with this value / recorded battles.", "coverage.missing": "Incomplete statistics: results for {0} of {1} recorded battles. Percentages, averages and totals use received data.", "coverage.partial": "Incomplete data in {0} results. Missing values are marked beside each statistic.", "coverage.value": "Data available for {0} of {1} recorded battles.", "coverage.wn8.battle": "Insufficient data to calculate this battle\u2019s WN8.", "coverage.wn8.period": "Period WN8: data for {0} battles.", "error.action": "Could not complete the action. Try again.", "error.connection": "No connection to the game.", "error.snapshot": "Could not read statistics data.", "exit_wait.body_bonus": "The daily XP bonus is being processed\u2026", "exit_wait.body_error": "Automatic closing has been cancelled. You can exit now or return to the garage.", "exit_wait.body_prompt": "The game can wait for these battle results and close automatically after saving them.", "exit_wait.body_saving": "Saving received results\u2026", "exit_wait.body_waiting": "The game will close automatically when the pending results have been saved.", "exit_wait.bonus_battle": "Battle {0}", "exit_wait.bonus_down": "Move down", "exit_wait.bonus_left": "Daily bonuses left: {0}", "exit_wait.bonus_order": "Battle priority for bonuses", "exit_wait.bonus_to_assign": "Bonuses available to assign: {0} of {1}", "exit_wait.bonus_unavailable": "Daily XP bonuses are currently unavailable.", "exit_wait.bonus_up": "Move up", "exit_wait.bonus_use": "Use the \u00d73 XP bonus on victories", "exit_wait.cancel": "Return to garage", "exit_wait.close": "Return to garage", "exit_wait.connection_error": "The session is no longer available.", "exit_wait.hint": "Press Esc to return to the garage.", "exit_wait.pending": "Results pending", "exit_wait.quit_now": "Exit now", "exit_wait.reason.account_changed": "The account changed. Automatic closing has been cancelled.", "exit_wait.reason.bonus_failed": "The XP bonus could not be confirmed. Automatic closing was cancelled.", "exit_wait.reason.connection_lost": "The connection was lost. Automatic closing has been cancelled.", "exit_wait.reason.save_failed": "The results could not be saved. Automatic closing has been cancelled.", "exit_wait.reason.timeout": "The waiting limit has been reached. Some results may still be missing.", "exit_wait.reason.unavailable": "Waiting is unavailable. You can exit normally.", "exit_wait.reason.unknown": "Waiting stopped. You can exit now or return to the garage.", "exit_wait.title_error": "Waiting stopped", "exit_wait.title_prompt": "Wait for battle results?", "exit_wait.title_waiting": "Waiting for battle results", "exit_wait.wait": "Wait and close", "exit_wait.wn8_damage_hint": "Damage-based WN8 estimate from the battle HUD. The full value uses the battle report.", "explain.costs": "Costs include settled battle expenses. Base and received credits share the same actual costs.", "explain.wn8": "Average battle WN8 may differ from period WN8.", "finance.battle": "Battle finances", "finance.bonds": "Bonds", "finance.costs": "Costs", "finance.credits": "Credits", "finance.credits_base": "Credits (base)", "finance.credits_income_base": "Base income", "finance.credits_income_received": "Received income", "finance.credits_net_base": "Base net", "finance.credits_net_received": "Received net", "finance.credits_received": "Credits (received)", "finance.currency": "Currency", "finance.gold": "Gold", "finance.income": "Income", "finance.net": "Net", "finance.period": "Battle finances", "finance.statistic": "Statistic", "finance.statistic_all": "All", "finance.statistic_avg": "Avg", "finance.statistic_help": "{0}: data from {1} of {2} recorded battles.", "finance.statistic_max": "Max", "finance.statistic_min": "Min", "footer.idle": "Session statistics: battles, win rate and WN8", "footer.processing": "Processing results", "footer.waiting": "Waiting for results: {0}", "format.date": "{0}.{1}.{2}, {3}:{4}", "format.date.short": "{0}.{1}, {2}:{3}", "format.decimal": ".", "format.missing": "\u2014", "format.thousands": "\u00a0", "groups.battles": "Battles", "groups.battles.aria": "Battle results", "groups.battles.count": "{0} battles", "groups.battles.total": "{0} battles", "groups.empty": "No recorded battles in this period. Results appear after a battle ends.", "groups.label": "Group results", "groups.maps": "Maps", "groups.maps.aria": "Results by map", "groups.maps.count": "{0} maps", "groups.maps.total": "{0} maps", "groups.tiers": "Tiers", "groups.tiers.aria": "Results by tier", "groups.tiers.count": "{0} tiers", "groups.tiers.total": "{0} tiers", "groups.vehicles": "Vehicles", "groups.vehicles.aria": "Results by vehicle", "groups.vehicles.count": "{0} vehicles", "groups.vehicles.total": "{0} vehicles", "health.log": "game.log (dedicated log unavailable)", "health.notice": "Session statistics: the compatibility check detected an unsupported or incomplete data format, or a result read error. Some statistics may be incomplete. Fields: {0}. Details: {1}", "health.warning": "A result format or read problem was detected during this launch. See the mod log.", "help.credits.base_received": "Base: before bonuses; received: settled earnings.", "help.credits.incomplete_brief": "Base credits incomplete; Min/Max unavailable.", "help.info": "Information", "help.stats.compact": "Results: {0}/{1}.", "help.wn8.combined": "Like an account\u2019s overall WN8, but limited to the battles in this group. Rating of this whole set of battles: damage, kills, spotting, defence and wins are combined and compared with the expected results for the vehicles used. The Average below instead averages the WN8 ratings calculated separately for each battle.", "installation.save": "Installation history could not be saved; previous data was preserved.", "installation.unavailable": "Shared installation statistics are unavailable; account statistics remain active.", "language.auto": "Automatic", "language.de": "Deutsch", "language.en": "English", "language.es": "Espa\u00f1ol", "language.fr": "Fran\u00e7ais", "language.label": "Language", "language.pl": "Polski", "language.ru": "\u0420\u0443\u0441\u0441\u043a\u0438\u0439", "language.save_error": "Could not save the language. Your configuration was preserved.", "language.uk": "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430", "log.close": "Could not close the mod log ({0}).", "log.prepare": "Could not prepare a log entry ({0}).", "log.start": "Could not start the mod log ({0}).", "log.write": "Could not write the mod log ({0}).", "maps.battles": "Battles on this map", "maps.empty": "No battles available", "maps.loading": "Loading battles\u2026", "maps.open_battle": "Show battle", "maps.preview": "{0} \u2014 map preview", "metric.avg": "Average", "metric.battle_wn8": "WN8", "metric.battles": "Battles", "metric.combined_wn8": "Combined WN8", "metric.confirmed": "Results received", "metric.draws": "Draws", "metric.losses": "Losses", "metric.max": "Max", "metric.min": "Min", "metric.period_wn8": "Period WN8", "metric.win_rate": "Win rate", "metric.wins": "Wins", "metric.wn8": "WN8", "mode.random": "Random battles", "more.active": "Active in this battle", "more.bonus.additional": "Applied post-battle bonus: \u00d7{0} XP", "more.bonus.applied": "Post-battle XP bonus applied", "more.bonus.clan.credits": "Clan reserve: +{0} credits", "more.bonus.clan.crew_xp": "Clan reserve: +{0} Crew XP", "more.bonus.clan.free_xp": "Clan reserve: +{0} Free XP", "more.bonus.clan.xp": "Clan reserve: +{0} XP", "more.bonus.daily": "First victory: \u00d7{0} XP", "more.bonus.event.bonds": "Mission or event reward: +{0} bonds", "more.bonus.event.credits": "Event: +{0} credits", "more.bonus.event.free_xp": "Event: +{0} Free XP", "more.bonus.event.xp": "Event: +{0} XP", "more.bonus.platoon.xp": "Platoon: +{0} XP", "more.bonus.plus.credits": "WoT Plus: +{0} credits", "more.bonus.plus.crew_xp": "WoT Plus: +{0} Crew XP", "more.bonus.plus.free_xp": "WoT Plus: +{0} Free XP", "more.bonus.plus.xp": "WoT Plus: +{0} XP", "more.bonus.premium.credits": "Premium account: +{0} credits", "more.bonus.premium.crew_xp": "Premium account: +{0} Crew XP", "more.bonus.premium.free_xp": "Premium account: +{0} Free XP", "more.bonus.premium.xp": "Premium account: +{0} XP", "more.bonus.premium_vehicle.xp": "Premium vehicle: +{0} XP", "more.bonus.reserve.credits": "Personal reserve: +{0} credits", "more.bonus.reserve.crew_xp": "Personal reserve: +{0} Crew XP", "more.bonus.reserve.free_xp": "Personal reserve: +{0} Free XP", "more.bonus.reserve.xp": "Personal reserve: +{0} XP", "more.bonuses": "Bonuses", "more.button": "More", "more.column.crew_xp": "Crew XP", "more.column.free_xp": "Free XP", "more.column.xp": "XP", "more.empty": "No mission or bonus details are available for this battle.", "more.kind.battle_matters": "Battle Matters", "more.kind.crucible": "Crucible", "more.kind.daily": "Daily mission", "more.kind.daily_bonus": "Bonus daily mission", "more.kind.daily_epic": "Epic daily reward", "more.kind.other": "Mission", "more.kind.personal": "Personal mission", "more.kind.premium": "Premium mission", "more.kind.weekly": "Weekly mission", "more.less": "Less", "more.mission.completed": "Completed", "more.mission.failed": "Failed \u00b7 shield used", "more.mission.honors": "Completed with honors", "more.mission.observed": "No confirmed result", "more.mission.progress": "Progress recorded", "more.mission.reset": "Streak reset", "more.missions": "Missions", "more.pass": "Battle Pass", "more.pass.battle": "Battle result: +{0}", "more.pass.missions": "Missions: +{0}", "more.pass.total": "{0} points earned", "more.pass.vehicle": "Vehicle limit bonus: +{0}", "more.progress": "Battle counter: {0} \u2192 {1}", "more.progress.change": "{0}: {1}", "more.progress.none": "No progress recorded", "more.progress.range": "{0}: {1} \u2192 {2} ({3})", "more.progress.target": "{0}: {1}/{2}", "more.progress.unavailable": "Battle progress unavailable", "more.progress.unit.battles": "Battles", "more.progress.unit.counter": "Progress", "more.progress.unit.damage": "Damage", "more.progress.unit.kills": "Vehicles destroyed", "more.progress.unit.seconds": "Seconds", "more.progress.unit.vehicles": "Vehicles", "more.progress.unit.xp": "XP", "more.progress.vehicles": "Unique vehicles: {0} \u2192 {1}", "more.stage": "Stage {0}", "more.suicide": "The game recorded a suicide violation.", "normalize.costs": "Inconsistent consumable/directive cost breakdown.", "normalize.factor": "Incomplete credits: the deduction multiplier is missing.", "normalize.finance": "Some financial data is not yet available.", "normalize.map": "Map name is unavailable in this client version.", "normalize.platoon": "Incomplete credits: platoon deductions are missing.", "normalize.reserve": "Deferred credits do not increase this balance.", "normalize.vehicle": "Vehicle name is unavailable in this client version.", "outcome.draw": "Draw", "outcome.loss": "Defeat", "outcome.unknown": "Unknown result", "outcome.win": "Victory", "page.error": "Could not load this page.", "page.loading": "Loading page\u2026", "page.next": "Next", "page.previous": "Previous", "page.retry": "Retry", "page.status": "Page {0} of {1}", "page.top": "Back to top", "performance.battle": "Battle performance", "performance.period": "Battle performance", "period.installation": "All accounts \u00b7 Since {0}", "period.since": "Since {0}", "preview.label": "Preview \u00b7 synthetic data", "preview.open": "Open panel", "preview.restore": "Restore example", "recovery.code": "Client code: {0}", "recovery.details": "Attempts: {0} \u00b7 Last attempt: {1} \u00b7 Next attempt: {2}", "recovery.legend": "Complete, partial with a known outcome, and unknown are separate groups in this period. Fetching is a current-account activity count and may overlap these groups.", "recovery.limit": "Recovery requires a report from WoT. Server availability and retention are not guaranteed. Missing results are never estimated.", "recovery.reason.account": "The response does not confirm this account.", "recovery.reason.arena": "The response has no valid battle identifier.", "recovery.reason.excluded": "The response is outside supported random battles.", "recovery.reason.identity_mismatch": "The response does not match the requested battle.", "recovery.reason.malformed_structure": "The report structure could not be read.", "recovery.reason.missing_combat": "Some combat data is missing.", "recovery.reason.missing_finance": "Some financial data is missing.", "recovery.reason.missing_xp": "Some XP data is missing.", "recovery.reason.outcome_missing": "The outcome could not be confirmed.", "recovery.reason.request_failed": "The report request could not be started.", "recovery.reason.team_missing": "The player\u2019s team is missing.", "recovery.reason.vehicle": "The response does not confirm the recorded vehicle.", "recovery.reason.winner_missing": "The winning team is missing.", "recovery.report.complete": "Complete report.", "recovery.report.never_received": "No report received.", "recovery.report.outcome_missing": "A report was received without a confirmed outcome.", "recovery.report.partial_report": "The outcome is known; some report fields are missing.", "recovery.retry": "Retry result", "recovery.source": "Last data source: {0}", "recovery.source.cache": "Native cache", "recovery.source.event": "Result event", "recovery.source.late": "Late response", "recovery.source.observer": "Observed client read", "recovery.source.processed": "Processed result", "recovery.status.complete": "Complete", "recovery.status.cooldown": "Client cooldown", "recovery.status.disconnected": "Disconnected", "recovery.status.in_flight": "Fetching report", "recovery.status.not_ready": "Waiting for garage", "recovery.status.not_returned": "No response", "recovery.status.outcome_missing": "Outcome missing", "recovery.status.partial": "Partial report", "recovery.status.queued": "Queued", "recovery.status.rate_limited": "Server rate limit", "recovery.status.rejected": "Report not recognized", "recovery.status.unavailable": "Report unavailable", "recovery.summary": "Complete {0} \u00b7 Partial {1} \u00b7 Unknown {2} \u00b7 Fetching (account) {3}", "refresh": "Refresh", "reset": "Reset period", "reset.instance.body": "A new shared period starts for this installation and persists across game restarts. Account histories and their manual resets remain unchanged.", "reset.instance.title": "Reset \u201cInstallation\u201d?", "reset.manual.body": "A new period starts now for the current account. Other accounts keep their history.", "reset.manual.title": "Reset \u201cSince reset\u201d?", "runtime.account_wait": "Waiting for account data.", "runtime.backlog": "Incomplete earlier battle results: {0}. History is preserved; recovery continues in the background. You can also select Refresh.", "runtime.begin": "Could not read a battle beginning; some results may remain pending.", "runtime.bonus": "Post-battle bonus XP cannot be read; received XP may be incomplete.", "runtime.bonus_refresh": "Automatic bonus XP refresh is unavailable; select Refresh after using a bonus.", "runtime.bonus_timer": "Bonus XP refresh is unavailable; select Refresh after using a bonus.", "runtime.cache": "Pending results cannot be read; missing battles remain pending.", "runtime.data_dir": "Local user data directory was not found.", "runtime.diagnostics": "Some mod diagnostics are unavailable; check game.log.", "runtime.direct": "Direct result events are unavailable; some results may be delayed.", "runtime.events": "Some client events could not be handled; statistics may be incomplete.", "runtime.garage": "Session statistics will be available after the account loads in the garage.", "runtime.hotkey": "Keyboard shortcut is unavailable; use the garage statistics button.", "runtime.late": "Could not complete a late result; the battle remains pending.", "runtime.log_failed": "Cannot write the dedicated mod log. Diagnostics remain in game.log.", "runtime.log_notice": "Session statistics: cannot write the dedicated mod log. Check access to the data directory; details remain in game.log.", "runtime.log_unavailable": "Dedicated mod log is unavailable.", "runtime.observer": "Additional client result reads are unavailable; events and recovery queue remain active.", "runtime.open_files": "Could not open session statistics. Check mod files and game.log.", "runtime.open_log": "Could not open session statistics. Details were recorded in game.log.", "runtime.panel": "Statistics panel is unavailable; result collection remains active.", "runtime.panel_update": "Could not update the panel; saved results remain available.", "runtime.pending": "Could not read a pending result; the battle remains pending.", "runtime.polling": "Periodic backlog reads are unavailable; client result events remain active.", "runtime.posted": "Processed result notifications are unavailable; bonus XP may require Refresh.", "runtime.processed": "Could not read a processed result; the raw result remains available.", "runtime.results": "Could not read some battle results; statistics may be incomplete.", "runtime.saved": "Could not open saved statistics.", "runtime.thumbnails": "Thumbnails are unavailable in this client version; results remain available.", "runtime.tick": "Periodic result reading failed; statistics may be incomplete.", "runtime.wn8_invalid": "Bundled WN8 table is invalid.", "runtime.wn8_load": "Could not load the WN8 table; other statistics remain available.", "runtime.wn8_missing": "Bundled WN8 expected values table is missing.", "scope.group": "Session period", "scope.instance": "Installation", "scope.instance.title": "All accounts in this installation; saved until manual reset", "scope.launch": "Since launch", "scope.launch.short": "Since launch", "scope.launch.title": "Since game launch \u2014 current account", "scope.manual": "Since reset", "scope.manual.title": "Since manual reset \u2014 current account", "scope.timeline": "Timeline", "scope.timeline.title": "Filter this account\u2019s battle history between saved time points", "sort.active_value": "Sorting value: {0}", "sort.asc": "Ascending", "sort.avg": "Avg", "sort.base_extrema_unavailable": "{0}: incomplete base data ({1}/{2}); Min/Max unavailable.", "sort.battles": "Battles", "sort.card_base_xp": "Base XP", "sort.card_first": "First battle", "sort.card_last": "Last battle", "sort.card_received_xp": "Rec. XP", "sort.card_source": "Source battle", "sort.chronology": "Battle date", "sort.credits": "Credits income (net)", "sort.credits.caption": "Credits income (net)", "sort.credits_costs": "Credits costs", "sort.credits_gross": "Credits income (gross)", "sort.credits_gross.caption": "Credits income (gross)", "sort.credits_income_base": "Credits income (base)", "sort.credits_income_base.caption": "Cr. income (base)", "sort.credits_income_received": "Credits income (received)", "sort.credits_income_received.caption": "Cr. income (received)", "sort.credits_net_base": "Credits income (net, base)", "sort.credits_net_base.caption": "Net credits (base)", "sort.credits_net_received": "Credits income (net, received)", "sort.credits_net_received.caption": "Net credits (received)", "sort.desc": "Descending", "sort.direction": "Order", "sort.extreme_battle": "Battle for {0}", "sort.field_coverage": "This field is available in {0} of {1} received results.", "sort.first_newest": "First battle \u2193", "sort.first_newest.description": "First battle: newest first", "sort.first_oldest": "First battle \u2191", "sort.first_oldest.description": "First battle: oldest first", "sort.incomplete": "Results may be unreliable: incomplete data.", "sort.label": "Sort results", "sort.last_newest": "Last battle \u2193", "sort.last_newest.description": "Last battle: newest first", "sort.last_oldest": "Last battle \u2191", "sort.last_oldest.description": "Last battle: oldest first", "sort.metric": "Sort by", "sort.metric_stat": "{0} {1}", "sort.newest": "Newest first", "sort.off": "Off", "sort.oldest": "Oldest first", "sort.on": "On", "sort.partial": "Available results only. With one available result, Min, Average and Max are equal.", "sort.statistic": "Statistic", "sort.sum": "All", "sort.sum.description": "Sum of the available values", "sort.tier_asc": "Tier: lowest first", "sort.tier_desc": "Tier: highest first", "sort.value_battles": "Recorded battles: {0}", "sort.value_per_battle": "{0} {1} / battle: {2}", "sort.value_total": "Total {0}: {1}", "sort.value_wn8": "{0} battle WN8: {1}", "sort.win_rate": "Win rate", "sort.xp_base": "Base XP", "sort.xp_received": "Received XP", "stats.period": "Whole period", "stats.region": "Statistics and results", "status.incomplete": "Incomplete data: results {0} / {1}", "status.notes": "Data notices: {0}", "status.pending": "Pending: {0}", "status.settled": "{0} completed battles", "storage.busy": "Data is in use by another process or the file lock is unavailable.", "storage.changed": "Another process changed the data. Reload it before saving.", "storage.collision": "Save generation conflict; previous data is preserved.", "storage.corrupt": "No valid save was found. Corrupted files were not overwritten.", "storage.failed": "Could not save statistics durably. The previous valid save is preserved.", "storage.format": "Unsupported storage format. Data remains read-only.", "storage.no_lock": "System file locking is unavailable; process protection and generation conflict detection remain active. Use one client to write this data.", "storage.readonly": "Saving is blocked: data is read-only.", "storage.recovered": "Recovered the previous valid save; the latest save was corrupted. Some recent results may need to be retrieved again.", "storage.schema": "Unsupported storage schema. Data remains read-only.", "storage.unsupported_write": "Cannot write an unsupported schema.", "timeline.beginning": "Beginning of history", "timeline.calendar": "Choose date and time", "timeline.calendar_clock_help": "Choose hours or minutes above. Click or drag the clock hand; arrow keys adjust one step.", "timeline.calendar_hour": "Hour", "timeline.calendar_minute": "Minute", "timeline.calendar_month": "Month", "timeline.calendar_months": "January|February|March|April|May|June|July|August|September|October|November|December", "timeline.calendar_next": "Next month", "timeline.calendar_previous": "Previous month", "timeline.calendar_weekdays": "Mon|Tue|Wed|Thu|Fri|Sat|Sun", "timeline.calendar_year": "Year", "timeline.create": "Create time point", "timeline.create_error": "Could not save a time point.", "timeline.custom": "Custom date", "timeline.custom_apply": "Apply", "timeline.custom_enter": "Enter to apply", "timeline.custom_future": "Choose a date and time no later than now.", "timeline.custom_hint": "DD.MM.YYYY HH:mm \u00b7 Enter to apply", "timeline.custom_invalid": "Enter a valid date and time.", "timeline.custom_order": "From must be earlier than To.", "timeline.custom_placeholder": "dd.mm.yyyy HH:mm", "timeline.from": "From", "timeline.name": "Time point name", "timeline.now": "Now", "timeline.point_menu": "Choose a time point", "timeline.to": "To", "title": "Session statistics", "unknown": "Unknown", "unknown.map": "Unknown map", "unknown.map_id": "Map {0}", "unknown.tier": "Unknown tier", "unknown.vehicle": "Unknown vehicle", "unknown.vehicle_id": "Vehicle {0}", "vehicle.AT_SPG": "Tank destroyer", "vehicle.SPG": "SPG", "vehicle.heavyTank": "Heavy tank", "vehicle.lightTank": "Light tank", "vehicle.mediumTank": "Medium tank", "vehicle.role.role_ATSPG_assault.description": "Armored tank destroyers for frontline attacks and close-range support.", "vehicle.role.role_ATSPG_assault.name": "Assault tank destroyer", "vehicle.role.role_ATSPG_sniper.description": "Tank destroyers suited to concealed positions and accurate long-range fire.", "vehicle.role.role_ATSPG_sniper.name": "Sniper tank destroyer", "vehicle.role.role_ATSPG_support.description": "Tank destroyers that support allies with powerful guns from behind the front line.", "vehicle.role.role_ATSPG_support.name": "Support tank destroyer", "vehicle.role.role_ATSPG_universal.description": "Tank destroyers that combine firepower with flexible positioning.", "vehicle.role.role_ATSPG_universal.name": "Versatile tank destroyer", "vehicle.role.role_HT_assault.description": "Armored heavy vehicles for close-range combat and holding positions.", "vehicle.role.role_HT_assault.name": "Assault heavy tank", "vehicle.role.role_HT_break.description": "Heavy vehicles that use armor and firepower to force a breakthrough.", "vehicle.role.role_HT_break.name": "Breakthrough heavy tank", "vehicle.role.role_HT_support.description": "Heavy vehicles that support allied pushes with concentrated fire.", "vehicle.role.role_HT_support.name": "Support heavy tank", "vehicle.role.role_HT_universal.description": "Heavy vehicles that balance protection, mobility and firepower.", "vehicle.role.role_HT_universal.name": "Versatile heavy tank", "vehicle.role.role_LT_scout.description": "Light vehicles focused on concealment, enemy detection and reconnaissance.", "vehicle.role.role_LT_scout.name": "Scout light tank", "vehicle.role.role_LT_support.description": "Light vehicles focused on fire support and opportunistic reconnaissance.", "vehicle.role.role_LT_support.name": "Support light tank", "vehicle.role.role_LT_universal.description": "Light vehicles that combine reconnaissance with damage support.", "vehicle.role.role_LT_universal.name": "Versatile light tank", "vehicle.role.role_MT_assault.description": "Protected medium vehicles for close-range support and flanking attacks.", "vehicle.role.role_MT_assault.name": "Assault medium tank", "vehicle.role.role_MT_sniper.description": "Medium vehicles suited to accurate fire from a distance.", "vehicle.role.role_MT_sniper.name": "Sniper medium tank", "vehicle.role.role_MT_support.description": "Medium vehicles that support allied attacks with concentrated fire.", "vehicle.role.role_MT_support.name": "Support medium tank", "vehicle.role.role_MT_universal.description": "Adaptable medium vehicles for supporting allies and changing flanks.", "vehicle.role.role_MT_universal.name": "Versatile medium tank", "vehicle.role.role_SPG.description": "Artillery provides long-range fire support from the rear.", "vehicle.role.role_SPG.name": "SPG", "vehicles.battles": "Battles in this vehicle", "visual.map": "Map", "visual.vehicle": "Vehicle", "waiting.data": "Waiting for data", "waiting.game": "Waiting for game data.", "waiting.results": "Waiting for battle results\u2026", "window.background": "Transparency", "window.background_transparency": "Background transparency", "window.maximize": "Maximize window", "window.resize": "Resize window (drag or use arrow keys)", "window.restore": "Restore window", "window.save_error": "Could not save window settings. Your configuration was preserved.", "xp.base": "Base XP", "xp.base_total": "Total base XP:", "xp.free": "Free XP:", "xp.group": "Experience type", "xp.received": "Received XP", "xp.received_total": "Total received XP:"};
+    var english = {"battle.return": "Back to source", "battle.selected": "Selected battle", "cancel": "Cancel", "close": "Close", "close.symbol": "\u00d7", "core.account": "This save belongs to another account or region. Overwrite refused.", "core.battle": "Invalid battle record. Overwrite refused.", "core.boundaries": "Invalid session boundaries. Overwrite refused.", "core.closed": "This launch identifier is already closed. Reload data in a new process.", "core.create": "Could not create a session.", "core.current": "Invalid current period. Overwrite refused.", "core.invalid_id": "Invalid battle identifier.", "core.ledger": "Invalid ledger structure. Overwrite refused.", "core.load": "Could not safely load or initialize statistics. Data remains read-only.", "core.loading": "Loading history. New battle results are being saved.", "core.loading_timer": "History loading could not be scheduled. Restart the client; pending results remain saved.", "core.membership": "Some results have no known period: a reliable battle start time is missing.", "core.missing_id": "Missing battle identifier.", "core.more_notices": "Additional data notices are retained in local history.", "core.periods": "Saved periods are missing. Overwrite refused.", "core.reset_time": "Invalid reset time.", "core.result": "Invalid result record.", "core.time": "Invalid time.", "core.wn8": "No valid WN8 table. Other statistics remain available.", "coverage.battles": "{0} battles", "coverage.legend": "x/y: battles with this value / recorded battles.", "coverage.missing": "Incomplete statistics: results for {0} of {1} recorded battles. Percentages, averages and totals use received data.", "coverage.partial": "Incomplete data in {0} results. Missing values are marked beside each statistic.", "coverage.value": "Data available for {0} of {1} recorded battles.", "coverage.wn8.battle": "Insufficient data to calculate this battle\u2019s WN8.", "coverage.wn8.period": "Period WN8: data for {0} battles.", "error.action": "Could not complete the action. Try again.", "error.connection": "No connection to the game.", "error.snapshot": "Could not read statistics data.", "exit_wait.body_bonus": "The daily XP bonus is being processed\u2026", "exit_wait.body_error": "Automatic closing has been cancelled. You can exit now or return to the garage.", "exit_wait.body_prompt": "The game can wait for these battle results and close automatically after saving them.", "exit_wait.body_saving": "Saving received results\u2026", "exit_wait.body_waiting": "The game will close automatically when the pending results have been saved.", "exit_wait.bonus_battle": "Battle {0}", "exit_wait.bonus_down": "Move down", "exit_wait.bonus_left": "Daily bonuses left: {0}", "exit_wait.bonus_order": "Battle priority for bonuses", "exit_wait.bonus_to_assign": "Bonuses available to assign: {0} of {1}", "exit_wait.bonus_unavailable": "Daily XP bonuses are currently unavailable.", "exit_wait.bonus_up": "Move up", "exit_wait.bonus_use": "Use the \u00d73 XP bonus on victories", "exit_wait.cancel": "Return to garage", "exit_wait.close": "Return to garage", "exit_wait.connection_error": "The session is no longer available.", "exit_wait.hint": "Press Esc to return to the garage.", "exit_wait.pending": "Results pending", "exit_wait.quit_now": "Exit now", "exit_wait.reason.account_changed": "The account changed. Automatic closing has been cancelled.", "exit_wait.reason.bonus_failed": "The XP bonus could not be confirmed. Automatic closing was cancelled.", "exit_wait.reason.connection_lost": "The connection was lost. Automatic closing has been cancelled.", "exit_wait.reason.save_failed": "The results could not be saved. Automatic closing has been cancelled.", "exit_wait.reason.timeout": "The waiting limit has been reached. Some results may still be missing.", "exit_wait.reason.unavailable": "Waiting is unavailable. You can exit normally.", "exit_wait.reason.unknown": "Waiting stopped. You can exit now or return to the garage.", "exit_wait.title_error": "Waiting stopped", "exit_wait.title_prompt": "Wait for battle results?", "exit_wait.title_waiting": "Waiting for battle results", "exit_wait.wait": "Wait and close", "exit_wait.wn8_damage_hint": "Damage-based WN8 estimate from the battle HUD. The full value uses the battle report.", "explain.costs": "Costs include settled battle expenses. Base and received credits share the same actual costs.", "explain.wn8": "Average battle WN8 may differ from period WN8.", "finance.battle": "Battle finances", "finance.bonds": "Bonds", "finance.costs": "Costs", "finance.credits": "Credits", "finance.credits_base": "Credits (base)", "finance.credits_income_base": "Base income", "finance.credits_income_received": "Received income", "finance.credits_net_base": "Base net", "finance.credits_net_received": "Received net", "finance.credits_received": "Credits (received)", "finance.currency": "Currency", "finance.gold": "Gold", "finance.income": "Income", "finance.net": "Net", "finance.period": "Battle finances", "finance.statistic": "Statistic", "finance.statistic_all": "All", "finance.statistic_avg": "Avg", "finance.statistic_help": "{0}: data from {1} of {2} recorded battles.", "finance.statistic_max": "Max", "finance.statistic_min": "Min", "footer.idle": "Session statistics: battles, win rate and WN8", "footer.processing": "Processing results", "footer.waiting": "Waiting for results: {0}", "format.date": "{0}.{1}.{2}, {3}:{4}", "format.date.short": "{0}.{1}, {2}:{3}", "format.decimal": ".", "format.missing": "\u2014", "format.thousands": "\u00a0", "graphs.all": "All battles", "graphs.ammo": "Ammunition", "graphs.axes": "X: {0} \u00b7 Y: {1} \u00b7 Z: time", "graphs.choose": "Choose a group", "graphs.compare": "Compare by", "graphs.consumables": "Consumables", "graphs.credits_breakdown": "Credit breakdown", "graphs.credits_category": "Category", "graphs.credits_cost_ring": "The ring shows the share of expenses.", "graphs.credits_cost_share": "% of costs", "graphs.credits_deficit": "Loss", "graphs.credits_gross": "Gross income", "graphs.credits_income_share": "% of income", "graphs.credits_no_data": "No battle has both credit income and costs recorded.", "graphs.credits_retained": "Kept", "graphs.credits_unallocated": "Unitemized costs", "graphs.defense": "Defense points", "graphs.directives": "Directives", "graphs.empty": "No dated battles for this selection.", "graphs.error": "Could not load the chart data.", "graphs.filter": "Selected group", "graphs.filter_by": "Filter by", "graphs.inspect": "Hover over a point or use the arrow keys to see its value.", "graphs.interval": "Time interval", "graphs.interval.day": "Per day", "graphs.interval.hour": "Per hour", "graphs.interval.minute": "Per minute", "graphs.interval.month": "Per month", "graphs.interval.week": "Per week", "graphs.line": "2D line", "graphs.loading": "Loading\u2026", "graphs.metric": "Metric", "graphs.mode": "Chart type", "graphs.no_metric": "Battles found, but this statistic is unavailable.", "graphs.outcomes": "Battle outcomes", "graphs.partial": "Partial reports", "graphs.range": "Date range", "graphs.range.all": "Entire history", "graphs.range.custom": "Custom range", "graphs.range.hour": "Last hour", "graphs.range.month": "Last 30 days", "graphs.range.quarter": "Last 90 days", "graphs.range.today": "Last 24 hours", "graphs.range.week": "Last 7 days", "graphs.range.year": "Last 12 months", "graphs.renderer_error": "The chart could not be drawn in this view.", "graphs.repair": "Repairs", "graphs.reset_view": "Reset view", "graphs.rotate": "Drag or use the arrow keys to rotate. Scroll to zoom. Click a point to pin its details.", "graphs.search": "Search groups", "graphs.series": "Series", "graphs.series_count": "{0} of {1} selected", "graphs.spots": "Vehicles spotted", "graphs.sum": "Total", "graphs.surface": "3D surface", "graphs.surface_insufficient": "Choose another interval to draw the surface.", "graphs.surface_interpolated": "Interpolated surface with extended edges", "graphs.too_many": "Choose a shorter range or a larger interval. Up to {0} intervals fit in one chart.", "graphs.unit_billion": "{0}B", "graphs.unit_million": "{0}M", "graphs.unit_thousand": "{0}k", "graphs.win_rate": "Win rate", "groups.battles": "Battles", "groups.battles.aria": "Battle results", "groups.battles.count": "{0} battles", "groups.battles.total": "{0} battles", "groups.empty": "No recorded battles in this period. Results appear after a battle ends.", "groups.label": "Group results", "groups.maps": "Maps", "groups.maps.aria": "Results by map", "groups.maps.count": "{0} maps", "groups.maps.total": "{0} maps", "groups.tiers": "Tiers", "groups.tiers.aria": "Results by tier", "groups.tiers.count": "{0} tiers", "groups.tiers.total": "{0} tiers", "groups.vehicles": "Vehicles", "groups.vehicles.aria": "Results by vehicle", "groups.vehicles.count": "{0} vehicles", "groups.vehicles.total": "{0} vehicles", "health.log": "game.log (dedicated log unavailable)", "health.notice": "Session statistics: the compatibility check detected an unsupported or incomplete data format, or a result read error. Some statistics may be incomplete. Fields: {0}. Details: {1}", "health.warning": "A result format or read problem was detected during this launch. See the mod log.", "help.credits.base_received": "Base: before bonuses; received: settled earnings.", "help.credits.incomplete_brief": "Base credits incomplete; Min/Max unavailable.", "help.info": "Information", "help.stats.compact": "Results: {0}/{1}.", "help.wn8.combined": "Like an account\u2019s overall WN8, but limited to the battles in this group. Rating of this whole set of battles: damage, kills, spotting, defence and wins are combined and compared with the expected results for the vehicles used. The Average below instead averages the WN8 ratings calculated separately for each battle.", "installation.save": "Installation history could not be saved; previous data was preserved.", "installation.unavailable": "Shared installation statistics are unavailable; account statistics remain active.", "language.auto": "Automatic", "language.de": "Deutsch", "language.en": "English", "language.es": "Espa\u00f1ol", "language.fr": "Fran\u00e7ais", "language.label": "Language", "language.pl": "Polski", "language.ru": "\u0420\u0443\u0441\u0441\u043a\u0438\u0439", "language.save_error": "Could not save the language. Your configuration was preserved.", "language.uk": "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430", "log.close": "Could not close the mod log ({0}).", "log.prepare": "Could not prepare a log entry ({0}).", "log.start": "Could not start the mod log ({0}).", "log.write": "Could not write the mod log ({0}).", "maintenance.configuration": "Configuration", "maintenance.delete": "Delete", "maintenance.delete_prompt": "Delete \u201c{0}\u201d?", "maintenance.display": "Display", "maintenance.field.cards.battles": "Battles", "maintenance.field.cards.maps": "Maps", "maintenance.field.cards.tiers": "Tiers", "maintenance.field.cards.vehicles": "Vehicles", "maintenance.field.colors.battle_label_text": "Battle metric label \u00b7 Text", "maintenance.field.colors.battle_measure_background": "Battle metric \u00b7 Background", "maintenance.field.colors.battle_measure_following_background": "Following battle metrics \u00b7 Background", "maintenance.field.colors.battle_outcome_background": "Battle outcome \u00b7 Background", "maintenance.field.colors.battle_outcome_text": "Battle outcome \u00b7 Text", "maintenance.field.colors.battle_value_text": "Battle metric value \u00b7 Text", "maintenance.field.colors.battle_wn8_text": "Battle WN8 \u00b7 Text", "maintenance.field.colors.body_background": "Page \u00b7 Background", "maintenance.field.colors.body_text": "Page \u00b7 Text", "maintenance.field.colors.button_background_end": "Button \u00b7 Gradient end", "maintenance.field.colors.button_background_middle": "Button \u00b7 Gradient middle", "maintenance.field.colors.button_background_start": "Button \u00b7 Gradient start", "maintenance.field.colors.button_border": "Button \u00b7 Border", "maintenance.field.colors.button_confirm_background_end": "Confirm button \u00b7 Gradient end", "maintenance.field.colors.button_confirm_background_start": "Confirm button \u00b7 Gradient start", "maintenance.field.colors.button_confirm_text": "Confirm button \u00b7 Text", "maintenance.field.colors.button_hover_background_end": "Button \u00b7 Gradient end \u00b7 On hover", "maintenance.field.colors.button_hover_background_start": "Button \u00b7 Gradient start \u00b7 On hover", "maintenance.field.colors.button_hover_text": "Button \u00b7 Text \u00b7 On hover", "maintenance.field.colors.button_quiet_background": "Secondary button \u00b7 Background", "maintenance.field.colors.button_quiet_border_color": "Secondary button \u00b7 Border", "maintenance.field.colors.button_shadow_1": "Button \u00b7 First shadow", "maintenance.field.colors.button_shadow_2": "Button \u00b7 Second shadow", "maintenance.field.colors.button_text": "Button \u00b7 Text", "maintenance.field.colors.close_background": "Close button \u00b7 Background", "maintenance.field.colors.close_hover_text": "Close button \u00b7 Text \u00b7 On hover", "maintenance.field.colors.close_text": "Close button \u00b7 Text", "maintenance.field.colors.confirmation_background_end": "Confirmation \u00b7 Gradient end", "maintenance.field.colors.confirmation_background_start": "Confirmation \u00b7 Gradient start", "maintenance.field.colors.confirmation_border": "Confirmation \u00b7 Border", "maintenance.field.colors.confirmation_message_text": "Confirmation message \u00b7 Text", "maintenance.field.colors.confirmation_shadow": "Confirmation \u00b7 Shadow", "maintenance.field.colors.confirmation_title_text": "Confirmation heading \u00b7 Text", "maintenance.field.colors.coverage_notice_text": "Coverage notice \u00b7 Text", "maintenance.field.colors.data_notice_text": "Data notice \u00b7 Text", "maintenance.field.colors.date_unavailable_background": "Unavailable date \u00b7 Background", "maintenance.field.colors.date_unavailable_border": "Unavailable date \u00b7 Border", "maintenance.field.colors.date_unavailable_text": "Unavailable date \u00b7 Text", "maintenance.field.colors.detail_title_text": "Details heading \u00b7 Text", "maintenance.field.colors.details_separator_border_top": "Details separator \u00b7 Top border", "maintenance.field.colors.draw_background": "Draw \u00b7 Background", "maintenance.field.colors.draw_text": "Draw \u00b7 Text", "maintenance.field.colors.economy_separator_border_left": "Finance separator \u00b7 Left border", "maintenance.field.colors.economy_separator_border_top": "Finance separator \u00b7 Top border", "maintenance.field.colors.empty_text": "Empty state \u00b7 Text", "maintenance.field.colors.explanation_text": "Explanation \u00b7 Text", "maintenance.field.colors.extreme_link_background": "Go to result \u00b7 Background", "maintenance.field.colors.extreme_link_hover_background": "Go to result \u00b7 Background \u00b7 On hover", "maintenance.field.colors.extreme_link_text": "Go to result \u00b7 Text", "maintenance.field.colors.free_xp_label_text": "Free XP label \u00b7 Text", "maintenance.field.colors.free_xp_value_text": "Free XP value \u00b7 Text", "maintenance.field.colors.game_mode_text": "Battle mode \u00b7 Text", "maintenance.field.colors.garage_bars_background": "Garage icon bars \u00b7 Background", "maintenance.field.colors.garage_bars_hover_background": "Garage icon bars \u00b7 Background \u00b7 On hover", "maintenance.field.colors.garage_button_background": "Garage button \u00b7 Background", "maintenance.field.colors.garage_button_focus_outline": "Garage button \u00b7 Focus outline", "maintenance.field.colors.garage_button_hover_background": "Garage button \u00b7 Background \u00b7 On hover", "maintenance.field.colors.garage_button_hover_text": "Garage button \u00b7 Text \u00b7 On hover", "maintenance.field.colors.garage_button_text": "Garage button \u00b7 Text", "maintenance.field.colors.garage_spinner_border": "Garage loading indicator \u00b7 Border", "maintenance.field.colors.garage_spinner_border_top_color": "Garage loading indicator \u00b7 Top border color", "maintenance.field.colors.garage_wn8_hover_text": "Garage WN8 \u00b7 Text \u00b7 On hover", "maintenance.field.colors.garage_wn8_text": "Garage WN8 \u00b7 Text", "maintenance.field.colors.garage_wn8_text_shadow": "Garage WN8 \u00b7 Text shadow", "maintenance.field.colors.group_card_background_end": "Group card \u00b7 Gradient end", "maintenance.field.colors.group_card_background_start": "Group card \u00b7 Gradient start", "maintenance.field.colors.group_card_shadow": "Group card \u00b7 Shadow", "maintenance.field.colors.group_subtitle_text": "Group subheading \u00b7 Text", "maintenance.field.colors.group_tab_active_background_end": "Group tab \u00b7 Gradient end \u00b7 Active", "maintenance.field.colors.group_tab_active_background_start": "Group tab \u00b7 Gradient start \u00b7 Active", "maintenance.field.colors.group_tab_active_shadow": "Group tab \u00b7 Shadow \u00b7 Active", "maintenance.field.colors.group_tab_active_text": "Group tab \u00b7 Text \u00b7 Active", "maintenance.field.colors.group_tab_background": "Group tab \u00b7 Background", "maintenance.field.colors.group_tab_hover_background": "Group tab \u00b7 Background \u00b7 On hover", "maintenance.field.colors.group_tab_hover_text": "Group tab \u00b7 Text \u00b7 On hover", "maintenance.field.colors.group_tab_text": "Group tab \u00b7 Text", "maintenance.field.colors.group_tabs_border_bottom": "Group tabs \u00b7 Bottom border", "maintenance.field.colors.group_tabs_border_top": "Group tabs \u00b7 Top border", "maintenance.field.colors.group_title_text": "Group heading \u00b7 Text", "maintenance.field.colors.kpi_label_text": "Key metric label \u00b7 Text", "maintenance.field.colors.kpi_separator_border_left": "Key metric separator \u00b7 Left border", "maintenance.field.colors.kpi_value_text": "Key metric value \u00b7 Text", "maintenance.field.colors.kpi_wn8_text": "Summary WN8 \u00b7 Text", "maintenance.field.colors.list_meta_text": "List summary \u00b7 Text", "maintenance.field.colors.loading_scrim_background": "Loading overlay \u00b7 Background", "maintenance.field.colors.loss_background": "Defeat \u00b7 Background", "maintenance.field.colors.loss_text": "Defeat \u00b7 Text", "maintenance.field.colors.metric_label_text": "Metric label \u00b7 Text", "maintenance.field.colors.metric_value_text": "Metric value \u00b7 Text", "maintenance.field.colors.money_label_text": "Currency label \u00b7 Text", "maintenance.field.colors.negative_text": "Negative value \u00b7 Text", "maintenance.field.colors.outcome_summary_text": "Outcome summary \u00b7 Text", "maintenance.field.colors.outcome_summary_value_text": "Outcome summary value \u00b7 Text", "maintenance.field.colors.panel_footer_background_end": "Panel footer \u00b7 Gradient end", "maintenance.field.colors.panel_footer_background_start": "Panel footer \u00b7 Gradient start", "maintenance.field.colors.panel_footer_border_top": "Panel footer \u00b7 Top border", "maintenance.field.colors.partial_count_text": "Partial data count \u00b7 Text", "maintenance.field.colors.period_text": "Period \u00b7 Text", "maintenance.field.colors.positive_text": "Positive value \u00b7 Text", "maintenance.field.colors.reset_backdrop_background": "Reset overlay \u00b7 Background", "maintenance.field.colors.scrollbar_thumb_background": "Scroll thumb \u00b7 Background", "maintenance.field.colors.scrollbar_thumb_border": "Scroll thumb \u00b7 Border", "maintenance.field.colors.scrollbar_track_background": "Scroll track \u00b7 Background", "maintenance.field.colors.session_tab_active_background_end": "Period tab \u00b7 Gradient end \u00b7 Active", "maintenance.field.colors.session_tab_active_background_middle": "Period tab \u00b7 Gradient middle \u00b7 Active", "maintenance.field.colors.session_tab_active_background_start": "Period tab \u00b7 Gradient start \u00b7 Active", "maintenance.field.colors.session_tab_active_text": "Period tab \u00b7 Text \u00b7 Active", "maintenance.field.colors.session_tab_active_text_shadow": "Period tab \u00b7 Text shadow \u00b7 Active", "maintenance.field.colors.session_tab_background_end": "Period tab \u00b7 Gradient end", "maintenance.field.colors.session_tab_background_middle": "Period tab \u00b7 Gradient middle", "maintenance.field.colors.session_tab_background_start": "Period tab \u00b7 Gradient start", "maintenance.field.colors.session_tab_hover_text": "Period tab \u00b7 Text \u00b7 On hover", "maintenance.field.colors.session_tab_marker_background": "Period tab marker \u00b7 Background", "maintenance.field.colors.session_tab_marker_border_bottom": "Period tab marker \u00b7 Bottom border", "maintenance.field.colors.session_tab_marker_border_right": "Period tab marker \u00b7 Right border", "maintenance.field.colors.session_tab_separator_border_left": "Period tab separator \u00b7 Left border", "maintenance.field.colors.session_tab_shadow": "Period tab \u00b7 Shadow", "maintenance.field.colors.session_tab_text": "Period tab \u00b7 Text", "maintenance.field.colors.session_tabs_border": "Period tabs \u00b7 Border", "maintenance.field.colors.sort_active_background": "Sorting \u00b7 Background \u00b7 Active", "maintenance.field.colors.sort_warning_glow": "Sorting warning \u00b7 Glow", "maintenance.field.colors.sort_warning_inner_shadow": "Sorting warning \u00b7 Inner shadow", "maintenance.field.colors.sort_warning_text": "Sorting warning \u00b7 Text", "maintenance.field.colors.status_text": "Status \u00b7 Text", "maintenance.field.colors.table_header_background_end": "Table header \u00b7 Gradient end", "maintenance.field.colors.table_header_background_start": "Table header \u00b7 Gradient start", "maintenance.field.colors.table_header_cell_text": "Table header cell \u00b7 Text", "maintenance.field.colors.table_header_text": "Table header \u00b7 Text", "maintenance.field.colors.table_row_background": "Table row \u00b7 Background", "maintenance.field.colors.table_row_following_background": "Following table rows \u00b7 Background", "maintenance.field.colors.table_row_following_border_top": "Following table rows \u00b7 Top border", "maintenance.field.colors.table_row_hover_background": "Table row \u00b7 Background \u00b7 On hover", "maintenance.field.colors.title_text": "Window title \u00b7 Text", "maintenance.field.colors.title_text_shadow": "Window title \u00b7 Text shadow", "maintenance.field.colors.titlebar_background_end": "Title bar \u00b7 Gradient end", "maintenance.field.colors.titlebar_background_start": "Title bar \u00b7 Gradient start", "maintenance.field.colors.unknown_text": "Unavailable value \u00b7 Text", "maintenance.field.colors.win_background": "Victory \u00b7 Background", "maintenance.field.colors.win_text": "Victory \u00b7 Text", "maintenance.field.colors.window_background": "Window \u00b7 Background", "maintenance.field.colors.window_border": "Window \u00b7 Border", "maintenance.field.colors.window_shadow_1": "Window \u00b7 First shadow", "maintenance.field.colors.window_shadow_2": "Window \u00b7 Second shadow", "maintenance.field.colors.xp_picker_border": "XP selector \u00b7 Border", "maintenance.field.colors.xp_toggle_active_background_end": "XP toggle \u00b7 Gradient end \u00b7 Active", "maintenance.field.colors.xp_toggle_active_background_start": "XP toggle \u00b7 Gradient start \u00b7 Active", "maintenance.field.colors.xp_toggle_active_shadow": "XP toggle \u00b7 Shadow \u00b7 Active", "maintenance.field.colors.xp_toggle_active_text": "XP toggle \u00b7 Text \u00b7 Active", "maintenance.field.colors.xp_toggle_background": "XP toggle \u00b7 Background", "maintenance.field.colors.xp_toggle_hover_text": "XP toggle \u00b7 Text \u00b7 On hover", "maintenance.field.colors.xp_toggle_text": "XP toggle \u00b7 Text", "maintenance.field.date_time.first_weekday": "First day of the week", "maintenance.field.date_time.hour_format": "Clock format", "maintenance.field.date_time.order": "Date order", "maintenance.field.date_time.separator": "Date separator", "maintenance.field.maps.preview_mode": "Map preview", "maintenance.field.opacity.date_unavailable": "Unavailable date", "maintenance.field.opacity.disabled_controls": "Disabled controls", "maintenance.field.opacity.garage_button": "Garage button", "maintenance.field.opacity.target_dimmed": "Selected battle after highlight fades", "maintenance.field.opacity.window": "Window", "maintenance.field.radii.battle_measure": "Battle metric", "maintenance.field.radii.battle_outcome": "Battle outcome", "maintenance.field.radii.confirmation": "Confirmation", "maintenance.field.radii.control": "Control", "maintenance.field.radii.extreme_link": "Go to result", "maintenance.field.radii.garage_spinner": "Garage loading indicator", "maintenance.field.radii.group_card": "Group card", "maintenance.field.radii.group_tabs": "Group tabs", "maintenance.field.radii.panel_footer": "Panel footer", "maintenance.field.radii.scrollbar_thumb": "Scroll thumb", "maintenance.field.radii.sort_switch_thumb": "Sort switch thumb", "maintenance.field.radii.sort_switch_track": "Sort switch track", "maintenance.field.radii.sort_warning": "Sorting warning", "maintenance.field.radii.table_header": "Table header", "maintenance.field.radii.table_row": "Table row", "maintenance.field.radii.titlebar": "Title bar", "maintenance.field.radii.window": "Window", "maintenance.field.scroll.speed_multiplier": "Scroll speed multiplier", "maintenance.field.sessions.instance_tab": "Show installation session", "maintenance.field.startup.footer_button": "Show garage button", "maintenance.field.startup.hotkey": "Keyboard shortcut", "maintenance.field.wide_cards.battles": "Battles", "maintenance.field.wide_cards.maps": "Maps", "maintenance.field.wide_cards.tiers": "Tiers", "maintenance.field.wide_cards.vehicles": "Vehicles", "maintenance.field.window.maximized": "Open maximized", "maintenance.field.window.restored_height": "Restored height", "maintenance.field.window.restored_width": "Restored width", "maintenance.invalid": "Enter a valid number.", "maintenance.load_error": "Could not load the settings.", "maintenance.map.image": "Landscape", "maintenance.map.minimap": "Minimap", "maintenance.no_fields": "No settings match this search.", "maintenance.no_points": "No saved time points.", "maintenance.off": "Off", "maintenance.on": "On", "maintenance.order.DMY": "Day\u2013month\u2013year", "maintenance.order.MDY": "Month\u2013day\u2013year", "maintenance.order.YMD": "Year\u2013month\u2013day", "maintenance.palette_hint": "Enter #RGB or #RRGGBB. Clear a field to restore its WN8 color.", "maintenance.palette_invalid": "Enter a color in #RGB or #RRGGBB format.", "maintenance.palette_stop": "From {0} WN8", "maintenance.point_create_done": "Time point created.", "maintenance.point_delete_done": "Time point deleted.", "maintenance.point_error": "Could not save this time point change.", "maintenance.point_rename_done": "Time point renamed.", "maintenance.points": "Time points", "maintenance.points_unavailable": "Time points become available when account history loads.", "maintenance.rename": "Rename", "maintenance.restart": "These settings apply after restarting the game.", "maintenance.save": "Save settings", "maintenance.save_error": "Settings could not be saved. Check the values and try again.", "maintenance.save_name": "Save name", "maintenance.saved": "Settings saved.", "maintenance.saved_restart": "Saved. Applies after restarting the game.", "maintenance.saving": "Saving settings\u2026", "maintenance.search": "Search settings", "maintenance.section": "Section", "maintenance.section.cards": "Card widths", "maintenance.section.colors": "Colors", "maintenance.section.date_time": "Date and time", "maintenance.section.graph_palette": "3D chart palette", "maintenance.section.maps": "Maps", "maintenance.section.opacity": "Opacity", "maintenance.section.radii": "Corner radii", "maintenance.section.scroll": "Scrolling", "maintenance.section.sessions": "Sessions", "maintenance.section.startup": "Game startup", "maintenance.section.wide_cards": "Wide card widths", "maintenance.section.window": "Window", "maps.battles": "Battles on this map", "maps.empty": "No battles available", "maps.loading": "Loading battles\u2026", "maps.open_battle": "Show battle", "maps.preview": "{0} \u2014 map preview", "metric.avg": "Average", "metric.battle_wn8": "WN8", "metric.battles": "Battles", "metric.combined_wn8": "Combined WN8", "metric.confirmed": "Results received", "metric.draws": "Draws", "metric.losses": "Losses", "metric.max": "Max", "metric.min": "Min", "metric.period_wn8": "Period WN8", "metric.win_rate": "Win rate", "metric.wins": "Wins", "metric.wn8": "WN8", "mode.random": "Random battles", "more.active": "Active in this battle", "more.bonus.additional": "Applied post-battle bonus: \u00d7{0} XP", "more.bonus.applied": "Post-battle XP bonus applied", "more.bonus.clan.credits": "Clan reserve: +{0} credits", "more.bonus.clan.crew_xp": "Clan reserve: +{0} Crew XP", "more.bonus.clan.free_xp": "Clan reserve: +{0} Free XP", "more.bonus.clan.xp": "Clan reserve: +{0} XP", "more.bonus.daily": "First victory: \u00d7{0} XP", "more.bonus.event.bonds": "Mission or event reward: +{0} bonds", "more.bonus.event.credits": "Event: +{0} credits", "more.bonus.event.free_xp": "Event: +{0} Free XP", "more.bonus.event.xp": "Event: +{0} XP", "more.bonus.platoon.xp": "Platoon: +{0} XP", "more.bonus.plus.credits": "WoT Plus: +{0} credits", "more.bonus.plus.crew_xp": "WoT Plus: +{0} Crew XP", "more.bonus.plus.free_xp": "WoT Plus: +{0} Free XP", "more.bonus.plus.xp": "WoT Plus: +{0} XP", "more.bonus.premium.credits": "Premium account: +{0} credits", "more.bonus.premium.crew_xp": "Premium account: +{0} Crew XP", "more.bonus.premium.free_xp": "Premium account: +{0} Free XP", "more.bonus.premium.xp": "Premium account: +{0} XP", "more.bonus.premium_vehicle.xp": "Premium vehicle: +{0} XP", "more.bonus.reserve.credits": "Personal reserve: +{0} credits", "more.bonus.reserve.crew_xp": "Personal reserve: +{0} Crew XP", "more.bonus.reserve.free_xp": "Personal reserve: +{0} Free XP", "more.bonus.reserve.xp": "Personal reserve: +{0} XP", "more.bonuses": "Bonuses", "more.button": "More", "more.column.crew_xp": "Crew XP", "more.column.free_xp": "Free XP", "more.column.xp": "XP", "more.empty": "No mission or bonus details are available for this battle.", "more.kind.battle_matters": "Battle Matters", "more.kind.crucible": "Crucible", "more.kind.daily": "Daily mission", "more.kind.daily_bonus": "Bonus daily mission", "more.kind.daily_epic": "Epic daily reward", "more.kind.other": "Mission", "more.kind.personal": "Personal mission", "more.kind.premium": "Premium mission", "more.kind.weekly": "Weekly mission", "more.less": "Less", "more.mission.completed": "Completed", "more.mission.failed": "Failed \u00b7 shield used", "more.mission.honors": "Completed with honors", "more.mission.observed": "No confirmed result", "more.mission.progress": "Progress recorded", "more.mission.reset": "Streak reset", "more.missions": "Missions", "more.pass": "Battle Pass", "more.pass.battle": "Battle result: +{0}", "more.pass.missions": "Missions: +{0}", "more.pass.total": "{0} points earned", "more.pass.vehicle": "Vehicle limit bonus: +{0}", "more.progress": "Battle counter: {0} \u2192 {1}", "more.progress.change": "{0}: {1}", "more.progress.none": "No progress recorded", "more.progress.range": "{0}: {1} \u2192 {2} ({3})", "more.progress.target": "{0}: {1}/{2}", "more.progress.unavailable": "Battle progress unavailable", "more.progress.unit.battles": "Battles", "more.progress.unit.counter": "Progress", "more.progress.unit.damage": "Damage", "more.progress.unit.kills": "Vehicles destroyed", "more.progress.unit.seconds": "Seconds", "more.progress.unit.vehicles": "Vehicles", "more.progress.unit.xp": "XP", "more.progress.vehicles": "Unique vehicles: {0} \u2192 {1}", "more.stage": "Stage {0}", "more.suicide": "The game recorded a suicide violation.", "normalize.costs": "Inconsistent consumable/directive cost breakdown.", "normalize.factor": "Incomplete credits: the deduction multiplier is missing.", "normalize.finance": "Some financial data is not yet available.", "normalize.map": "Map name is unavailable in this client version.", "normalize.platoon": "Incomplete credits: platoon deductions are missing.", "normalize.reserve": "Deferred credits do not increase this balance.", "normalize.vehicle": "Vehicle name is unavailable in this client version.", "outcome.draw": "Draw", "outcome.loss": "Defeat", "outcome.unknown": "Unknown result", "outcome.win": "Victory", "page.error": "Could not load this page.", "page.loading": "Loading page\u2026", "page.next": "Next", "page.previous": "Previous", "page.retry": "Retry", "page.status": "Page {0} of {1}", "page.top": "Back to top", "performance.battle": "Battle performance", "performance.period": "Battle performance", "period.installation": "All accounts \u00b7 Since {0}", "period.since": "Since {0}", "preview.label": "Preview \u00b7 synthetic data", "preview.open": "Open panel", "preview.restore": "Restore example", "recovery.code": "Client code: {0}", "recovery.details": "Attempts: {0} \u00b7 Last attempt: {1} \u00b7 Next attempt: {2}", "recovery.legend": "Complete, partial with a known outcome, and unknown are separate groups in this period. Fetching is a current-account activity count and may overlap these groups.", "recovery.limit": "Recovery requires a report from WoT. Server availability and retention are not guaranteed. Missing results are never estimated.", "recovery.reason.account": "The response does not confirm this account.", "recovery.reason.arena": "The response has no valid battle identifier.", "recovery.reason.excluded": "The response is outside supported random battles.", "recovery.reason.identity_mismatch": "The response does not match the requested battle.", "recovery.reason.malformed_structure": "The report structure could not be read.", "recovery.reason.missing_combat": "Some combat data is missing.", "recovery.reason.missing_finance": "Some financial data is missing.", "recovery.reason.missing_xp": "Some XP data is missing.", "recovery.reason.outcome_missing": "The outcome could not be confirmed.", "recovery.reason.request_failed": "The report request could not be started.", "recovery.reason.team_missing": "The player\u2019s team is missing.", "recovery.reason.vehicle": "The response does not confirm the recorded vehicle.", "recovery.reason.winner_missing": "The winning team is missing.", "recovery.report.complete": "Complete report.", "recovery.report.never_received": "No report received.", "recovery.report.outcome_missing": "A report was received without a confirmed outcome.", "recovery.report.partial_report": "The outcome is known; some report fields are missing.", "recovery.retry": "Retry result", "recovery.source": "Last data source: {0}", "recovery.source.cache": "Native cache", "recovery.source.event": "Result event", "recovery.source.late": "Late response", "recovery.source.observer": "Observed client read", "recovery.source.processed": "Processed result", "recovery.status.complete": "Complete", "recovery.status.cooldown": "Client cooldown", "recovery.status.disconnected": "Disconnected", "recovery.status.in_flight": "Fetching report", "recovery.status.not_ready": "Waiting for garage", "recovery.status.not_returned": "No response", "recovery.status.outcome_missing": "Outcome missing", "recovery.status.partial": "Partial report", "recovery.status.queued": "Queued", "recovery.status.rate_limited": "Server rate limit", "recovery.status.rejected": "Report not recognized", "recovery.status.unavailable": "Report unavailable", "recovery.summary": "Complete {0} \u00b7 Partial {1} \u00b7 Unknown {2} \u00b7 Fetching (account) {3}", "refresh": "Refresh", "reset": "Reset period", "reset.instance.body": "A new shared period starts for this installation and persists across game restarts. Account histories and their manual resets remain unchanged.", "reset.instance.title": "Reset \u201cInstallation\u201d?", "reset.manual.body": "A new period starts now for the current account. Other accounts keep their history.", "reset.manual.title": "Reset \u201cSince reset\u201d?", "runtime.account_wait": "Waiting for account data.", "runtime.backlog": "Incomplete earlier battle results: {0}. History is preserved; recovery continues in the background. You can also select Refresh.", "runtime.begin": "Could not read a battle beginning; some results may remain pending.", "runtime.bonus": "Post-battle bonus XP cannot be read; received XP may be incomplete.", "runtime.bonus_refresh": "Automatic bonus XP refresh is unavailable; select Refresh after using a bonus.", "runtime.bonus_timer": "Bonus XP refresh is unavailable; select Refresh after using a bonus.", "runtime.cache": "Pending results cannot be read; missing battles remain pending.", "runtime.data_dir": "Local user data directory was not found.", "runtime.diagnostics": "Some mod diagnostics are unavailable; check game.log.", "runtime.direct": "Direct result events are unavailable; some results may be delayed.", "runtime.events": "Some client events could not be handled; statistics may be incomplete.", "runtime.garage": "Session statistics will be available after the account loads in the garage.", "runtime.hotkey": "Keyboard shortcut is unavailable; use the garage statistics button.", "runtime.late": "Could not complete a late result; the battle remains pending.", "runtime.log_failed": "Cannot write the dedicated mod log. Diagnostics remain in game.log.", "runtime.log_notice": "Session statistics: cannot write the dedicated mod log. Check access to the data directory; details remain in game.log.", "runtime.log_unavailable": "Dedicated mod log is unavailable.", "runtime.observer": "Additional client result reads are unavailable; events and recovery queue remain active.", "runtime.open_files": "Could not open session statistics. Check mod files and game.log.", "runtime.open_log": "Could not open session statistics. Details were recorded in game.log.", "runtime.panel": "Statistics panel is unavailable; result collection remains active.", "runtime.panel_update": "Could not update the panel; saved results remain available.", "runtime.pending": "Could not read a pending result; the battle remains pending.", "runtime.polling": "Periodic backlog reads are unavailable; client result events remain active.", "runtime.posted": "Processed result notifications are unavailable; bonus XP may require Refresh.", "runtime.processed": "Could not read a processed result; the raw result remains available.", "runtime.results": "Could not read some battle results; statistics may be incomplete.", "runtime.saved": "Could not open saved statistics.", "runtime.thumbnails": "Thumbnails are unavailable in this client version; results remain available.", "runtime.tick": "Periodic result reading failed; statistics may be incomplete.", "runtime.wn8_invalid": "Bundled WN8 table is invalid.", "runtime.wn8_load": "Could not load the WN8 table; other statistics remain available.", "runtime.wn8_missing": "Bundled WN8 expected values table is missing.", "scope.group": "Session period", "scope.instance": "Installation", "scope.instance.title": "All accounts in this installation; saved until manual reset", "scope.launch": "Since launch", "scope.launch.short": "Since launch", "scope.launch.title": "Since game launch \u2014 current account", "scope.manual": "Since reset", "scope.manual.title": "Since manual reset \u2014 current account", "scope.timeline": "Timeline", "scope.timeline.title": "Filter this account\u2019s battle history between saved time points", "sort.active_value": "Sorting value: {0}", "sort.asc": "Ascending", "sort.avg": "Avg", "sort.base_extrema_unavailable": "{0}: incomplete base data ({1}/{2}); Min/Max unavailable.", "sort.battles": "Battles", "sort.card_base_xp": "Base XP", "sort.card_first": "First battle", "sort.card_last": "Last battle", "sort.card_received_xp": "Rec. XP", "sort.card_source": "Source battle", "sort.chronology": "Battle date", "sort.credits": "Credits income (net)", "sort.credits.caption": "Credits income (net)", "sort.credits_costs": "Credits costs", "sort.credits_gross": "Credits income (gross)", "sort.credits_gross.caption": "Credits income (gross)", "sort.credits_income_base": "Credits income (base)", "sort.credits_income_base.caption": "Cr. income (base)", "sort.credits_income_received": "Credits income (received)", "sort.credits_income_received.caption": "Cr. income (received)", "sort.credits_net_base": "Credits income (net, base)", "sort.credits_net_base.caption": "Net credits (base)", "sort.credits_net_received": "Credits income (net, received)", "sort.credits_net_received.caption": "Net credits (received)", "sort.desc": "Descending", "sort.direction": "Order", "sort.extreme_battle": "Battle for {0}", "sort.field_coverage": "This field is available in {0} of {1} received results.", "sort.first_newest": "First battle \u2193", "sort.first_newest.description": "First battle: newest first", "sort.first_oldest": "First battle \u2191", "sort.first_oldest.description": "First battle: oldest first", "sort.incomplete": "Results may be unreliable: incomplete data.", "sort.label": "Sort results", "sort.last_newest": "Last battle \u2193", "sort.last_newest.description": "Last battle: newest first", "sort.last_oldest": "Last battle \u2191", "sort.last_oldest.description": "Last battle: oldest first", "sort.metric": "Sort by", "sort.metric_stat": "{0} {1}", "sort.newest": "Newest first", "sort.off": "Off", "sort.oldest": "Oldest first", "sort.on": "On", "sort.partial": "Available results only. With one available result, Min, Average and Max are equal.", "sort.statistic": "Statistic", "sort.sum": "All", "sort.sum.description": "Sum of the available values", "sort.tier_asc": "Tier: lowest first", "sort.tier_desc": "Tier: highest first", "sort.value_battles": "Recorded battles: {0}", "sort.value_per_battle": "{0} {1} / battle: {2}", "sort.value_total": "Total {0}: {1}", "sort.value_wn8": "{0} battle WN8: {1}", "sort.win_rate": "Win rate", "sort.xp_base": "Base XP", "sort.xp_received": "Received XP", "stats.period": "Whole period", "stats.region": "Statistics and results", "status.incomplete": "Incomplete data: results {0} / {1}", "status.notes": "Data notices: {0}", "status.pending": "Pending: {0}", "status.settled": "{0} completed battles", "storage.busy": "Data is in use by another process or the file lock is unavailable.", "storage.changed": "Another process changed the data. Reload it before saving.", "storage.collision": "Save generation conflict; previous data is preserved.", "storage.corrupt": "No valid save was found. Corrupted files were not overwritten.", "storage.failed": "Could not save statistics durably. The previous valid save is preserved.", "storage.format": "Unsupported storage format. Data remains read-only.", "storage.no_lock": "System file locking is unavailable; process protection and generation conflict detection remain active. Use one client to write this data.", "storage.readonly": "Saving is blocked: data is read-only.", "storage.recovered": "Recovered the previous valid save; the latest save was corrupted. Some recent results may need to be retrieved again.", "storage.schema": "Unsupported storage schema. Data remains read-only.", "storage.unsupported_write": "Cannot write an unsupported schema.", "tab.graphs": "Graphs", "tab.maintenance": "Maintenance", "tab.statistics": "Statistics", "timeline.beginning": "Beginning of history", "timeline.calendar": "Choose date and time", "timeline.calendar_clock_help": "Choose hours or minutes above. Click or drag the clock hand; arrow keys adjust one step.", "timeline.calendar_hour": "Hour", "timeline.calendar_minute": "Minute", "timeline.calendar_month": "Month", "timeline.calendar_months": "January|February|March|April|May|June|July|August|September|October|November|December", "timeline.calendar_next": "Next month", "timeline.calendar_previous": "Previous month", "timeline.calendar_weekdays": "Mon|Tue|Wed|Thu|Fri|Sat|Sun", "timeline.calendar_year": "Year", "timeline.create": "Create time point", "timeline.create_error": "Could not save a time point.", "timeline.custom": "Custom date", "timeline.custom_apply": "Apply", "timeline.custom_enter": "Enter to apply", "timeline.custom_future": "Choose a date and time no later than now.", "timeline.custom_hint": "DD.MM.YYYY HH:mm \u00b7 Enter to apply", "timeline.custom_invalid": "Enter a valid date and time.", "timeline.custom_order": "From must be earlier than To.", "timeline.custom_placeholder": "dd.mm.yyyy HH:mm", "timeline.from": "From", "timeline.name": "Time point name", "timeline.now": "Now", "timeline.point_menu": "Choose a time point", "timeline.to": "To", "title": "Session statistics", "unknown": "Unknown", "unknown.map": "Unknown map", "unknown.map_id": "Map {0}", "unknown.tier": "Unknown tier", "unknown.vehicle": "Unknown vehicle", "unknown.vehicle_id": "Vehicle {0}", "vehicle.AT_SPG": "Tank destroyer", "vehicle.SPG": "SPG", "vehicle.heavyTank": "Heavy tank", "vehicle.lightTank": "Light tank", "vehicle.mediumTank": "Medium tank", "vehicle.role.role_ATSPG_assault.description": "Armored tank destroyers for frontline attacks and close-range support.", "vehicle.role.role_ATSPG_assault.name": "Assault tank destroyer", "vehicle.role.role_ATSPG_sniper.description": "Tank destroyers suited to concealed positions and accurate long-range fire.", "vehicle.role.role_ATSPG_sniper.name": "Sniper tank destroyer", "vehicle.role.role_ATSPG_support.description": "Tank destroyers that support allies with powerful guns from behind the front line.", "vehicle.role.role_ATSPG_support.name": "Support tank destroyer", "vehicle.role.role_ATSPG_universal.description": "Tank destroyers that combine firepower with flexible positioning.", "vehicle.role.role_ATSPG_universal.name": "Versatile tank destroyer", "vehicle.role.role_HT_assault.description": "Armored heavy vehicles for close-range combat and holding positions.", "vehicle.role.role_HT_assault.name": "Assault heavy tank", "vehicle.role.role_HT_break.description": "Heavy vehicles that use armor and firepower to force a breakthrough.", "vehicle.role.role_HT_break.name": "Breakthrough heavy tank", "vehicle.role.role_HT_support.description": "Heavy vehicles that support allied pushes with concentrated fire.", "vehicle.role.role_HT_support.name": "Support heavy tank", "vehicle.role.role_HT_universal.description": "Heavy vehicles that balance protection, mobility and firepower.", "vehicle.role.role_HT_universal.name": "Versatile heavy tank", "vehicle.role.role_LT_scout.description": "Light vehicles focused on concealment, enemy detection and reconnaissance.", "vehicle.role.role_LT_scout.name": "Scout light tank", "vehicle.role.role_LT_support.description": "Light vehicles focused on fire support and opportunistic reconnaissance.", "vehicle.role.role_LT_support.name": "Support light tank", "vehicle.role.role_LT_universal.description": "Light vehicles that combine reconnaissance with damage support.", "vehicle.role.role_LT_universal.name": "Versatile light tank", "vehicle.role.role_MT_assault.description": "Protected medium vehicles for close-range support and flanking attacks.", "vehicle.role.role_MT_assault.name": "Assault medium tank", "vehicle.role.role_MT_sniper.description": "Medium vehicles suited to accurate fire from a distance.", "vehicle.role.role_MT_sniper.name": "Sniper medium tank", "vehicle.role.role_MT_support.description": "Medium vehicles that support allied attacks with concentrated fire.", "vehicle.role.role_MT_support.name": "Support medium tank", "vehicle.role.role_MT_universal.description": "Adaptable medium vehicles for supporting allies and changing flanks.", "vehicle.role.role_MT_universal.name": "Versatile medium tank", "vehicle.role.role_SPG.description": "Artillery provides long-range fire support from the rear.", "vehicle.role.role_SPG.name": "SPG", "vehicles.battles": "Battles in this vehicle", "visual.map": "Map", "visual.vehicle": "Vehicle", "waiting.data": "Waiting for data", "waiting.game": "Waiting for game data.", "waiting.results": "Waiting for battle results\u2026", "window.background": "Transparency", "window.background_transparency": "Background transparency", "window.maximize": "Maximize window", "window.resize": "Resize window (drag or use arrow keys)", "window.restore": "Restore window", "window.save_error": "Could not save window settings. Your configuration was preserved.", "xp.base": "Base XP", "xp.base_total": "Total base XP:", "xp.free": "Free XP:", "xp.group": "Experience type", "xp.received": "Received XP", "xp.received_total": "Total received XP:"};
     // END GENERATED ENGLISH
     var translations = english;
     function t(key, args) {
@@ -64,10 +65,11 @@
         if (state.dialog) { resetText(); }
     }
     var nodes = {};
+    var workspace = null, statisticsScrollTop = 0;
     var ids = ['started', 'summary', 'groups', 'scroll', 'status', 'version', 'reset',
         'reset-overlay', 'reset-cancel', 'reset-confirm', 'close', 'refresh',
-        'group-tabs', 'list-meta', 'titlebar', 'title-actions', 'timeline', 'time-point',
-        'time-point-controls', 'time-point-name', 'resize-grip', 'maximize', 'window-background',
+        'group-tabs', 'list-meta', 'titlebar', 'timeline', 'time-point', 'graphs', 'maintenance',
+        'time-point-create', 'time-point-date', 'time-point-name', 'maintenance-points', 'resize-grip', 'maximize', 'window-background',
         'background-transparency', 'background-transparency-track', 'background-transparency-thumb',
         'background-transparency-value', 'filter-panel', 'scroll-top', 'scrollbar', 'scrollbar-thumb'];
     var i;
@@ -1484,6 +1486,20 @@
     function summableMetric(metric) {
         return metric === 'xp_base' || metric === 'xp_received' || creditMetric(metric);
     }
+    function orderMetricAvailable(group, metric) {
+        return (metric !== 'battles' || group === 'vehicles' || group === 'maps') &&
+            (metric !== 'win_rate' || group !== 'battles');
+    }
+    function orderStatisticApplicable(group, metric) {
+        return group !== 'battles' && metric !== 'battles' && metric !== 'win_rate';
+    }
+    function orderStatisticAvailable(group, metric, statistic) {
+        return orderStatisticApplicable(group, metric) && (statistic !== 'sum' || summableMetric(metric));
+    }
+    function orderCaption(field, value) {
+        var choice = selectOptions[field].filter(function (item) { return item[0] === value; })[0];
+        return choice ? t(choice[1]) : '';
+    }
     function groupSortValue(item, options) {
         var stats = item.stats || {};
         if (options.metric === 'battles') { return hasNumber(stats.observed_battles) ? stats.observed_battles : stats.battles; }
@@ -1540,7 +1556,10 @@
         var control = state.openSelect;
         if (!control || state.destroyed) { return; }
         var holder = control.holder, menu = control.menu, scale = state.nativeScale || 1;
-        var inScroll = nodes.scroll.contains(holder), bounds = (inScroll ? nodes.scroll : root).getBoundingClientRect();
+        var inScroll = nodes.scroll.contains(holder);
+        var panel = workspace && nodes[workspace.tab()];
+        var scroller = inScroll ? nodes.scroll : panel && panel.contains(holder) ? panel : root;
+        var bounds = scroller.getBoundingClientRect();
         var anchor = control.trigger.getBoundingClientRect(), origin = holder.getBoundingClientRect();
         var left = bounds.left + 4 * scale, right = bounds.right - (inScroll ? 20 : 4) * scale;
         var top = bounds.top + 4 * scale, bottom = bounds.bottom - 4 * scale;
@@ -1628,15 +1647,14 @@
         });
     }
     function changeOrder(field, value) {
+        if (workspace && workspace.tab() === 'graphs') { workspace.changeGraphOrder(field, value); return; }
         if (state.destroyed || !state.payload || !state.payload.scopes) { return; }
         var scope = currentScope(), current = getOrder(scope);
         if (orderingUnavailable(scope) || (field === 'chronology' && current.metric !== 'off') ||
                 (field === 'chronology' && state.group === 'battles' && (value === 'first_desc' || value === 'last_asc')) ||
                 (field === 'chronology' && (value === 'tier_asc' || value === 'tier_desc') && state.group !== 'tiers') ||
-                (field === 'statistic' && (state.group === 'battles' || current.metric === 'battles' || current.metric === 'win_rate')) ||
-                (field === 'statistic' && value === 'sum' && !summableMetric(current.metric)) ||
-                (field === 'metric' && value === 'battles' && state.group !== 'vehicles' && state.group !== 'maps') ||
-                (field === 'metric' && value === 'win_rate' && state.group === 'battles') ||
+                (field === 'statistic' && !orderStatisticAvailable(state.group, current.metric, value)) ||
+                (field === 'metric' && !orderMetricAvailable(state.group, value)) ||
                 !selectOptions[field] || !selectOptions[field].some(function (choice) { return choice[0] === value; })) { return; }
         cancelBattleNavigation();
         var options = {}, key;
@@ -1720,6 +1738,7 @@
             var option = null;
             control.options.some(function (item) { if (item.getAttribute('data-value') === value) { option = item; return true; } return false; });
             if (state.destroyed || trigger.disabled || !available(option) || (owner && owner !== control.owner)) { return; }
+            if (control.multi) { chooseValue(value); return; }
             closeSelect(true); chooseValue(value);
         }
         function bindOption(button, option, owner) {
@@ -1773,19 +1792,47 @@
             if (choice[0] === value) { control.label.textContent = caption; control.trigger.setAttribute('title',t('language.label') + ': ' + caption); }
         });
     }
-    function renderSelects(scope) {
-        var options = getOrder(scope), field, index;
-        var remembered = state.orderIntent && options.metric !== 'off' ? options.metric : rememberedMetric(scope, options.metric);
-        var statistic = document.querySelector('.ss-sort-statistic'), off = document.getElementById('ss-sort-off');
-        var sorting = document.getElementById('ss-sorting');
-        var statisticMetric = options.metric === 'off' ? remembered : options.metric;
-        var applicable = state.group !== 'battles' && statisticMetric !== 'battles' && statisticMetric !== 'win_rate';
+    function renderOrderSelect(field, value, disabled, owner, group, available) {
+        var control = selects[field], labelKey = 'sort.' + field;
+        if (control.setOwner) { control.setOwner(owner); }
+        control.trigger.disabled = disabled;
+        if (disabled && state.openSelect === control) { closeSelect(false); }
+        control.trigger.setAttribute('aria-disabled', String(disabled));
+        control.trigger.classList[disabled ? 'add' : 'remove']('ss-select-disabled');
+        control.trigger.classList[field === 'metric' && value === 'off' ? 'add' : 'remove']('ss-sort-off-choice');
+        control.trigger.setAttribute('aria-label', t(labelKey));
+        control.menu.setAttribute('aria-label', t(labelKey));
+        selectOptions[field].forEach(function (choice, index) {
+            var option = control.options[index], caption = t(choice[1]), description = t(choice[2] || choice[1]);
+            option.classList[field === 'metric' && choice[0] === 'off' ? 'add' : 'remove']('ss-sort-off-choice');
+            if (field === 'chronology' && group === 'battles' && (choice[0] === 'newest' || choice[0] === 'oldest')) {
+                caption = t(choice[0] === 'newest' ? 'sort.newest' : 'sort.oldest'); description = caption;
+            }
+            option.style.display = available(choice[0]) ? '' : 'none';
+            option.querySelector('.ss-control-label').textContent = caption;
+            option.setAttribute('aria-label', description); option.title = description;
+            option.setAttribute('aria-selected', String(choice[0] === value));
+            if (choice[0] === value) {
+                control.label.textContent = caption; control.trigger.setAttribute('title', t(labelKey) + ': ' + description);
+            }
+        });
+    }
+    function showOrderStatistic(applicable) {
+        var statistic = document.querySelector('.ss-sort-statistic'), sorting = document.getElementById('ss-sorting');
         if (statistic) {
             statistic.style.display = applicable ? '' : 'none';
             statistic.setAttribute('aria-hidden', String(!applicable));
-            if (!applicable && state.openSelect === selects.statistic) { closeSelect(false); }
         }
         if (sorting) { sorting.classList[applicable ? 'remove' : 'add']('ss-sort-without-statistic'); }
+    }
+    function renderSelects(scope) {
+        if (workspace && workspace.tab() !== 'statistics') { return; }
+        var options = getOrder(scope);
+        var remembered = state.orderIntent && options.metric !== 'off' ? options.metric : rememberedMetric(scope, options.metric);
+        var off = document.getElementById('ss-sort-off'), group = state.group;
+        var statisticMetric = options.metric === 'off' ? remembered : options.metric;
+        var applicable = orderStatisticApplicable(group, statisticMetric);
+        showOrderStatistic(applicable);
         if (off) {
             off.style.display = state.wideFilters ? 'flex' : 'none';
             off.disabled = orderingUnavailable(scope); off.setAttribute('aria-disabled', String(off.disabled));
@@ -1797,45 +1844,24 @@
             var owner = {context:viewContext(), group:state.group};
             off.onclick = function () { if (sameContext(owner.context) && state.group === owner.group) { toggleMetricOrder(); } };
         }
-        for (field in selects) {
-            if (field === 'language') { continue; }
-            var control = selects[field], labelKey = field === 'chronology' ? 'sort.chronology' : 'sort.' + field;
+        ['chronology', 'metric', 'statistic', 'direction'].forEach(function (field) {
             var disabled = orderingUnavailable(scope) ||
                 (field === 'chronology' && options.metric !== 'off') ||
                 (field === 'statistic' && !applicable) ||
                 (field === 'metric' && state.wideFilters && options.metric === 'off') ||
                 (options.metric === 'off' && (field === 'statistic' || field === 'direction'));
-            if (control.setOwner) { control.setOwner({context:viewContext(), group:state.group}); }
-            // Saved chronology is available again when metric sorting is off.
-            control.trigger.disabled = disabled;
-            if (disabled && state.openSelect === control) { closeSelect(false); }
-            control.trigger.setAttribute('aria-disabled', String(disabled));
-            control.trigger.classList[disabled ? 'add' : 'remove']('ss-select-disabled');
-            control.trigger.classList[field === 'metric' && options.metric === 'off' && !state.wideFilters ? 'add' : 'remove']('ss-sort-off-choice');
-            control.trigger.setAttribute('aria-label',t(labelKey));
-            control.menu.setAttribute('aria-label',t(labelKey));
-            for (index = 0; index < selectOptions[field].length; index += 1) {
-                var choice = selectOptions[field][index], caption = t(choice[1]), description = t(choice[2] || choice[1]);
-                control.options[index].classList[field === 'metric' && choice[0] === 'off' ? 'add' : 'remove']('ss-sort-off-choice');
-                if (field === 'chronology' && state.group === 'battles' && (choice[0] === 'newest' || choice[0] === 'oldest')) {
-                    caption = t(choice[0] === 'newest' ? 'sort.newest' : 'sort.oldest'); description = caption;
+            var value = field === 'metric' && state.wideFilters && options.metric === 'off' ? remembered : options[field];
+            renderOrderSelect(field, value, disabled, {context:viewContext(), group:group}, group, function (candidate) {
+                if (field === 'chronology') {
+                    return !(((candidate === 'tier_asc' || candidate === 'tier_desc') && group !== 'tiers') ||
+                        ((candidate === 'first_desc' || candidate === 'last_asc') && group === 'battles'));
                 }
-                var selectedValue = field === 'metric' && state.wideFilters && options.metric === 'off' ? remembered : options[field];
-                control.options[index].style.display = (field === 'chronology' && ((choice[0] === 'tier_asc' || choice[0] === 'tier_desc') && state.group !== 'tiers' ||
-                     (choice[0] === 'first_desc' || choice[0] === 'last_asc') && state.group === 'battles')) || field === 'metric' &&
-                    ((choice[0] === 'off' && state.wideFilters) ||
-                     (choice[0] === 'battles' && state.group !== 'vehicles' && state.group !== 'maps') ||
-                     (choice[0] === 'win_rate' && state.group === 'battles')) ||
-                    field === 'statistic' && choice[0] === 'sum' &&
-                    (state.group === 'battles' || !summableMetric(statisticMetric)) ? 'none' : '';
-                control.options[index].querySelector('.ss-control-label').textContent = caption;
-                control.options[index].setAttribute('aria-label', description); control.options[index].title = description;
-                control.options[index].setAttribute('aria-selected',String(choice[0] === selectedValue));
-                if (choice[0] === selectedValue) {
-                    control.label.textContent = caption; control.trigger.setAttribute('title',t(labelKey) + ': ' + description);
+                if (field === 'metric') {
+                    return (candidate !== 'off' || !state.wideFilters) && orderMetricAvailable(group, candidate);
                 }
-            }
-        }
+                return field !== 'statistic' || candidate !== 'sum' || orderStatisticAvailable(group, statisticMetric, candidate);
+            });
+        });
         renderFilterActivity(scope);
         renderSortDataWarning(scope);
     }
@@ -1918,6 +1944,7 @@
         if (changed) { closeSelect(false); renderSelects(currentScope()); }
     }
     function layoutFilterControls(flush) {
+        if (workspace && workspace.tab() !== 'statistics') { return; }
         var controls = document.getElementById('ss-list-controls');
         if (state.destroyed || !controls || !state.payload || !currentScope()) { return; }
         var width = filterLayoutWidth();
@@ -2137,7 +2164,7 @@
     }
     function customDateBounds(timeline, field) {
         var minimum = customDateParts(2010, 1, 1, 0, 0), maximum = Math.floor(Date.now() / 60000) * 60;
-        var opposite = timelineDateBound(timeline, field === 'from' ? 'to' : 'from');
+        var opposite = timeline ? timelineDateBound(timeline, field === 'from' ? 'to' : 'from') : null;
         if (hasNumber(opposite)) {
             if (field === 'from') { maximum = Math.min(maximum, Math.ceil(opposite / 60) * 60 - 60); }
             else { minimum = Math.max(minimum, Math.floor(opposite / 60) * 60 + 60); }
@@ -2184,12 +2211,13 @@
         if (!datePicker || (event.key !== 'Escape' && event.keyCode !== 27)) { return; }
         event.preventDefault(); event.stopPropagation(); closeDatePicker(true);
     }
-    function openDatePicker(field, holder, input, button, timeline, account) {
+    function openDatePicker(field, holder, button, options) {
+        var input = options.focusTarget || button, account = options.account;
         if (state.destroyed || !state.payload || state.payload.account_key !== account || !root.contains(input)) { return; }
         if (datePicker && datePicker.input === input) { closeDatePicker(true); return; }
         closeSelect(false); closeDatePicker(false);
-        var timestamp = customDateValue(input.value), date = new Date((timestamp === null ? Date.now() / 1000 : timestamp) * 1000);
-        var format = dateLocale(), lastYear = new Date().getFullYear(), limits = customDateBounds(timeline, field);
+        var date = new Date(hasNumber(options.timestamp) ? options.timestamp * 1000 : Date.now());
+        var format = dateLocale(), lastYear = new Date().getFullYear(), limits = options.bounds();
         if (limits.minimum <= limits.maximum) { date = new Date(Math.max(limits.minimum, Math.min(limits.maximum, date.getTime() / 1000)) * 1000); }
         var picker = {field:field, holder:holder, input:input, button:button,
             node:append(root, element('div', 'ss-date-picker')), year:Math.max(2010, Math.min(lastYear, date.getFullYear())), month:date.getMonth() + 1, day:date.getDate(),
@@ -2197,7 +2225,7 @@
         picker.day = Math.min(picker.day, new Date(picker.year, picker.month, 0).getDate());
         datePicker = picker;
         picker.node.id = 'ss-date-picker-' + field; picker.node.setAttribute('role', 'dialog');
-        picker.node.setAttribute('aria-modal', 'true'); picker.node.setAttribute('aria-label', t('timeline.' + field) + ' · ' + t('timeline.calendar'));
+        picker.node.setAttribute('aria-modal', 'true'); picker.node.setAttribute('aria-label', options.label + ' · ' + t('timeline.calendar'));
         button.setAttribute('aria-expanded', 'true');
         function live() { return datePicker === picker && !state.destroyed && state.payload && state.payload.account_key === account && root.contains(input); }
         function action(parent, className, label, click) {
@@ -2241,7 +2269,10 @@
         var clockBody = append(picker.node, element('div', 'ss-date-clock-container'));
         var error = append(picker.node, element('div', 'ss-custom-date-error ss-date-picker-error')); error.setAttribute('role', 'alert'); error.style.display = 'none';
         var footer = append(picker.node, element('div', 'ss-date-picker-actions'));
-        function fail(message) { error.textContent = message; error.style.display = 'block'; timelineError(field, message); }
+        function fail(message) {
+            error.textContent = message; error.style.display = 'block';
+            if (options.error) { options.error(message); }
+        }
         function focusDay() { var selected = body.querySelector('[data-day="' + picker.day + '"]'); if (selected) { focusControl(selected); } }
         function focusClock() { var face = clockBody.querySelector('.ss-date-clock'); if (face) { focusControl(face); } }
         function validTime(timestamp) { return timestamp !== null && timestamp >= limits.minimum && timestamp <= limits.maximum; }
@@ -2282,7 +2313,7 @@
             if (selected !== null) { chooseHour(selected); }
         }
         function setDate(value, clamp) {
-            limits = customDateBounds(timeline, field);
+            limits = options.bounds();
             var year = value.getFullYear(), month = value.getMonth() + 1, day = value.getDate();
             if (year < 2010 || year > lastYear || !available(year, month, clamp ? undefined : day)) { return; }
             value = new Date(year, month - 1, day, picker.hour, picker.minute);
@@ -2467,7 +2498,7 @@
         }
         function draw() {
             if (!live()) { return; }
-            limits = customDateBounds(timeline, field);
+            limits = options.bounds();
             clear(body); clear(clockBody); picker.dragging = false;
             monthTitle.querySelector('.ss-control-label').textContent = format.months[picker.month - 1] || datePad(picker.month);
             yearTitle.querySelector('.ss-control-label').textContent = String(picker.year);
@@ -2484,9 +2515,11 @@
         }
         var apply = action(footer, 'ss-custom-date-apply', t('timeline.custom_apply'), function () {
             var timestamp = customDateParts(picker.year, picker.month, picker.day, picker.hour, picker.minute);
-            if (!validTime(timestamp)) { fail(t(timestamp > Date.now() / 1000 ? 'timeline.custom_future' : 'timeline.custom_order')); return; }
-            input.value = customDateText(timestamp); input.oninput({});
-            if (applyTimelineRange(timeline, field, '__custom__', account)) { closeDatePicker(true); }
+            if (!validTime(timestamp)) {
+                fail(t(timestamp > Date.now() / 1000 ? 'timeline.custom_future' : options.invalidKey || 'timeline.custom_invalid'));
+                return;
+            }
+            if (options.apply(timestamp)) { closeDatePicker(true); }
             else { fail(state.actionError || t('timeline.custom_invalid')); }
         });
         apply.id = 'ss-custom-date-apply-' + field;
@@ -2586,7 +2619,15 @@
                     state.customDates[field].value = input.value; state.customDates[field].format = dateLocale();
                     input.removeAttribute('aria-invalid'); error.textContent = ''; error.style.display = 'none';
                 };
-                calendar.onclick = function () { openDatePicker(field, holder, input, calendar, timeline, account); };
+                calendar.onclick = function () {
+                    openDatePicker(field, holder, calendar, {focusTarget:input, account:account, label:label,
+                        timestamp:customDateValue(input.value), bounds:function () { return customDateBounds(timeline, field); },
+                        invalidKey:'timeline.custom_order', error:function (message) { timelineError(field, message); },
+                        apply:function (timestamp) {
+                            input.value = customDateText(timestamp); input.oninput({});
+                            return applyTimelineRange(timeline, field, '__custom__', account);
+                        }});
+                };
                 input.onkeydown = function (event) {
                     deleteDateSeparator(input, event);
                     if ((event.key === 'Enter' || event.keyCode === 13) && !event.isComposing) {
@@ -2662,6 +2703,7 @@
         if (left + width > bounds.width - gap) { left = anchor.left - bounds.left - width - gap; }
         var top = anchor.top - bounds.top;
         mapPreviewTarget = target;
+        mapPreview._ssAnchorTop = anchor.top;
         target.setAttribute('aria-describedby', mapPreview.id); target.setAttribute('aria-expanded', 'true');
         var label = t('maps.preview', [target.getAttribute('aria-label') || '']);
         mapPreview.setAttribute('aria-label', label); mapPreviewImage.setAttribute('aria-label', label);
@@ -2676,6 +2718,11 @@
     function leaveMapPreview(event) {
         if (mapPreviewAncestor(event.relatedTarget) !== mapPreviewTarget) { hideMapPreview(); }
     }
+    function hideScrolledMapPreview() {
+        // A queued scroll event can arrive after hover has already used the
+        // new position. Retire the tooltip only when its anchor has moved.
+        if (mapPreviewTarget && mapPreviewTarget.getBoundingClientRect().top !== mapPreview._ssAnchorTop) { hideMapPreview(); }
+    }
     function mapPreviewKey(event) {
         if (mapPreviewTarget && (event.key === 'Escape' || event.keyCode === 27)) {
             event.preventDefault(); event.stopPropagation(); hideMapPreview();
@@ -2686,7 +2733,7 @@
     root.addEventListener('focusin', hoverMapPreview);
     root.addEventListener('focusout', leaveMapPreview);
     root.addEventListener('keydown', mapPreviewKey);
-    nodes.scroll.addEventListener('scroll', hideMapPreview);
+    nodes.scroll.addEventListener('scroll', hideScrolledMapPreview);
     window.addEventListener('blur', hideMapPreview);
     window.addEventListener('resize', hideMapPreview);
     function nativeVisualSource(src, kind) {
@@ -4341,18 +4388,6 @@
         economy.style.width = financeWidth + 'rem';
         assignFinanceBudget(economy, financeWidth, financeNumber, paired);
     }
-    function layoutTitleControls() {
-        var width = resizePanelDimensions().width;
-        var compact = width >= 550 && width < 700;
-        nodes.titlebar.classList[compact ? 'add' : 'remove']('ss-title-controls-row');
-        var timePointVisible = nodes['time-point-controls'].style.display !== 'none';
-        nodes.titlebar.classList[compact && timePointVisible && width < 594 ? 'add' : 'remove']('ss-title-controls-stacked');
-        var button = nodes['time-point'];
-        button.classList.add('ss-hover-help');
-        button.setAttribute('data-ss-help', t('timeline.create'));
-        button.setAttribute('aria-label', t('timeline.create'));
-        button.setAttribute('aria-controls', helpTooltip.id);
-    }
     function layoutCardBorderControls(card, logicalWidth, twoColumns) {
         var more = card.querySelector('.ss-more-button');
         if (!more) { return false; }
@@ -4430,7 +4465,7 @@
         if (headline.style.width !== headlineWidth) { headline.style.width = headlineWidth; }
     }
     function layoutBattleCards(duringResize) {
-        layoutTitleControls();
+        if (workspace && workspace.tab() !== 'statistics') { workspace.redraw(); return; }
         if (!state.cardPages || !state.cardPages.length) { return; }
         var scale = state.nativeScale || 1, width = nodes.groups.getBoundingClientRect().width / scale;
         if (state.logicalSize || (state.payload && state.payload.window_size) || !(width > 0)) {
@@ -5242,13 +5277,18 @@
             event.stopPropagation();
             return;
         }
-        var target = event.target;
-        while (target && target !== nodes.scroll && target !== root) { target = target.parentNode; }
-        if (target !== nodes.scroll) { return; }
+        var scroller = workspace && nodes[workspace.tab()] || nodes.scroll;
+        var target = event.target, points = nodes['maintenance-points'];
+        if (scroller === nodes.maintenance && points.parentNode.contains(target) && points.scrollHeight > points.clientHeight) {
+            scroller = points;
+        }
+        var targetRegion = scroller === points ? points.parentNode : scroller;
+        while (target && target !== targetRegion && target !== root) { target = target.parentNode; }
+        if (target !== targetRegion) { return; }
         var vertical = event.deltaY;
         var horizontal = hasNumber(event.deltaX) ? event.deltaX : 0;
         if (!hasNumber(vertical)) { return; }
-        /* This panel has one vertical list. Do not turn a horizontal gesture
+        /* Do not turn a horizontal gesture
            into vertical movement or let its smaller Y component scroll it. */
         if (event.shiftKey || (horizontal !== 0 && Math.abs(horizontal) >= Math.abs(vertical))) {
             event.preventDefault();
@@ -5261,10 +5301,11 @@
            height / 4 per wheel event. Use that same proportional step so the
            list remains usable regardless of the device's delta magnitude or
            the client's UI scale. Explicit page-mode input keeps page units. */
-        var step = (vertical < 0 ? 1 : -1) * nodes.scroll.clientHeight / 4;
-        if (event.deltaMode === 2) { step = -vertical * nodes.scroll.clientHeight; }
+        var step = (vertical < 0 ? 1 : -1) * scroller.clientHeight / 4;
+        if (event.deltaMode === 2) { step = -vertical * scroller.clientHeight; }
         step *= state.scrollSpeed;
         event.preventDefault(); event.stopPropagation();
+        if (scroller !== nodes.scroll) { scroller.scrollTop += step; return; }
         var last = Math.max(0, nodes.scroll.scrollHeight - nodes.scroll.clientHeight);
         var current = state.scrollTarget === null ? nodes.scroll.scrollTop : state.scrollTarget;
         var work = state.feed && state.feed.refreshInput;
@@ -5346,7 +5387,45 @@
     function render() {
         hideMapPreview();
         state.rendering = true;
-        try { renderView(); } finally { state.rendering = false; }
+        try {
+            if (state.payload) {
+                renderTimePointControls();
+                if (workspace) { workspace.observe(state.payload); }
+            }
+            if (!workspace || workspace.tab() === 'statistics') { renderView(); }
+            else { renderLanguage(); setStatus(state.actionError || ''); }
+        } finally { state.rendering = false; }
+    }
+    function renderTimePointControls() {
+        var payload = state.payload, timeline = payload.scopes.timeline, button = nodes['time-point'];
+        var dateButton = nodes['time-point-date'], name = nodes['time-point-name'];
+        nodes['time-point-create'].style.display = timeline ? 'flex' : 'none';
+        var result = timeline && timeline.time_point_result;
+        if (state.timePointAccount !== payload.account_key) {
+            state.timePointAccount = payload.account_key;
+            state.timePointRequest = null;
+            state.timePointEdited = false;
+            state.timePointDate = null;
+            if (datePicker && datePicker.field === 'point') { closeDatePicker(false); }
+        } else if (state.timePointRequest && result && result.request_id === state.timePointRequest) {
+            state.timePointRequest = null;
+            if (result.saved === true && name.value === state.timePointSubmittedName) {
+                state.timePointEdited = false; state.timePointDate = null;
+            }
+        }
+        var unavailable = !timeline || !!payload.loading || !!payload.load_error || !!payload.scopes.launch.loading;
+        button.disabled = unavailable || !!state.timePointRequest || !!(workspace && workspace.pointBusy());
+        button.classList.add('ss-hover-help');
+        button.setAttribute('data-ss-help', t('timeline.create'));
+        button.setAttribute('aria-label', t('timeline.create'));
+        button.setAttribute('aria-controls', helpTooltip.id);
+        var formatted = date(state.timePointDate === null ? Date.now() / 1000 : state.timePointDate, false);
+        dateButton.disabled = button.disabled;
+        dateButton.querySelector('.ss-control-label').textContent = formatted;
+        dateButton.setAttribute('aria-label', t('maintenance.section.date_time') + ' · ' + formatted);
+        dateButton.title = t('timeline.calendar');
+        name.disabled = unavailable;
+        if (!state.timePointEdited) { name.value = formatted; }
     }
     function renderView() {
         var payload = state.payload;
@@ -5388,10 +5467,7 @@
         selected('ss-scope-launch', state.scope === 'launch');
         selected('ss-scope-manual', state.scope === 'manual');
         selected('ss-scope-instance', state.scope === 'instance');
-        selected('ss-group-vehicles', state.group === 'vehicles');
-        selected('ss-group-maps', state.group === 'maps');
-        selected('ss-group-battles', state.group === 'battles');
-        selected('ss-group-tiers', state.group === 'tiers');
+        renderGroupTabs(state.group);
         nodes.started.textContent = t(state.scope === 'instance' ? 'period.installation' : 'period.since', [date(scope.started_at, false)]);
         var timeline = payload.scopes.timeline;
         var timelineTab = document.getElementById('ss-scope-manual');
@@ -5403,19 +5479,6 @@
         renderFilterActivity(scope);
         renderSortDataWarning(scope);
         nodes.reset.disabled = state.scope === 'launch' || loading || !!loadError;
-        nodes['time-point-controls'].style.display = timeline ? 'flex' : 'none';
-        nodes['time-point'].disabled = !!payload.loading || !!payload.load_error || !!payload.scopes.launch.loading;
-        nodes['time-point-name'].disabled = nodes['time-point'].disabled;
-        var pointResult = timeline && timeline.time_point_result;
-        if (state.timePointAccount !== payload.account_key) {
-            state.timePointAccount = payload.account_key;
-            state.timePointRequest = null;
-            state.timePointEdited = false;
-        } else if (state.timePointRequest && pointResult && pointResult.request_id === state.timePointRequest) {
-            state.timePointRequest = null;
-            if (pointResult.saved === true) { state.timePointEdited = false; }
-        }
-        if (!state.timePointEdited) { nodes['time-point-name'].value = date(Date.now() / 1000, false); }
         // A selected projection can be replaced while it is loading or has
         // failed; only unavailable durable account history locks the filters.
         renderTimeline(timeline, !!payload.loading || !!payload.load_error);
@@ -5492,6 +5555,11 @@
         try {
             var value = unwrap(payload);
             if (typeof value === 'string') { value = JSON.parse(value); }
+            var panelUpdate = value && unwrap(value.panel_update);
+            if (panelUpdate && !value.scopes) {
+                if (workspace) { workspace.receive(panelUpdate); }
+                return true;
+            }
             if (value && value.window_settings_update) {
                 var settings = unwrap(value.window_settings_update), pending = state.windowPending;
                 var result = settings && unwrap(settings.window_settings_result);
@@ -5523,6 +5591,7 @@
             }
             if (!value || typeof value !== 'object' || !value.scopes ||
                     !value.scopes.launch || !value.scopes.manual) { throw new Error('Invalid snapshot'); }
+            if (panelUpdate) { delete value.panel_update; }
             if (hasOlderOrderReply(value) || hasOlderPageReply(value) || hasOlderHistoryReply(value)) { return true; }
             var intent = state.orderIntent;
             if (intent) {
@@ -5552,7 +5621,7 @@
                 }
             }
             if (state.openSelect && !state.openSelect.owner) { closeSelect(false); }
-            if (recoveryOnlyUpdate(value) || historyOnlyUpdate(value)) { return true; }
+            if (!panelUpdate && (recoveryOnlyUpdate(value) || historyOnlyUpdate(value))) { return true; }
             if (state.payload && state.payload.account_key !== value.account_key) {
                 closeSelect(false);
                 showReset(false);
@@ -5581,6 +5650,7 @@
             applyAppearance(value.appearance);
             consumeBattleReturn(currentScope());
             render();
+            if (panelUpdate && workspace) { workspace.receive(panelUpdate); }
             if (state.bound) { queueResize(); }
             return true;
         } catch (error) {
@@ -5739,7 +5809,7 @@
                 state.backgroundDrag || (state.windowPrefs && state.windowPrefs.maximized)) { return; }
         var target = event.target;
         while (target && target !== nodes.titlebar) {
-            if (target === nodes['title-actions'] || target === nodes.close || target.tagName === 'BUTTON') { return; }
+            if (target === nodes.close || target.tagName === 'BUTTON') { return; }
             target = target.parentNode;
         }
         if (target !== nodes.titlebar) { return; }
@@ -5776,10 +5846,51 @@
     }
     function switchGroup(group) {
         closeSelect(false);
+        if (workspace && workspace.tab() === 'graphs') { workspace.changeGraphGroup(group); return; }
         cancelBattleNavigation();
         clearOrderIntent(); if (state.group !== group) { clearBattleTarget(); state.feedForceStart = 0; }
         if (state.group !== group) { state.loadedCount = 40; }
         state.group = group; render();
+    }
+    function renderGroupTabs(group) {
+        ['vehicles', 'maps', 'tiers', 'battles'].forEach(function (name) { selected('ss-group-' + name, group === name); });
+    }
+    function mountSharedFilters(tab) {
+        var groups = document.getElementById('ss-group-tabs'), sorting = document.getElementById('ss-sorting');
+        var graphGroups = document.getElementById('ss-graph-groups');
+        var graphOrder = document.getElementById('ss-graph-order'), graphSwitches = document.getElementById('ss-graph-switches');
+        if (tab === 'graphs') {
+            graphGroups.appendChild(groups);
+            graphOrder.appendChild(sorting);
+            sorting.insertBefore(graphSwitches, sorting.firstChild);
+            sorting.setAttribute('aria-labelledby', 'ss-tab-graphs');
+        } else if (groups.parentNode === graphGroups) {
+            var statsFilters = document.getElementById('ss-filter-panel');
+            statsFilters.insertBefore(groups, statsFilters.firstChild);
+            graphOrder.parentNode.insertBefore(graphSwitches, graphOrder);
+            document.getElementById('ss-list-controls').appendChild(sorting);
+            sorting.removeAttribute('aria-labelledby');
+            sorting.querySelector('.ss-sort-direction').style.display = '';
+        }
+        document.getElementById('ss-group-battles').style.display = tab === 'graphs' ? 'none' : '';
+    }
+    function renderGraphOrder(group, metric, statistic, direction, mode, ready) {
+        var sorting = document.getElementById('ss-sorting');
+        var surface = mode === 'surface';
+        var applicable = orderStatisticApplicable(group, metric);
+        var owner = {group:group, mode:mode};
+        renderGroupTabs(group);
+        sorting.style.display = 'flex';
+        sorting.querySelector('.ss-sort-direction').style.display = surface ? '' : 'none';
+        document.getElementById('ss-sort-off').style.display = 'none';
+        showOrderStatistic(applicable);
+        renderOrderSelect('metric', metric, !ready, owner, group, function (candidate) {
+            return candidate !== 'off' && orderMetricAvailable(group, candidate);
+        });
+        renderOrderSelect('statistic', statistic, !ready || !applicable, owner, group, function (candidate) {
+            return orderStatisticAvailable(group, metric, candidate);
+        });
+        renderOrderSelect('direction', direction, !ready || !surface, owner, group, function () { return true; });
     }
     function changePage(direction) {
         if (state.destroyed || state.orderIntent || !state.payload || !state.payload.scopes) { return; }
@@ -5825,22 +5936,46 @@
     document.getElementById('ss-group-battles').onclick = function () { switchGroup('battles'); };
     nodes.close.onclick = function () { if (state.dialog) { showReset(false); } else { invoke('close'); } };
     nodes.refresh.onclick = function () {
+        if (workspace && workspace.tab() !== 'statistics') { invoke('refresh'); workspace.reload(); return; }
         if (state.orderIntent) {
             cancelBattleNavigation(); clearOrderIntent(); renderSelects(currentScope());
         }
         if (state.feed && state.feed.error !== null) { requestFeedPage(state.feed, state.feed.error, false); }
         else { invoke('refresh'); }
     };
+    nodes['time-point-date'].onclick = function () {
+        var button = nodes['time-point-date'];
+        if (!state.payload || button.disabled) { return; }
+        openDatePicker('point', button.parentNode, button, {account:state.payload.account_key,
+            label:t('maintenance.section.date_time'), timestamp:state.timePointDate, bounds:customDateBounds,
+            apply:function (timestamp) {
+                state.timePointDate = timestamp;
+                if (!nodes['time-point-name'].value.trim()) { state.timePointEdited = false; }
+                renderTimePointControls();
+                return true;
+            }});
+    };
     nodes['time-point'].onclick = function () {
         if (state.payload && !nodes['time-point'].disabled) {
-            if (!state.timePointEdited) { nodes['time-point-name'].value = date(Date.now() / 1000, false); }
+            var name = nodes['time-point-name'], timestamp = state.timePointDate;
+            if (!state.timePointEdited || !name.value.trim()) {
+                name.value = date(timestamp === null ? Date.now() / 1000 : timestamp, false);
+            }
             var request = 'point-' + Date.now().toString(36) + '-' + (++state.timePointSequence);
             state.timePointRequest = request;
-            if (!invoke('time_point', {account_key:state.payload.account_key, name:nodes['time-point-name'].value,
-                    request_id:request})) { state.timePointRequest = null; }
+            state.timePointSubmittedName = name.value;
+            var args = {account_key:state.payload.account_key, name:name.value, request_id:request};
+            if (timestamp !== null) { args.timestamp = timestamp; }
+            if (workspace) { workspace.trackPoint(request, 'create'); }
+            renderTimePointControls();
+            if (!invoke('time_point', args)) {
+                state.timePointRequest = null;
+                if (workspace) { workspace.failPoint(); }
+                renderTimePointControls();
+            }
         }
     };
-    nodes['time-point-name'].oninput = function () { state.timePointEdited = true; state.timePointRequest = null; };
+    nodes['time-point-name'].oninput = function () { state.timePointEdited = true; };
     nodes['time-point-name'].onkeydown = function (event) {
         if ((event.key === 'Enter' || event.keyCode === 13) && !event.isComposing) {
             event.preventDefault();
@@ -5867,6 +6002,7 @@
             endNativeDrag();
             if (state.openSelect) { closeSelect(true); return; }
             if (helpTarget || helpPending) { hideHelp(); return; }
+            if (workspace && workspace.escape()) { return; }
             if (state.dialog) { showReset(false); } else { invoke('close'); }
         }
         if (state.dialog && (key === 'Tab' || key === 9)) {
@@ -6681,7 +6817,7 @@
         root.removeEventListener('focusin', hoverMapPreview);
         root.removeEventListener('focusout', leaveMapPreview);
         root.removeEventListener('keydown', mapPreviewKey);
-        nodes.scroll.removeEventListener('scroll', hideMapPreview);
+        nodes.scroll.removeEventListener('scroll', hideScrolledMapPreview);
         window.removeEventListener('blur', hideMapPreview);
         window.removeEventListener('resize', hideMapPreview);
         root.removeEventListener('mousemove', waitForHelp);
@@ -6723,10 +6859,38 @@
         document.removeEventListener('DOMContentLoaded', connectNative);
         window.removeEventListener('load', connectNative);
         window.removeEventListener('beforeunload', cleanup);
+        if (workspace) { workspace.cleanup(); }
         var attempt = state.binding;
         state.binding = null;
         state.bound = false;
         releaseBinding(attempt);
+    }
+    if (window.GRZSessionStatsWorkspace && window.GRZSessionStatsCharts) {
+        workspace = window.GRZSessionStatsWorkspace.create({root:root, invoke:invoke, makeSelect:makeSelect,
+            t:t, date:date, dateInput:customDateText, dateLocale:dateLocale,
+            datePlaceholder:customDatePlaceholder, parseDate:customDateValue, number:number, rate:rate,
+            renderGraphOrder:renderGraphOrder, orderCaption:orderCaption, orderMetricAvailable:orderMetricAvailable,
+            orderStatisticAvailable:orderStatisticAvailable, orderStatisticApplicable:orderStatisticApplicable,
+            scale:function () { return state.nativeScale || 1; },
+            usesNativeWheel:function () { return state.bound; },
+            closeMenus:function () { closeDatePicker(false); closeSelect(false); },
+            finishCreation:function (id) {
+                if (state.timePointRequest === id) { state.timePointRequest = null; renderTimePointControls(); }
+            },
+            updatePointControls:renderTimePointControls,
+            beforeSwitch:function (tab) {
+                if (tab === 'statistics') {
+                    statisticsScrollTop = state.scrollTarget === null ? nodes.scroll.scrollTop : state.scrollTarget;
+                    clearOrderIntent(); cancelFilterLayout();
+                }
+                closeDatePicker(false); closeSelect(false); hideHelp(); hideMapPreview();
+            },
+            afterSwitch:function (tab) {
+                mountSharedFilters(tab);
+                if (tab === 'statistics') { state.scrollTarget = statisticsScrollTop; render(); }
+                else { renderLanguage(); setStatus(state.actionError || ''); }
+                queueResize();
+            }});
     }
     window.GRZSessionStats = {
         update: update,

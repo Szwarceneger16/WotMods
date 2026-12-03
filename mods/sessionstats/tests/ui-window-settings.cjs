@@ -33,6 +33,7 @@ module.exports=async ({browser,nativeHost,check})=>{
   let server={...defaults};
   try {
     await publish(page,server,null,'synthetic-window-account');
+    await page.locator('#ss-tab-maintenance').click();
     const slider=page.locator('#ss-background-transparency');
     for(const [language,messages] of Object.entries(catalogs)) {
       await page.evaluate(({language,messages})=>{
@@ -231,6 +232,7 @@ module.exports=async ({browser,nativeHost,check})=>{
         return cancel(id);
       };
     });
+    await guarded.locator('#ss-tab-maintenance').click();
     await guarded.locator('#ss-background-transparency').focus();await guarded.locator('#ss-background-transparency').press('End');
     check('Timer retirement regression starts with an unsaved keyboard edit',await guarded.evaluate(()=>__heldWindowTimers.length===1) && (await commands(guarded)).length===0);
     await publish(guarded,{...defaults,background_transparency:37},null,'another-synthetic-timer-account');

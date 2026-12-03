@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="title">Session statistics</title>
   <link rel="stylesheet" href="session_stats.css">
+  <link rel="stylesheet" href="session_stats_workspace.css">
 </head>
 <body>
   <div id="grz-session-stats" class="ss-window">
@@ -14,23 +15,17 @@
         <h1 data-i18n="title">Session statistics</h1>
         <span class="ss-game-mode" data-i18n="mode.random">Random battles</span>
       </div>
-      <div id="ss-title-actions" class="ss-title-actions">
-        <div id="ss-time-point-controls" class="ss-time-point-controls" style="display:none">
-          <button id="ss-time-point" class="ss-control ss-button ss-time-point" type="button"><span class="ss-control-label" data-i18n="timeline.create">Create time point</span></button>
-          <input id="ss-time-point-name" class="ss-time-point-name" type="text" maxlength="80" autocomplete="off" data-i18n-aria="timeline.name" aria-label="Time point name">
+      <div class="ss-workspace-nav">
+        <div id="ss-workspaces" class="ss-workspaces" role="tablist" aria-label="Session statistics" data-i18n-aria="title">
+          <button id="ss-tab-statistics" class="ss-control ss-scope ss-workspace-tab is-active" type="button" role="tab" aria-controls="ss-statistics" aria-selected="true" tabindex="0"><span class="ss-control-label" data-i18n="tab.statistics">Statistics</span></button>
+          <button id="ss-tab-graphs" class="ss-control ss-scope ss-workspace-tab" type="button" role="tab" aria-controls="ss-graphs" aria-selected="false" tabindex="-1"><span class="ss-control-label" data-i18n="tab.graphs">Graphs</span></button>
+          <button id="ss-tab-maintenance" class="ss-control ss-scope ss-workspace-tab" type="button" role="tab" aria-controls="ss-maintenance" aria-selected="false" tabindex="-1"><span class="ss-control-label" data-i18n="tab.maintenance">Maintenance</span></button>
         </div>
-        <div class="ss-background-control">
-          <span id="ss-background-transparency-label" class="ss-background-caption" data-i18n="window.background">Transparency</span>
-          <div id="ss-background-transparency" class="ss-background-slider" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Background transparency" data-i18n-aria="window.background_transparency" title="Background transparency" data-i18n-title="window.background_transparency">
-            <div id="ss-background-transparency-track" class="ss-background-track"><div id="ss-background-transparency-thumb" class="ss-background-thumb"></div></div>
-          </div>
-          <span id="ss-background-transparency-value" class="ss-background-value" aria-hidden="true">0%</span>
-        </div>
-        <div class="ss-language-row"><span class="ss-language-caption" data-i18n="language.label">Language</span><div id="ss-language" class="ss-select ss-language-select"></div></div>
       </div>
       <button id="ss-maximize" class="ss-control ss-window-toggle" type="button" tabindex="0" aria-pressed="false" aria-label="Maximize window" data-i18n-aria="window.maximize" title="Maximize window" data-i18n-title="window.maximize"><span id="ss-maximize-symbol" class="ss-window-toggle-symbol" aria-hidden="true"></span></button>
       <button id="ss-close" class="ss-control ss-close" type="button" tabindex="0" aria-label="Close" data-i18n-aria="close"><span class="ss-control-label" aria-hidden="true" data-i18n="close.symbol">×</span></button>
     </header>
+    <div id="ss-statistics" class="ss-statistics-workspace" role="tabpanel" aria-labelledby="ss-tab-statistics">
     <div class="ss-controls">
       <div class="ss-toolbar">
         <div class="ss-scopes" role="group" aria-label="Session period" data-i18n-aria="scope.group">
@@ -77,6 +72,123 @@
       </div>
       <div id="ss-groups" role="region" aria-label="Results by vehicle" data-i18n-aria="groups.vehicles.aria"></div>
     </div>
+    </div>
+    <div id="ss-graphs" class="ss-workspace-scroll" role="tabpanel" aria-labelledby="ss-tab-graphs" style="display:none">
+      <div class="ss-graph-toolbar">
+        <div id="ss-graph-switches" class="ss-graph-switches">
+          <div id="ss-graph-modes" class="ss-group-tabs" role="group" aria-label="Chart type" data-i18n-aria="graphs.mode">
+            <button id="ss-graph-mode-line" class="ss-control ss-group-tab is-active" type="button" aria-pressed="true"><span class="ss-control-label" data-i18n="graphs.line">2D line</span></button>
+            <button id="ss-graph-mode-surface" class="ss-control ss-group-tab" type="button" aria-pressed="false"><span class="ss-control-label" data-i18n="graphs.surface">3D surface</span></button>
+          </div>
+          <div id="ss-graph-groups"></div>
+        </div>
+        <div id="ss-graph-order"></div>
+      </div>
+      <div class="ss-chart-card">
+        <div class="ss-chart-header">
+          <div class="ss-chart-title"><h2 id="ss-chart-title">WN8</h2><p id="ss-chart-caption"></p></div>
+          <button id="ss-chart-reset" class="ss-control ss-button" type="button" style="display:none"><span class="ss-control-label" data-i18n="graphs.reset_view">Reset view</span></button>
+        </div>
+        <div id="ss-chart-stage" class="ss-chart-stage">
+          <canvas id="ss-chart-canvas" class="ss-chart-canvas" tabindex="0" role="img"></canvas>
+          <canvas id="ss-chart-annotation" class="ss-chart-canvas ss-chart-annotation" aria-hidden="true" style="display:none"></canvas>
+          <div id="ss-chart-state" class="ss-chart-state" role="status" aria-live="polite"></div>
+        </div>
+        <div id="ss-chart-legend" class="ss-chart-legend"></div>
+        <div id="ss-chart-detail" class="ss-chart-detail" aria-live="polite"></div>
+      </div>
+      <div id="ss-graph-pies" class="ss-graph-pies" style="display:none">
+        <div id="ss-outcomes-card" class="ss-chart-card" role="region" aria-labelledby="ss-outcomes-title">
+          <div class="ss-chart-header">
+            <div class="ss-chart-title"><h2 id="ss-outcomes-title" data-i18n="graphs.outcomes">Battle outcomes</h2><p id="ss-outcomes-caption"></p></div>
+          </div>
+          <div id="ss-outcomes-stage" class="ss-chart-stage ss-pie-stage">
+            <canvas id="ss-outcomes-canvas" class="ss-chart-canvas" role="img" aria-labelledby="ss-outcomes-title" aria-describedby="ss-outcomes-legend ss-outcomes-detail"></canvas>
+            <div class="ss-pie-center" aria-hidden="true">
+              <span id="ss-outcomes-rate" class="ss-pie-value"></span>
+              <span class="ss-pie-label" data-i18n="graphs.win_rate">Win rate</span>
+            </div>
+          </div>
+          <div id="ss-outcomes-legend" class="ss-chart-legend"></div>
+          <div id="ss-outcomes-detail" class="ss-chart-detail"></div>
+        </div>
+        <div id="ss-credits-card" class="ss-chart-card" role="region" aria-labelledby="ss-credits-title">
+          <div class="ss-chart-header">
+            <div class="ss-chart-title"><h2 id="ss-credits-title" data-i18n="graphs.credits_breakdown">Credit breakdown</h2><p id="ss-credits-caption"></p></div>
+          </div>
+          <div id="ss-credits-stage" class="ss-chart-stage ss-pie-stage">
+            <canvas id="ss-credits-canvas" class="ss-chart-canvas" role="img" aria-labelledby="ss-credits-title" aria-describedby="ss-credits-totals ss-credits-table ss-credits-detail"></canvas>
+            <div class="ss-pie-center" aria-hidden="true">
+              <span id="ss-credits-net" class="ss-pie-value ss-credits-net"></span>
+              <span id="ss-credits-net-label" class="ss-pie-label"></span>
+            </div>
+          </div>
+          <div id="ss-credits-totals" class="ss-credit-totals">
+            <div><span data-i18n="graphs.credits_gross">Gross income</span> <strong id="ss-credits-gross"></strong></div>
+            <div><span data-i18n="finance.costs">Costs</span> <strong id="ss-credits-costs"></strong></div>
+          </div>
+          <div id="ss-credits-table" class="ss-credit-table" role="table" aria-labelledby="ss-credits-title">
+            <div class="ss-credit-row ss-credit-heading" role="row">
+              <span role="columnheader" data-i18n="graphs.credits_category">Category</span>
+              <span role="columnheader" data-i18n="finance.credits">Credits</span>
+              <span role="columnheader" data-i18n="graphs.credits_income_share">% of income</span>
+              <span role="columnheader" data-i18n="graphs.credits_cost_share">% of costs</span>
+            </div>
+            <div id="ss-credits-legend" class="ss-credit-legend" role="rowgroup"></div>
+          </div>
+          <div id="ss-credits-detail" class="ss-chart-detail" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+    <div id="ss-maintenance" class="ss-workspace-scroll" role="tabpanel" aria-labelledby="ss-tab-maintenance" style="display:none">
+      <div class="ss-settings-card ss-point-card">
+        <h2 id="ss-point-heading" data-i18n="maintenance.points">Time points</h2>
+        <div id="ss-time-point-create" class="ss-time-point-create" style="display:none">
+          <div id="ss-point-date-field" class="ss-point-date-field">
+            <label for="ss-time-point-date" data-i18n="maintenance.section.date_time">Date and time</label>
+            <button id="ss-time-point-date" class="ss-control ss-button ss-point-date-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ss-date-picker-point">
+              <span class="ss-control-label"></span><span class="ss-date-calendar-icon" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="ss-point-name-field">
+            <label for="ss-time-point-name" data-i18n="timeline.name">Time point name</label>
+            <div id="ss-time-point-controls" class="ss-time-point-controls">
+              <input id="ss-time-point-name" class="ss-time-point-name" type="text" maxlength="80" autocomplete="off" data-i18n-aria="timeline.name" aria-label="Time point name">
+              <button id="ss-time-point" class="ss-control ss-button ss-gold ss-time-point" type="button"><span class="ss-control-label" data-i18n="timeline.create">Create time point</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="ss-time-point-list">
+          <div id="ss-maintenance-points" class="ss-time-point-scroll" tabindex="0" role="region" aria-labelledby="ss-point-heading">
+            <div id="ss-time-point-grid" class="ss-time-point-grid" role="list"></div>
+          </div>
+          <div id="ss-point-scrollbar" class="ss-scrollbar ss-point-scrollbar" role="scrollbar" tabindex="0" aria-controls="ss-maintenance-points" aria-labelledby="ss-point-heading" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="display:none">
+            <span id="ss-point-scrollbar-thumb" class="ss-scrollbar-thumb" aria-hidden="true"></span>
+          </div>
+        </div>
+        <p id="ss-point-status" class="ss-workspace-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="ss-settings-card ss-configuration">
+        <h2 data-i18n="maintenance.configuration">Configuration</h2>
+        <div id="ss-config-categories" class="ss-config-categories" role="group" data-i18n-aria="maintenance.section" aria-label="Section"></div>
+        <div id="ss-config-display" class="ss-config-display" style="display:none">
+          <div class="ss-language-row"><span class="ss-language-caption" data-i18n="language.label">Language</span><div id="ss-language" class="ss-select ss-language-select"></div></div>
+          <div class="ss-background-control">
+            <span id="ss-background-transparency-label" class="ss-background-caption" data-i18n="window.background">Transparency</span>
+            <div id="ss-background-transparency" class="ss-background-slider" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Background transparency" data-i18n-aria="window.background_transparency" title="Background transparency" data-i18n-title="window.background_transparency">
+              <div id="ss-background-transparency-track" class="ss-background-track"><div id="ss-background-transparency-thumb" class="ss-background-thumb"></div></div>
+            </div>
+            <span id="ss-background-transparency-value" class="ss-background-value" aria-hidden="true">0%</span>
+          </div>
+        </div>
+        <div id="ss-config-controls" class="ss-workspace-fields"></div>
+        <div id="ss-config-fields" class="ss-config-fields"></div>
+        <div class="ss-config-actions">
+          <p id="ss-config-status" class="ss-workspace-status" role="status" aria-live="polite"></p>
+          <button id="ss-config-save" class="ss-control ss-button ss-gold" type="button" disabled><span class="ss-control-label" data-i18n="maintenance.save">Save settings</span></button>
+        </div>
+      </div>
+    </div>
     <div id="ss-filter-loading" class="ss-filter-loading" role="status" aria-live="polite" aria-label="Loading page…" data-i18n-aria="page.loading" aria-hidden="true" style="visibility:hidden"><div class="ss-filter-loading-card"><span class="ss-page-spinner" aria-hidden="true"></span><span class="ss-filter-loading-label" data-i18n="page.loading">Loading page…</span></div></div>
     <div id="ss-scrollbar" class="ss-scrollbar" style="display:none" role="scrollbar" tabindex="0" aria-controls="ss-scroll" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Statistics and results" data-i18n-aria="stats.region"><span id="ss-scrollbar-thumb" class="ss-scrollbar-thumb" aria-hidden="true"></span></div>
     <button id="ss-scroll-top" class="ss-control ss-scroll-top" style="display:none" type="button" tabindex="0" aria-label="Scroll to top" data-i18n-aria="page.top" title="Scroll to top" data-i18n-title="page.top"><span class="ss-scroll-top-icon" aria-hidden="true"></span></button>
@@ -106,6 +218,8 @@
     </div>
   </div>
   <script src="wn8.js"></script>
+  <script src="session_stats_charts.js"></script>
+  <script src="session_stats_workspace.js"></script>
   <script type="module" src="session_stats.js"></script>
 </body>
 </html>

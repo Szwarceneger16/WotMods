@@ -823,7 +823,8 @@ class StatsWindow(object):
                 self._finish_watchdog_if_ready()
             return
         if action not in ('close', 'resize', 'refresh', 'retry_result', 'reset', 'page', 'sort', 'map_battles', 'vehicle_battles', 'battle_select', 'language', 'viewport', 'drag',
-                          'size_preference', 'time_point', 'timeline_range', 'resize_begin', 'resize_end', 'resize_cursor', 'window_settings'):
+                          'size_preference', 'time_point', 'time_point_edit', 'timeline_range', 'resize_begin', 'resize_end', 'resize_cursor', 'window_settings',
+                          'graph_catalog', 'graph_query', 'graph_cancel', 'settings_read', 'settings_save'):
             return
         self._log_once('command_' + action, logging.INFO, 'GRZ UI: command %s received.', action)
         if action == 'close':
@@ -938,6 +939,13 @@ class StatsWindow(object):
                    'window_settings': settings, 'window_settings_result': result}}
         with self._model.transaction() as live:
             live.setPayload(json.dumps(payload, ensure_ascii=True, separators=(',', ':')))
+        return True
+
+    def publish_panel_update(self, payload):
+        if self._closing or not self.is_open() or self._model is None:
+            return False
+        with self._model.transaction() as live:
+            live.setPayload(json.dumps({'panel_update': payload}, ensure_ascii=True, separators=(',', ':'), allow_nan=False))
         return True
 
     def resize(self, width, height):

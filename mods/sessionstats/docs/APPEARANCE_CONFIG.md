@@ -149,6 +149,18 @@ CSS declarations nor named colors such as `red`, `url(...)`, `var(...)`,
 `currentColor`, selector names or arbitrary gradients. Gradient directions/stops,
 shadow positions and layout remain part of the mod's styles.
 
+### 3D surface palette
+
+The 3D chart inherits the Session Stats WN8 palette when `graph_palette` is
+empty. Set individual colors in **Maintenance → 3D chart palette**. Enter
+`#RGB` or `#RRGGBB` and save. Clear a field and save to restore its default.
+
+In `grz.sessionstats.json`, use the lower WN8 threshold of each band as
+the key. For example, `"graph_palette": {"2900": "#6f42a2"}` changes the
+top band. The chart uses the thresholds directly for WN8 and average battle WN8.
+For other metrics it maps the lowest and highest measured values to the first
+and last colors, with interpolated colors in between.
+
 ### Corner radii
 
 Each `radii` field accepts a number from **0 to 24**. Units follow WoT's UI scale;

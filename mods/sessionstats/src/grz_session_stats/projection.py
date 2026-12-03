@@ -126,6 +126,15 @@ class Series(object):
                 'avg': total / float(self.count) if total is not None and self.count else None}
 
 
+def series_statistic(series, statistic, base_received=None):
+    if series is None:
+        return None
+    if (statistic == 'sum' and base_received is not None and
+            not _base_credit_complete(series.count, base_received)):
+        return None
+    return series.snapshot().get(statistic)
+
+
 def contribution(record, table):
     actual, expected, rating = {}, {}, None
     if record.get('mode') == 'random' and record.get('outcome') in _OUTCOMES:
@@ -449,10 +458,8 @@ class ScopeIndex(object):
             return group.totals.counts['wins'] * 100.0 / count if count else None
         field = dict(_CREDIT_METRICS).get(metric)
         series = group.totals.money['credits'][field] if field else group.totals.series.get(metric)
-        if (field in ('income_base', 'net_base') and options['statistic'] == 'sum' and
-                not _base_credit_complete(series.count, group.totals.counts['battles'])):
-            return None
-        return series.snapshot().get(options['statistic']) if series else None
+        base_received = group.totals.counts['battles'] if field in ('income_base', 'net_base') else None
+        return series_statistic(series, options['statistic'], base_received)
 
     def _ordered(self, kind, options):
         signature = tuple(options[key] for key in sorted(DEFAULT_ORDER))

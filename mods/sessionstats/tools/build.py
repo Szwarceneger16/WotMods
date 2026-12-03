@@ -23,6 +23,7 @@ MAGIC27 = b'\x03\xf3\r\n'
 INSTALLED_PACKAGE = 'grz_sessions_stats.wotmod'
 EXIT_WAIT_ASSETS = ('ExitWait.html', 'exit_wait.css', 'exit_wait.js')
 SHARED_PANEL_ASSETS = ('session_stats.css', 'wn8.js')
+WORKSPACE_ASSETS = ('session_stats_workspace.css', 'session_stats_charts.js', 'session_stats_workspace.js')
 EXIT_WAIT_MODULES = ('exit_wait', 'exit_wait_audio', 'exit_wait_bonus', 'exit_wait_garage', 'exit_wait_quiet',
                      'exit_wait_runtime', 'exit_wait_view', 'exit_wait_window',
                      'exit_wait_window_system', 'native_battle_reports')
@@ -140,14 +141,14 @@ def main():
     dist.mkdir(exist_ok=True)
     package = dist / ('grz.sessionstats_'+version_tag+'.wotmod')
     required = ('SessionStats.html', 'session_stats.js', 'session_stats_camo.png', 'footer.js',
-                'footer.css', 'postbattle.js', 'postbattle.css') + SHARED_PANEL_ASSETS + EXIT_WAIT_ASSETS
+                'footer.css', 'postbattle.js', 'postbattle.css') + SHARED_PANEL_ASSETS + WORKSPACE_ASSETS + EXIT_WAIT_ASSETS
     for name in required:
         if not (ROOT/'ui'/name).is_file():
             raise RuntimeError('UI file missing: '+name)
     source_paths = sorted((ROOT/'src').rglob('*.py'))
     expected_modules = ('core', 'storage', 'runtime', 'normalize', 'views', 'footer', 'postbattle', 'visuals',
                         'health', 'monitor', 'diagnostics', 'appearance', 'config_path', 'config_files',
-                        'localization', 'language_defaults', 'map_names') + EXIT_WAIT_MODULES
+                        'localization', 'language_defaults', 'map_names', 'graphs', 'panel_settings') + EXIT_WAIT_MODULES
     for name in expected_modules:
         if not (ROOT/'src'/'grz_session_stats'/(name+'.py')).is_file():
             raise RuntimeError('Python module missing: '+name)

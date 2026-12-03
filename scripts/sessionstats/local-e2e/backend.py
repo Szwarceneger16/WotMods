@@ -91,11 +91,17 @@ def example_battles(sunday, launch, previous, manual, manual_previous, profile=N
                '_manual_id': manual if recent else manual_previous, '_launch_id': launch if recent else previous,
                '_updated_at': started + 411, 'revision': 1, '_result_seen': not pending, 'complete': not pending}
         if not pending:
+            repair = costs * (22 + i % 13) // 100
+            ammo = costs * (43 + i % 11) // 100
+            directives = costs * (3 + i % 5) // 100 if i % 4 == 0 else 0
+            breakdown = {'repair': repair, 'ammo': ammo, 'directives': directives,
+                         'consumables': costs - repair - ammo - directives}
             row.update(ended_at=started + 400, outcome=outcome, damage=140 + i * 287 % 7920, frags=i % 5,
                        spots=i % 7, defense=i % 4, xp_base=xp,
                        xp_received=(20000 if settings else 13590) if i == 2 else xp * (1 + i % 7),
                        free_xp=6 + i * 37 % 810,
                        currencies={'credits': {'income': income, 'costs': costs, 'net': income - costs,
+                                               'breakdown': breakdown,
                                                'income_base': base, 'net_base': base - costs if base is not None else None},
                                    'bonds': {'income': i % 35, 'costs': 0, 'net': i % 35}},
                        details=example_details(i))
@@ -257,7 +263,7 @@ def test_ranges(now, points, has_installation):
 
 
 class Backend:
-    def __init__(self, source, scratch, *, profile=None, game_client=None):
+    def __init__(self, source, scratch, *, profile=None, game_client=None, manual=False, version=None):
         sys.path.insert(0, str(source / 'src'))
         from grz_session_stats import VERSION
         from grz_session_stats.appearance import build_presentation, default_config
@@ -267,7 +273,7 @@ class Backend:
         from grz_session_stats.projection import DEFAULT_ORDER, TIER_ORDER, valid_order
         from grz_session_stats.visuals import enrich_snapshot
 
-        self.version = VERSION
+        self.version = version or VERSION
         self.fixture = 'local-aggregate' if profile else 'synthetic'
         self.instance_label = message('scope.instance')
         self.defaults = {group: TIER_ORDER if group == 'tiers' else DEFAULT_ORDER for group in GROUPS}
@@ -299,6 +305,46 @@ class Backend:
         if game_client is not None:
             from game_assets import overlay_game_assets
             overlay_game_assets(game_client, scratch, self.assets)
+        self.runtime = None
+        if manual:
+            from grz_session_stats.runtime import Runtime
+            self.runtime = Runtime(api=self, window=self, data_dir=str(scratch),
+                                   appearance_path=str(scratch / 'grz.sessionstats.json'))
+            self.runtime.running = True
+            self.runtime.active_service = self.service
+            self.runtime._load_appearance()
+
+    def in_battle(self):
+        return False
+
+    def client_language(self):
+        return self.language
+
+    def is_open(self):
+        return True
+
+    def schedule(self, delay, callback):
+        # Manual requests finish synchronously before being sent back to the browser.
+        return None
+
+    def refresh(self):
+        while self.service.timeline_loading:
+            self.service.advance_timeline(budget=1.0)
+        self.runtime_reply = self.snapshot()
+        return True
+
+    def publish_panel_update(self, payload):
+        self.runtime_reply = {'panel_update': payload}
+        return True
+
+    def runtime_command(self, action):
+        self.runtime_reply = None
+        if action['action'] == 'time_point_edit':
+            self.timeline_cache.clear()
+        self.runtime.on_action(action)
+        while self.runtime._graph_job is not None:
+            self.runtime._advance_graph()
+        return self.runtime_reply
 
     def inventory(self):
         return {'version': self.version, 'ranges': list(self.ranges.values()), 'groups': GROUPS,
@@ -350,29 +396,44 @@ class Backend:
         self.legacy_manual = selected['scope'] == 'manual'
         self.serial += 1
         self.account = f'local-e2e-{self.serial}'
+        if self.runtime is not None:
+            self.runtime.active_key = self.account
+            self.runtime._load_appearance()
         return self.snapshot()
 
     def snapshot(self):
         data = self.service.snapshot()
+        data['version'] = self.version
         data['account_key'] = self.account
-        data['appearance'] = self.presentation
+        runtime = self.runtime
+        data['appearance'] = runtime._presentation if runtime is not None else self.presentation
         # A Timeline payload takes over the old manual button in the panel.
         if not self.legacy_manual:
             data['scopes']['timeline'] = self.service.timeline_snapshot()
-        if self.installation:
+        if runtime is not None:
+            index = self.service.graph_index()
+            data['graph_revision'] = index.data_revision if index is not None else None
+            if runtime._panel_update is not None:
+                data['panel_update'] = runtime._panel_update
+        if self.installation and (runtime is None or runtime._instance_tab_enabled):
             installation = self.installation.snapshot()
             scope = installation['scopes']['manual']
             scope.update(label=self.instance_label, loading=False, load_error=None)
             data['scopes']['instance'] = scope
             data['warnings'].extend(installation.get('warnings', ()))
         data['recovery'] = {'pending': len(self.service.pending_arena_ids()), 'in_flight': 0, 'states': {}}
-        self.enrich(data, self.records, resolver=self.resolver, map_preview_mode=self.map_preview_mode)
-        return self.localizers[self.language].snapshot(data)
+        self.enrich(data, self.records, resolver=self.resolver,
+                    map_preview_mode=data['appearance'].get('map_preview_mode', 'image'))
+        localizer = runtime._localizer if runtime is not None else self.localizers[self.language]
+        return localizer.snapshot(data)
 
     def command(self, action):
         kind = action.get('action')
         if action.get('account_key') != self.account:
             return None
+        if self.runtime is not None and kind in ('graph_catalog', 'graph_query', 'graph_cancel', 'settings_read',
+                                                'settings_save', 'window_settings', 'language', 'time_point_edit'):
+            return self.runtime_command(action)
         if kind == 'language':
             language = action.get('language')
             if language not in self.localizers:
@@ -427,6 +488,8 @@ def main():
     parser.add_argument('--source', type=Path, default=ROOT / 'WotMods-pr17-next/mods/sessionstats')
     parser.add_argument('--profile', type=Path)
     parser.add_argument('--game-client', type=Path)
+    parser.add_argument('--manual', action='store_true')
+    parser.add_argument('--version')
     options = parser.parse_args()
     if os.environ.get('GITHUB_ACTIONS') == 'true' and (options.profile or options.game_client):
         parser.error('Local QA inputs are not allowed in GitHub Actions.')
@@ -435,7 +498,8 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     with TemporaryDirectory(prefix='ss-test-') as temporary:
-        backend = Backend(options.source.resolve(), Path(temporary), profile=profile, game_client=options.game_client)
+        backend = Backend(options.source.resolve(), Path(temporary), profile=profile, game_client=options.game_client,
+                          manual=options.manual, version=options.version)
         for line in sys.stdin:
             identifier = None
             try:
@@ -446,6 +510,8 @@ def main():
                     result = backend.inventory()
                 elif operation == 'setup':
                     result = backend.setup(request.get('range'), request.get('group'), request.get('language'))
+                elif operation == 'snapshot':
+                    result = backend.snapshot()
                 elif operation == 'command':
                     result = backend.command(request.get('action'))
                 else:

@@ -57,7 +57,9 @@ module.exports=async({browser,nativeHost,check})=>{
     check('The standalone preview loads map history from the synthetic snapshot',
       await mapHistory.getAttribute('aria-busy')==='false'&&await mapHistory.locator('.ss-map-battle-row').count()>0);
     for(const language of ['pl','en']){
+      await preview.locator('#ss-tab-maintenance').click();
       await preview.locator('#ss-language .ss-select-trigger').click();await preview.locator('#ss-language [data-value="'+language+'"]').click();await frames(preview);
+      await preview.locator('#ss-tab-statistics').click();
       const expected=await preview.evaluate(language=>GRZ_DEMO_LOCALIZED[language].normal.scopes.launch.maps.map(row=>row.name).sort(),language),
         actual=(await preview.locator('#ss-groups .ss-group-title').allTextContents()).sort();
       check('The standalone preview uses the same offline localized map snapshots in '+language,JSON.stringify(actual)===JSON.stringify(expected));
@@ -86,6 +88,7 @@ module.exports=async({browser,nativeHost,check})=>{
     check('Show battle in the standalone vehicle history selects the matching synthetic result',
       await selected.getAttribute('data-group-id')===vehicleArena);
     const language=preview.locator('#ss-language');
+    await preview.locator('#ss-tab-maintenance').click();
     await language.locator('.ss-select-trigger').click();
     await language.locator('[data-value="auto"]').click();
     await preview.locator('#demo-restart').click();await frames(preview);
@@ -106,7 +109,7 @@ module.exports=async({browser,nativeHost,check})=>{
     await legacy.waitForFunction(()=>window.GRZSessionStats);
     await legacy.evaluate(fixture=>{
       window.GRZ_DEMO_FIXTURES={normal:fixture,reset:fixture};
-      const toolbar=document.createElement('div');toolbar.innerHTML='<button id="demo-reopen">Open</button><button id="demo-restart">Restart</button>';document.body.appendChild(toolbar);
+      const toolbar=document.createElement('div');toolbar.innerHTML='<button id="demo-reopen">Open</button><button id="demo-restart">Restart</button>';document.body.insertBefore(toolbar,document.body.firstChild);
     },fixture);
     await legacy.addScriptTag({path:path.join(root,'preview/controller.js')});
     await legacy.locator('#ss-groups .ss-group').first().waitFor();

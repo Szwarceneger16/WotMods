@@ -17,10 +17,13 @@ function assertMapPreviewSource(){
   const state={group:'maps',nativeScale:1,destroyed:false},context={state,root,mapPreview:preview,mapPreviewImage:image,mapPreviewTarget:null,
     hideHelp(){},t:(key,args)=>key+': '+args[0]};
   vm.createContext(context);const text=source();
-  vm.runInContext(['hideMapPreview','mapPreviewAncestor','showMapPreview','hoverMapPreview','leaveMapPreview','mapPreviewKey'].map(name=>sourceFunction(text,name)).join('\n'),context);
+  vm.runInContext(['hideMapPreview','mapPreviewAncestor','showMapPreview','hoverMapPreview','leaveMapPreview','hideScrolledMapPreview','mapPreviewKey'].map(name=>sourceFunction(text,name)).join('\n'),context);
   context.showMapPreview(target);assert.strictEqual(preview.style.width,'216px');assert.strictEqual(preview.style.height,'135.75px');
   assert.strictEqual(preview.style.display,'block');assert.strictEqual(target.getAttribute('aria-expanded'),'true');
   assert.strictEqual(image.style.backgroundImage,'url("img://gui/maps/icons/map/screen/synthetic.dds")');
+  context.hideScrolledMapPreview();assert.strictEqual(preview.style.display,'block','A delayed scroll notification leaves the current anchor visible');
+  anchor.top+=1;context.hideScrolledMapPreview();assert.strictEqual(preview.style.display,'none','Moving the anchor retires the preview');
+  context.showMapPreview(target);
   context.leaveMapPreview({relatedTarget:new Node()});assert.strictEqual(preview.style.display,'none');
   assert.strictEqual(target.getAttribute('aria-expanded'),'false');assert.strictEqual(target.getAttribute('aria-describedby'),null);
   state.nativeScale=2;bounds={left:40,top:30,width:1100,height:1460};anchor={left:1060,top:1400,width:84,height:52};
@@ -32,7 +35,7 @@ function assertMapPreviewSource(){
   for(const blocked of ['dialog','resize','dragging','destroyed']){state[blocked]=true;context.showMapPreview(target);
     assert.strictEqual(preview.style.display,'none',blocked+' retires the preview');state[blocked]=false;}
   state.group='vehicles';context.showMapPreview(target);assert.strictEqual(preview.style.display,'none');
-  assert(text.includes("nodes.scroll.removeEventListener('scroll', hideMapPreview)"));
+  assert(text.includes("nodes.scroll.removeEventListener('scroll', hideScrolledMapPreview)"));
   assert(text.includes("root.removeEventListener('mouseover', hoverMapPreview)"));
 }
 const frames=page=>page.evaluate(()=>new Promise(resolve=>{let count=6;function step(){if(--count)requestAnimationFrame(step);else resolve();}requestAnimationFrame(step);}));
@@ -110,7 +113,10 @@ module.exports=async({browser,nativeHost,check})=>{
       await page.locator('#ss-titlebar h1').hover();check('Leaving the miniature immediately hides its preview at'+scale*100+'%',!await tooltip.isVisible());
       await thumb.focus();check('Keyboard focus can inspect the same map at'+scale*100+'%',await tooltip.isVisible());
       await thumb.press('Escape');check('Escape closes the map preview at'+scale*100+'%',!await tooltip.isVisible());
-      await thumb.hover();await page.locator('#ss-scroll').evaluate(node=>node.dispatchEvent(new Event('scroll')));
+      await thumb.hover();await page.locator('#ss-scroll').evaluate(node=>{
+        const pad=document.createElement('div');pad.style.height=node.clientHeight+'px';node.appendChild(pad);
+        node.scrollTop+=1;node.dispatchEvent(new Event('scroll'));pad.remove();
+      });
       check('Scrolling retires a map preview at'+scale*100+'%',!await tooltip.isVisible());
       await page.locator('#ss-group-vehicles').click();await frames(page);
       const toggle=page.locator('#ss-sort-off');

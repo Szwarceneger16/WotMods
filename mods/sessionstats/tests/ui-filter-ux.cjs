@@ -27,7 +27,7 @@ function assertFilterStateSource(source=fs.readFileSync(path.join(__dirname,'../
   const state={payload:{account_key:'synthetic-filter-account',loading:false,load_error:'',scopes:{launch:scope,manual:{},instance:scope}},
     scope:'launch',group:'vehicles',nativeSession:true,orders:{},orderIntent:null,orderSequence:0,wideFilters:true,feed:null};
   const commands=[],selects={},timers=new Map();let sequence=0;
-  const context={state,selects,root:new Node(),Object,String,JSON,
+  const context={state,selects,workspace:null,root:new Node(),Object,String,JSON,
     window:{setTimeout(callback,delay){timers.set(++sequence,{callback,delay});return sequence;},clearTimeout:id=>timers.delete(id)},
     document:{createElement:()=>new Node(),getElementById:id=>controls[id]||(controls[id]=new Node()),querySelector:selector=>selector==='.ss-sort-statistic'?statistic:null},
     t:key=>key,currentScope:()=>state.payload.scopes[state.scope],scopeName:()=>state.scope,
@@ -43,7 +43,7 @@ function assertFilterStateSource(source=fs.readFileSync(path.join(__dirname,'../
   for(const field of ['chronology','statistic','metric','direction']){
     selects[field]={trigger:new Node(),label:new Node(),menu:new Node(),options:context.selectOptions[field].map(()=>new Node())};
   }
-  for(const name of ['element','append','clear','appendClientWarning','missingReceivedField','orderKey','canonicalMetric','creditMetric','metricSeries','observedTotal','baseCreditAvailability','summableMetric','getOrder','groupSortValue','ordered','orderingUnavailable','changeOrder','rememberedMetric','toggleMetricOrder','renderSelects','renderFilterActivity','renderSortDataWarning','clearOrderIntent','orderRequestId','orderReplySequence','hasOlderOrderReply','hasOlderHistoryReply','sameBattleOriginOrder','earlierDataRevision','cancelUITimer','update'])
+  for(const name of ['element','append','clear','appendClientWarning','missingReceivedField','orderKey','canonicalMetric','creditMetric','metricSeries','observedTotal','baseCreditAvailability','summableMetric','orderMetricAvailable','orderStatisticApplicable','orderStatisticAvailable','getOrder','groupSortValue','ordered','orderingUnavailable','changeOrder','rememberedMetric','toggleMetricOrder','renderOrderSelect','showOrderStatistic','renderSelects','renderFilterActivity','renderSortDataWarning','clearOrderIntent','orderRequestId','orderReplySequence','hasOlderOrderReply','hasOlderHistoryReply','sameBattleOriginOrder','earlierDataRevision','cancelUITimer','update'])
     vm.runInContext(actual(name),context);
   context.hasNumber=value=>typeof value==='number'&&Number.isFinite(value);
   const warningOwner=new Node(),warningIcon=context.appendClientWarning(warningOwner,'ss-sort-partial-icon');

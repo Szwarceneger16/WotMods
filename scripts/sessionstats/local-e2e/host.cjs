@@ -6,10 +6,12 @@ const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 
-function startBackend(python, source, {profile, gameClient}={}) {
+function startBackend(python, source, {profile, gameClient, manual, version}={}) {
   const args=['-B','-u',path.join(__dirname,'backend.py'),'--source',source];
   if(profile) args.push('--profile',profile);
   if(gameClient) args.push('--game-client',gameClient);
+  if(manual) args.push('--manual');
+  if(version) args.push('--version',version);
   const child = spawn(python, args,
     {stdio:['pipe', 'pipe', 'pipe'], windowsHide:true});
   const waiting = new Map();
@@ -125,7 +127,63 @@ function bindHost({images, fonts, version}) {
   document.head.appendChild(style);
 }
 
-async function serve(source, inventory) {
+function bindManualPlayer() {
+  async function send(path, action) {
+    const options = action ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(action)} : {};
+    const response = await fetch(path, options);
+    if (!response.ok) throw new Error(await response.text());
+    const payload = await response.json();
+    if (payload && !window.__localPublish(payload)) throw new Error('The panel rejected the mock payload.');
+  }
+  function showError(error) {
+    let node = document.getElementById('mock-error');
+    if (!node) {
+      node = document.createElement('p');
+      node.id = 'mock-error';
+      node.setAttribute('role','alert');
+      node.style.cssText = 'position:fixed;bottom:0;left:1em;z-index:10000;color:#ffd9c6;background:#361a13;padding:0.6em;font:14px Arial';
+      document.body.appendChild(node);
+    }
+    node.textContent = 'Session Stats mock: ' + error.message;
+  }
+  const loaded = new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
+  let queue = loaded.then(() => send('/mock/snapshot')).catch(showError);
+  const windowEvents = new Set(['close','resize','window_size','window_position','resize_cursor','resize_begin','resize_end']);
+  window.model.onAction = action => {
+    if (windowEvents.has(action.action)) return;
+    queue = queue.then(() => send('/mock/command', action)).catch(showError);
+  };
+}
+
+async function bridgeRequest(request, response, name, backend) {
+  let result;
+  if (name === '/mock/snapshot' && request.method === 'GET') {
+    result = await backend.ask('snapshot');
+  } else if (name === '/mock/command' && request.method === 'POST' &&
+             request.headers['content-type'] === 'application/json') {
+    let raw = '';
+    request.setEncoding('utf8');
+    for await (const chunk of request) {
+      raw += chunk;
+      if (raw.length > 65536) {
+        response.writeHead(413).end();
+        return;
+      }
+    }
+    let action;
+    try { action = JSON.parse(raw); }
+    catch { response.writeHead(400).end(); return; }
+    if (typeof action?.action !== 'string') { response.writeHead(400).end(); return; }
+    result = await backend.ask('command', {action});
+  } else {
+    response.writeHead(404).end();
+    return;
+  }
+  response.writeHead(200, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+  response.end(JSON.stringify(result ?? null));
+}
+
+async function serve(source, inventory, {manualBackend}={}) {
   const ui = path.resolve(source, 'ui');
   const assetRoot = inventory.asset_root || source;
   const assets = path.resolve(assetRoot, 'assets');
@@ -133,7 +191,8 @@ async function serve(source, inventory) {
   const marker = '<script type="module" src="session_stats.js"></script>';
   if (!html.includes(marker)) throw new Error('SessionStats.html has no expected module entry point');
   const document = html.replace(marker,'<script src="local-host.js"></script>\n  '+marker);
-  const bootstrap = `(${bindHost})(${JSON.stringify({...inventory.assets,version:inventory.version})});`;
+  let bootstrap = `(${bindHost})(${JSON.stringify({...inventory.assets,version:inventory.version})});`;
+  if (manualBackend) bootstrap += `\n(${bindManualPlayer})();`;
   const staticFiles = new Map(Object.values({...inventory.assets.images,...inventory.assets.fonts}).map(relative => {
     const file = path.resolve(assetRoot,relative);
     if (!file.startsWith(assets+path.sep)) throw new Error('Asset escaped the private fixture directory');
@@ -142,6 +201,9 @@ async function serve(source, inventory) {
   staticFiles.set('/session_stats.js', path.join(ui, 'session_stats.js'));
   staticFiles.set('/wn8.js', path.join(ui, 'wn8.js'));
   staticFiles.set('/session_stats.css', path.join(ui, 'session_stats.css'));
+  for (const asset of ['session_stats_workspace.css', 'session_stats_charts.js', 'session_stats_workspace.js']) {
+    staticFiles.set('/'+asset, path.join(ui, asset));
+  }
   staticFiles.set('/session_stats_camo.png', path.join(ui, 'session_stats_camo.png'));
   const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
     '.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ttf':'font/ttf','.woff2':'font/woff2','.webp':'image/webp'};
@@ -149,6 +211,11 @@ async function serve(source, inventory) {
   const server = http.createServer(async (request,response) => {
     try {
       const name=decodeURIComponent(new URL(request.url,'http://127.0.0.1').pathname);
+      if (manualBackend && name.startsWith('/mock/')) {
+        try { await bridgeRequest(request, response, name, manualBackend); }
+        catch (error) { response.writeHead(500).end(error.message); }
+        return;
+      }
       const type=types[path.extname(name)];
       if (!type || request.method!=='GET') { response.writeHead(404).end(); return; }
       if(!cache.has(name)&&staticFiles.has(name)) cache.set(name,await fs.readFile(staticFiles.get(name)));

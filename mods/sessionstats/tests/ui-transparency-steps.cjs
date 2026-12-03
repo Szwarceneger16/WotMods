@@ -18,6 +18,7 @@ module.exports=async({browser,nativeHost,check})=>{
     const saved=()=>page.evaluate(()=>__grzCommands.filter(command=>command.action==='window_settings'));
     try{
       await reset();
+      await page.locator('#ss-tab-maintenance').click();
       check('Legacy17% remains readable without rewriting settings at '+scale+'x',
         await slider.getAttribute('aria-valuenow')==='17'&&(await saved()).length===0);
       for(const [key,value] of [['ArrowRight',20],['ArrowLeft',15],['ArrowUp',20],['ArrowDown',15],
@@ -55,13 +56,15 @@ module.exports=async({browser,nativeHost,check})=>{
       await mixed.evaluate(()=>{
         const rail=document.getElementById('ss-scrollbar'),thumb=document.getElementById('ss-scrollbar-thumb');
         const slider=document.getElementById('ss-background-transparency'),track=document.getElementById('ss-background-transparency-track');
-        const railPoint=thumb.getBoundingClientRect(),sliderPoint=track.getBoundingClientRect();
+        const railPoint=thumb.getBoundingClientRect();
         const send=(target,type,pointerId,x,y)=>target.dispatchEvent(new PointerEvent(type,{pointerId,button:0,
           buttons:type==='pointerup'?0:1,clientX:x,clientY:y,bubbles:true,cancelable:true}));
         const before=slider.getAttribute('aria-valuenow'),railX=railPoint.left+2,railY=railPoint.top+2;
-        const sliderX=sliderPoint.left+sliderPoint.width*.75,sliderY=sliderPoint.top+sliderPoint.height/2;
         send(thumb,'pointerdown',11,railX,railY);
         const railStarted=rail.classList.contains('is-dragging');
+        document.getElementById('ss-tab-maintenance').click();
+        const sliderPoint=track.getBoundingClientRect();
+        const sliderX=sliderPoint.left+sliderPoint.width*.75,sliderY=sliderPoint.top+sliderPoint.height/2;
         send(slider,'pointerdown',12,sliderX,sliderY);
         document.dispatchEvent(new MouseEvent('mouseup',{button:0,bubbles:true}));
         send(document,'pointerup',12,sliderX,sliderY);
@@ -80,6 +83,7 @@ module.exports=async({browser,nativeHost,check})=>{
     return page;
   }},{viewport:{width:1600,height:1000,scale:1}});
   try {
+    await mouseOnly.locator('#ss-tab-maintenance').click();
     check('A mouse-only slider ignores right release and saves the last left position after a missed release',
       await mouseOnly.evaluate(()=>{
         const slider=document.getElementById('ss-background-transparency');

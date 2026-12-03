@@ -218,17 +218,28 @@ the .wotmod or keeping several active copies can prevent file discovery; retain
 the supplied filename and one copy. If the configuration module itself is
 unavailable, the bundled static styles and default wheel behavior remain usable.
 
-TWO INDEPENDENT ACCOUNT PERIODS
-Both tabs are separate for every account and region. "Since launch" starts a
+STATISTICS ACCOUNT PERIODS
+Both periods are separate for every account and region. "Since launch" starts a
 new period in a new game process. Returning from battle or reconnecting in the
-same process preserves it. "Timeline" opens on all recorded history. Use
-"Create time point" in the title bar and choose saved points in "From" and "To"
-to filter by battle start time. Earlier manual resets appear as time points.
+same process preserves it. "Timeline" opens on all recorded history. Create,
+rename or delete time points in Maintenance. Choose saved points in "From" and
+"To" to filter by battle start time. Earlier manual resets appear as time points.
 Drag the bottom-right corner to resize. The size is remembered for the running
 game process and follows WoT's interface scale.
 
+GRAPHS AND MAINTENANCE
+Graphs shows the current account's history as a 2D line, rotatable 3D surface,
+or battle-outcomes chart. Choose a date range and filter by vehicle, map, or
+tier. The time series group battles by minute, hour, day, week, or month.
+In 3D, select up to five groups. Drag or use the arrow keys to turn the chart.
+WN8 follows the Session Stats color thresholds. Other metrics use the same
+palette from the smallest to the largest value shown. Edit the colors in
+Maintenance under 3D chart palette.
+Use Maintenance to change the language, window transparency, and configuration.
+The startup shortcut and garage button settings take effect after restarting WoT.
+
 OPTIONAL INSTALLATION SESSION
-To display the third tab, add this section to grz.sessionstats.json:
+Enable the installation period in Maintenance or add this section to grz.sessionstats.json:
 {"sessions": {"instance_tab": true}}
 Keep other existing sections. Refresh or reopen the panel after saving.
 The tab is hidden by default; the existing account scopes remain separate.

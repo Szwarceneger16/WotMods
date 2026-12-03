@@ -57,6 +57,13 @@ def _request_id(value):
     return value if 1 <= len(value) <= 64 and all(char in allowed for char in value) else None
 
 
+def _time_point_name(value):
+    if not isinstance(value, (text_type, bytes)):
+        return None
+    name = _text(value).strip()
+    return name if len(name) <= 80 and all(ord(char) >= 32 for char in name) else None
+
+
 def _number(value, nonnegative=False):
     if isinstance(value, bool) or not isinstance(value, number_types):
         return None
@@ -1173,6 +1180,14 @@ class StatsService(object):
                     not name.strip() or len(name) > 80 or any(ord(char) < 32 for char in name)):
                 raise StorageError(message('core.boundaries'))
             yield None
+        overrides = state.get('time_point_overrides', {})
+        if not isinstance(overrides, dict) or len(overrides) >= len(manual_periods):
+            raise StorageError(message('core.boundaries'))
+        for identifier, name in items(overrides):
+            if (identifier not in period_ids['manual_sessions'] or identifier == manual_periods[0]['id'] or
+                    name is not None and (not name or _time_point_name(name) != name)):
+                raise StorageError(message('core.boundaries'))
+            yield None
         receipts = state.get('_startup_receipts', {})
         if not isinstance(receipts, dict):
             raise StorageError(message('core.ledger'))
@@ -1525,11 +1540,13 @@ class StatsService(object):
         return new_id
 
     def _time_points(self):
-        points = dict((epoch['id'], epoch['started_at']) for epoch in self._state['manual_sessions'][1:])
+        overrides = self._state.get('time_point_overrides', {})
+        points = dict((epoch['id'], epoch['started_at']) for epoch in self._state['manual_sessions'][1:]
+                      if epoch['id'] not in overrides or overrides[epoch['id']] is not None)
         points.update(self._state.get('time_points', {}))
         return points
 
-    def create_time_point(self, name=None, request_id=None):
+    def create_time_point(self, name=None, request_id=None, timestamp=None):
         response = None
         if request_id is not None:
             request_id = _request_id(request_id)
@@ -1540,15 +1557,14 @@ class StatsService(object):
         if not self._timeline_enabled or not self.ready or self._closed or self.history_reloading:
             return False
         if name is not None:
-            if not isinstance(name, (text_type, bytes)):
-                return False
-            name = _text(name).strip()
-            if len(name) > 80 or any(ord(char) < 32 for char in name):
+            name = _time_point_name(name)
+            if name is None:
                 self.last_error = message('timeline.create_error')
                 return False
         points = self._state.get('time_points', {})
-        timestamp = self._time()
-        if len(points) >= MAX_TIME_POINTS:
+        now = self._time()
+        timestamp = now if timestamp is None else _number(timestamp, True)
+        if timestamp is None or timestamp > now or len(points) >= MAX_TIME_POINTS:
             self.last_error = message('timeline.create_error')
             return False
         candidate = self._candidate()
@@ -1562,6 +1578,48 @@ class StatsService(object):
         if response is not None:
             response['saved'] = saved
         return saved
+
+    def edit_time_point(self, identifier, operation, name, request_id):
+        request = _request_id(request_id)
+        if request is None:
+            return False
+        self._time_point_result = {'request_id': request, 'saved': False}
+        if (not self._timeline_enabled or not self.ready or self._closed or self.history_reloading or
+                not isinstance(identifier, (bytes, text_type)) or operation not in ('rename', 'delete')):
+            return False
+        identifier = _text(identifier)
+        points = self._time_points()
+        if identifier not in points:
+            return False
+        name = _time_point_name(name) if operation == 'rename' else None
+        if operation == 'rename' and not name:
+            return False
+        candidate = self._candidate()
+        if identifier in candidate.get('time_points', {}):
+            names = candidate['time_point_names'] = dict(candidate.get('time_point_names', {}))
+            if operation == 'rename':
+                names[identifier] = name
+            else:
+                candidate['time_points'] = dict(candidate['time_points'])
+                del candidate['time_points'][identifier]
+                names.pop(identifier, None)
+        else:
+            # A reset is a durable membership boundary. Store a marker override
+            # separately so renaming or hiding it cannot change battle history.
+            overrides = candidate['time_point_overrides'] = dict(candidate.get('time_point_overrides', {}))
+            overrides[identifier] = name
+        if not self._commit(candidate, {}):
+            return False
+        self._time_point_result['saved'] = True
+        if operation == 'delete' and identifier in self._timeline_range:
+            bounds = [point for point in self._timeline_range]
+            dates = list(self._timeline_dates)
+            for position, point in enumerate(bounds):
+                if point == identifier:
+                    bounds[position], dates[position] = '__custom__', points[identifier]
+            if not self.set_timeline_range(bounds[0], bounds[1], *dates):
+                self.set_timeline_range('', '')
+        return True
 
     def set_timeline_range(self, start, end, from_date=None, to_date=None):
         if not self._timeline_enabled or not self.ready or self._closed:
@@ -1696,11 +1754,19 @@ class StatsService(object):
             scope['load_error'] = self._timeline_error
         scope['time_points'] = sorted(points.items(), key=lambda point: (point[1], point[0]))
         scope['time_point_names'] = dict(self._state.get('time_point_names', {})) if ready else {}
+        if ready:
+            scope['time_point_names'].update((key, name) for key, name in
+                                             self._state.get('time_point_overrides', {}).items() if name is not None)
         if self._time_point_result is not None:
             scope['time_point_result'] = dict(self._time_point_result)
         scope['from_point'], scope['to_point'] = start, end
         scope['from_date'], scope['to_date'] = self._timeline_dates
         return scope
+
+    def graph_index(self):
+        if self.ready and not self._closed and not self.history_reloading:
+            return self._indexes.get('timeline')
+        return None
 
     def pending_arena_ids(self):
         return [] if self.loading else sorted(self._pending_ids)
