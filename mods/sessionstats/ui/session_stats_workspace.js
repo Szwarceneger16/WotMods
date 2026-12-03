@@ -483,8 +483,8 @@
             var known = total[0] + total[1] + total[2];
             byId('outcomes-caption').textContent = groupLabel;
             clear(outcomesLegend);
-            graph.outcomesModel = known ? {mode:'outcomes', outcomes:total, format:api.rate,
-                title:t('graphs.win_rate'), layoutRetries:6} : null;
+            graph.outcomesModel = known ? {mode:'outcomes', outcomes:total, layoutRetries:6} : null;
+            byId('outcomes-rate').textContent = known ? api.rate(total[0] / known * 100) : '';
             if (known) {
                 OUTCOMES.forEach(function (kind, index) {
                     legend(outcomesLegend, t('metric.' + kind) + ' ' + api.number(total[index]) + ' · ' +

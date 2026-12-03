@@ -469,7 +469,7 @@
         paintHeightScale(ctx, width, height, model);
         return visible;
     }
-    function drawOutcomes(ctx, width, height, values, rate, caption) {
+    function drawOutcomes(ctx, width, height, values) {
         var known = values[0] + values[1] + values[2];
         if (!known) { return; }
         var centerX = width / 2, centerY = height / 2;
@@ -481,8 +481,6 @@
             ctx.strokeStyle = OUTCOMES[index]; ctx.lineWidth = Math.max(14, radius * 0.27); ctx.stroke();
             angle = end;
         });
-        text(ctx, rate(values[0] / known * 100), centerX, centerY - 6, 'center', '#f4e3ba', 28);
-        text(ctx, caption, centerX, centerY + 19, 'center');
     }
 
     function clear(canvas) {
@@ -557,7 +555,7 @@
             var ctx = beginPaint(canvas, width, height, ratio);
             if (!ctx) { return null; }
             if (pie) {
-                drawOutcomes(ctx, width, height, model.outcomes, model.format, model.title);
+                drawOutcomes(ctx, width, height, model.outcomes);
                 model.outcomeFrame = {width:width, height:height, ratio:ratio};
                 return [];
             }

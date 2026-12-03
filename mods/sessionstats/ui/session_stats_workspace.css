@@ -49,6 +49,9 @@
 .ss-chart-title p:empty { display:none; }
 .ss-chart-stage { position:relative; display:block; height:270rem; border:1rem solid #383d2b; border-radius:4rem; }
 .ss-outcomes-stage { height:216rem; }
+.ss-outcomes-center { position:absolute; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
+.ss-outcomes-rate { display:block; color:#f4e3ba; font-size:28rem; line-height:32rem; }
+.ss-outcomes-label { display:block; color:#babb9f; font-size:12rem; line-height:17rem; }
 .ss-chart-stage.is-surface { flex:1 0 274rem; height:auto; min-height:274rem; }
 .ss-chart-canvas { display:block; width:100%; height:100%; outline:none; }
 .ss-chart-canvas:focus { outline:1rem solid #c1a159; outline-offset:-2rem; }

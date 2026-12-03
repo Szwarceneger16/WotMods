@@ -286,6 +286,13 @@ module.exports = async ({browser, check}) => {
         const line = card.previousElementSibling;
         return !!line.querySelector('#ss-chart-canvas') && card.getBoundingClientRect().top >= line.getBoundingClientRect().bottom;
       }) && /Zwycięstwa.*Porażki.*Remisy/.test(initialOutcomes));
+    check('The win rate is centered inside the pie and matches the wins in the legend', await id('outcomes-card').evaluate(card => {
+      const rate = card.querySelector('#ss-outcomes-rate');
+      const label = rate.getBoundingClientRect();
+      const ring = card.querySelector('canvas').getBoundingClientRect();
+      return Math.abs(label.left + label.width / 2 - ring.left - ring.width / 2) <= 1 &&
+        card.querySelector('#ss-outcomes-legend .ss-chart-key').textContent.endsWith(rate.textContent);
+    }));
     await id('chart-canvas').press('ArrowRight');
     check('A chart point is inspectable by keyboard', (await id('chart-detail').textContent()).includes('Wszystkie bitwy'));
     await sortTrigger('statistic').click();
